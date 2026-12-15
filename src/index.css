@@ -1373,3 +1373,344 @@ footer.app-footer .disclaimer {
   font-size: 0.7rem;
   color: #747B86;
 }
+
+/* ============================================================================
+   DEDICATED MOBILE / DESKTOP VIEW MODE SYSTEM (Auto-detected + Manual Toggle)
+   ============================================================================ */
+
+.mobile-header-bar {
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.mobile-brand {
+  gap: 6px;
+}
+
+.mobile-brand-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.mobile-brand-badge span:first-child {
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.mobile-brand-badge span:last-child {
+  font-size: 8px;
+}
+
+.view-mode-switch-btn {
+  min-height: 40px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-cream);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.view-mode-switch-btn:hover {
+  background: var(--bg-sand);
+  border-color: var(--slate-teal);
+  color: var(--slate-teal-dark);
+}
+
+.mobile-icon-btn {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--card-white);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mobile-icon-btn:hover {
+  background: var(--bg-sand);
+}
+
+.mobile-study-strip {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.mobile-filter-summary-btn {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+}
+
+/* Mobile view root framing (edge-to-edge on phones, clean 440px shell if toggled manually on PC) */
+.view-mobile {
+  overflow-x: clip;
+}
+
+.view-mobile .app-container {
+  max-width: 100%;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+@media (min-width: 600px) {
+  .view-mobile {
+    background: #EAE4D7;
+    align-items: center;
+  }
+
+  .view-mobile > header.app-header,
+  .view-mobile > main.app-main,
+  .view-mobile > footer.app-footer {
+    width: 100%;
+    max-width: 440px;
+    margin-left: auto;
+    margin-right: auto;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  .view-mobile > main.app-main {
+    background: var(--bg-cream);
+  }
+
+  .view-mobile > header.app-header {
+    box-shadow: 0 2px 12px rgba(26, 29, 33, 0.08);
+  }
+}
+
+.view-mobile main.app-main {
+  padding: 12px 12px 28px;
+  gap: 12px;
+}
+
+.view-mobile .panel {
+  border-radius: 16px;
+  padding: 12px;
+}
+
+/* Horizontal scrollable quick-switch rail on mobile */
+.view-mobile .subnav-bar {
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.view-mobile .btn-back-dash {
+  min-height: 40px;
+  padding: 8px 11px;
+  font-size: 0.76rem;
+  flex-shrink: 0;
+}
+
+.view-mobile .quick-switch-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.view-mobile .quick-switch-row::-webkit-scrollbar {
+  display: none;
+}
+
+.view-mobile .qswitch-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.76rem;
+  flex-shrink: 0;
+}
+
+/* Mobile dashboard & grids */
+.view-mobile .dash-kpis {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.view-mobile .dash-grid-3,
+.view-mobile .dash-grid-4,
+.view-mobile .exam-mini-grid,
+.view-mobile .mc-grid {
+  grid-template-columns: 1fr;
+}
+
+.view-mobile .q-grid-40 {
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+
+.view-mobile .q-cell {
+  height: 36px;
+  font-size: 0.76rem;
+  border-radius: 8px;
+}
+
+/* Mobile workspace & exam card ergonomics */
+.view-mobile .workspace-card {
+  border-radius: 18px;
+}
+
+.view-mobile .workspace-topbar {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.view-mobile .progress-track {
+  width: 68px;
+}
+
+.view-mobile .workspace-body {
+  padding: 14px 12px 18px;
+}
+
+.view-mobile .exam-stim-card {
+  padding: 14px 12px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+
+.view-mobile .listen-controls-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.view-mobile .btn-play-2x {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+.view-mobile .listen-controls-row > div[role="group"] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.view-mobile .listen-controls-row > div[role="group"] button {
+  min-height: 38px;
+}
+
+.view-mobile .toggle-btn {
+  min-height: 40px;
+}
+
+.view-mobile .exam-opt-btn {
+  min-height: 52px;
+  padding: 12px 13px;
+  gap: 11px;
+  border-radius: 14px;
+}
+
+.view-mobile .opt-letter {
+  width: 34px;
+  height: 34px;
+}
+
+.view-mobile .opt-zh {
+  font-size: 1.06rem;
+}
+
+.view-mobile .mc-option {
+  min-height: 50px;
+  padding: 12px 14px;
+}
+
+.view-mobile .hanzi-hero {
+  font-size: clamp(2rem, 9vw, 2.75rem);
+  padding-top: 18px !important;
+}
+
+.view-mobile .hanzi-reading-main {
+  font-size: 1.32rem;
+}
+
+.view-mobile .script-zh {
+  font-size: 1.18rem;
+}
+
+.view-mobile .word-tile {
+  min-height: 48px;
+  padding: 8px 12px 6px;
+}
+
+.view-mobile .tile-hanzi {
+  font-size: 1.2rem;
+}
+
+.view-mobile .flash-btns {
+  flex-direction: column;
+}
+
+.view-mobile .btn-f-wrong,
+.view-mobile .btn-f-right,
+.view-mobile .btn-reveal,
+.view-mobile .btn-check,
+.view-mobile .btn-clear {
+  min-height: 46px;
+}
+
+/* Mobile bottom bar: thumb-friendly large prev/next controls, no desktop shortcut clutter */
+.view-mobile .shortcuts-hint {
+  display: none;
+}
+
+.view-mobile .bottom-bar {
+  margin-top: 14px;
+  padding-top: 12px;
+}
+
+.view-mobile .nav-btns {
+  width: 100%;
+  margin-left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.view-mobile .btn-prev,
+.view-mobile .btn-next {
+  flex: 1 1 120px;
+  min-height: 48px;
+  justify-content: center;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+}
+
+.view-mobile .feedback-box {
+  padding: 13px 14px;
+  margin-top: 14px;
+}
+
+.view-mobile footer.app-footer {
+  padding: 14px 12px 22px;
+}
+

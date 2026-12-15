@@ -1725,6 +1725,7 @@ interface ExamImageChoiceGridProps {
   selectedIdx: number | null;
   lang: AppLanguage;
   toneColors: boolean;
+  isMobileView?: boolean;
   onSelect: (idx: number) => void;
 }
 
@@ -1737,11 +1738,16 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
   selectedIdx,
   lang,
   toneColors,
+  isMobileView = false,
   onSelect,
 }) => {
   const gridClass =
     layout === 'match5'
-      ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full'
+      ? isMobileView
+        ? 'grid grid-cols-2 gap-2.5 w-full'
+        : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full'
+      : isMobileView
+      ? 'grid grid-cols-1 gap-3 w-full'
       : 'grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-[720px] mx-auto';
 
   return (
