@@ -90,11 +90,8 @@ import { OfficialAudioReferenceBar } from './components/OfficialAudioReferenceBa
 import {
   ChevronDown,
   ChevronUp,
-  Menu,
   Monitor,
-  SlidersHorizontal,
   Smartphone,
-  X,
 } from 'lucide-react';
 import { useDeviceViewMode } from './utils/deviceMode';
 
@@ -264,9 +261,8 @@ export default function App() {
     toggleViewMode,
     setViewModePreference,
   } = useDeviceViewMode();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileHeaderOpen, setMobileHeaderOpen] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [mobileStudyOptionsOpen, setMobileStudyOptionsOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [grammarModalOpen, setGrammarModalOpen] = useState(false);
@@ -1750,77 +1746,422 @@ export default function App() {
       {/* PERSISTENT CLEAN HEADER */}
       <header className="app-header">
         {isMobileView ? (
-          /* COMPACT SINGLE-ROW MOBILE HEADER (<= 56px sticky height) */
-          <div className="app-container mobile-header-bar">
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={openDashboard}
-                className="brand mobile-brand"
-                title={ui.backHomeTitle}
-              >
-                <div className="brand-badge mobile-brand-badge">
-                  <span>汉语</span>
-                  <span>{levelSpec.label}</span>
-                </div>
-              </button>
+          /* ULTRA-SLIM COLLAPSIBLE DROPDOWN MAIN BAR ("A TENDINA") ON MOBILE */
+          <div className="mobile-dropdown-shell">
+            <div className="app-container mobile-header-slim">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {state.screen === 'training' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileHeaderOpen(false);
+                      openDashboard();
+                    }}
+                    className="mobile-slim-back"
+                    title={ui.backHomeTitle}
+                    aria-label={ui.backHomeTitle}
+                  >
+                    ←
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMobileHeaderOpen((prev) => !prev)}
+                  className="flex items-center gap-1.5 min-w-0 bg-transparent border-0 p-0 cursor-pointer text-left"
+                >
+                  <span className="mobile-mini-badge">汉语</span>
+                  <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+                    {levelSpec.label}
+                  </span>
+                  {state.screen === 'training' && (
+                    <span className="text-[11px] font-bold text-[var(--hsk-red)] tabular-nums">
+                      · {formatTime(timerSeconds)}
+                    </span>
+                  )}
+                </button>
+              </div>
 
-              {/* COMPACT HSK 1 | HSK 2 LEVEL SWITCHER */}
-              <div
-                role="group"
-                aria-label={lang === 'en' ? 'Select HSK Level' : 'Seleziona livello HSK'}
-                className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-0.5"
-              >
-                {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => {
-                  const active = state.level === lvl;
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => switchLevel(lvl)}
-                      className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-[var(--hsk-red)] text-white shadow-xs'
-                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
-                    </button>
-                  );
-                })}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileHeaderOpen((prev) => !prev)}
+                  className={`mobile-dropdown-toggle ${mobileHeaderOpen ? 'open' : ''}`}
+                  aria-expanded={mobileHeaderOpen}
+                  aria-label={
+                    mobileHeaderOpen
+                      ? lang === 'en'
+                        ? 'Collapse main bar'
+                        : 'Chiudi barra principale'
+                      : lang === 'en'
+                      ? 'Expand main bar'
+                      : 'Apri barra principale'
+                  }
+                >
+                  <span>
+                    {mobileHeaderOpen
+                      ? lang === 'en'
+                        ? 'Close'
+                        : 'Chiudi'
+                      : lang === 'en'
+                      ? 'Menu'
+                      : 'Barra'}
+                  </span>
+                  {mobileHeaderOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {/* MANUAL MODE SWITCHER BUTTON (Mobile -> PC) */}
-              <button
-                type="button"
-                onClick={toggleViewMode}
-                className="view-mode-switch-btn"
-                title={
-                  lang === 'en'
-                    ? 'Switch manually to Desktop / PC view'
-                    : 'Passa manualmente alla vista PC / Desktop'
-                }
-                aria-label={
-                  lang === 'en' ? 'Switch to Desktop view' : 'Passa a modalità PC'
-                }
-              >
-                <Monitor size={15} />
-                <span>PC</span>
-              </button>
+            {mobileHeaderOpen && (
+              <>
+                <div
+                  className="mobile-dropdown-backdrop"
+                  onClick={() => setMobileHeaderOpen(false)}
+                />
+                <div className="mobile-dropdown-panel">
+                  <div className="app-container py-3 flex flex-col gap-3">
+                    {/* Row 1: Brand/Home + HSK 1 | HSK 2 Switcher */}
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileHeaderOpen(false);
+                          openDashboard();
+                        }}
+                        className="brand mobile-brand"
+                        title={ui.backHomeTitle}
+                      >
+                        <div className="brand-badge mobile-brand-badge">
+                          <span>汉语</span>
+                          <span>{levelSpec.label}</span>
+                        </div>
+                        <div className="text-left">
+                          <div className="text-xs font-extrabold text-[var(--ink)] leading-tight">
+                            HSK Master Trainer
+                          </div>
+                          <div className="text-[10px] font-semibold text-[var(--muted)]">
+                            {lang === 'en' ? 'Tap for Dashboard' : 'Tocca per Home'}
+                          </div>
+                        </div>
+                      </button>
 
-              {/* COMPACT MOBILE MENU TRIGGER */}
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="mobile-icon-btn"
-                title={lang === 'en' ? 'Menu & Settings' : 'Menu e Impostazioni'}
-                aria-label={lang === 'en' ? 'Open menu' : 'Apri menu'}
-              >
-                <Menu size={19} />
-              </button>
-            </div>
+                      <div
+                        role="group"
+                        aria-label={lang === 'en' ? 'Select HSK Level' : 'Seleziona livello HSK'}
+                        className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-0.5 shrink-0"
+                      >
+                        {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => {
+                          const active = state.level === lvl;
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => switchLevel(lvl)}
+                              className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                                active
+                                  ? 'bg-[var(--hsk-red)] text-white shadow-xs'
+                                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Row 2: Training Quick Mode Switcher & Study Controls (only when in training) */}
+                    {state.screen === 'training' && (
+                      <div className="pt-2.5 border-t border-[var(--border)]/70 flex flex-col gap-2.5">
+                        <div className="flex items-center justify-between text-[11px] font-extrabold text-[var(--muted)] tabular-nums">
+                          <span>
+                            {lang === 'en' ? 'Training Mode' : 'Sezione Allenamento'}
+                          </span>
+                          <span className="text-[var(--ink)]">
+                            {ui.points}: {state.score} ·{' '}
+                            <span className="text-[var(--hsk-red)]">{formatTime(timerSeconds)}</span>
+                          </span>
+                        </div>
+                        <div className="quick-switch-row">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('exam', { examSection: 'listen' });
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${
+                              state.mode === 'exam' && state.examSection === 'listen' ? 'active' : ''
+                            }`}
+                          >
+                            {ui.navAudio}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('exam', { examSection: 'read' });
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${
+                              state.mode === 'exam' && state.examSection === 'read' ? 'active' : ''
+                            }`}
+                          >
+                            {ui.navRead}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('exam', { examSection: 'all' });
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${
+                              state.mode === 'exam' && state.examSection === 'all' ? 'active' : ''
+                            }`}
+                          >
+                            {ui.navFull}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('quiz');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'quiz' ? 'active-teal' : ''}`}
+                          >
+                            {ui.navQuiz}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('sentence');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'sentence' ? 'active-teal' : ''}`}
+                          >
+                            {ui.navSentence}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('flash');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'flash' ? 'active-teal' : ''}`}
+                          >
+                            {ui.navFlash}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('pronunciation');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${
+                              state.mode === 'pronunciation' ? 'active-teal' : ''
+                            }`}
+                          >
+                            {isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('challenge');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'challenge' ? 'active' : ''}`}
+                          >
+                            {isPro ? `⚡ ${ui.navChallenge}` : `🔒 ${ui.navChallenge}`}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('errors', { errorTrackFilter: 'all' });
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'errors' ? 'active' : ''}`}
+                          >
+                            {ui.navErrors} ({levelErrorIds.length})
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <div
+                            role="group"
+                            aria-label={lang === 'en' ? 'Audio speed' : 'Velocità audio'}
+                            className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] p-0.5"
+                          >
+                            {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
+                              <button
+                                key={spd}
+                                type="button"
+                                onClick={() => setAudioSpeed(spd)}
+                                className={`min-h-[34px] px-2 py-1 rounded-md text-[11px] font-extrabold tabular-nums transition cursor-pointer ${
+                                  state.audioSpeed === spd
+                                    ? 'bg-[var(--slate-teal)] text-white'
+                                    : 'text-[var(--muted)]'
+                                }`}
+                              >
+                                {spd === 1 ? '1.0x' : `${spd}x`}
+                              </button>
+                            ))}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setState((prev) => ({ ...prev, showPinyin: !prev.showPinyin }))
+                            }
+                            className={`toggle-btn ${!state.showPinyin ? 'active-red' : 'active-teal'}`}
+                          >
+                            <span>
+                              {state.showPinyin
+                                ? 'Pinyin ON'
+                                : lang === 'en'
+                                ? 'Hanzi Only'
+                                : 'Solo Hanzi'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setState((prev) => ({ ...prev, blindMode: !prev.blindMode }))
+                            }
+                            className={`toggle-btn ${state.blindMode ? 'active-red' : ''}`}
+                          >
+                            <span>{state.blindMode ? ui.blindOn : ui.blindOff}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setState((prev) => ({ ...prev, toneColors: !prev.toneColors }))
+                            }
+                            className={`toggle-btn ${state.toneColors ? 'active-teal' : ''}`}
+                          >
+                            <span>{state.toneColors ? ui.tonesOn : ui.tonesOff}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Row 3: Display Mode Switcher (Auto / Mobile / PC) */}
+                    <div className="pt-2.5 border-t border-[var(--border)]/70">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)] mb-1.5">
+                        {lang === 'en' ? 'Display Mode' : 'Modalità Visualizzazione'}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewModePreference('auto')}
+                          className={`min-h-[38px] rounded-xl border text-xs font-extrabold transition cursor-pointer ${
+                            !isManualOverride
+                              ? 'bg-[var(--ink)] text-white border-[var(--ink)]'
+                              : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
+                          }`}
+                        >
+                          Auto ({detectedMode === 'mobile' ? 'Tel' : 'PC'})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewModePreference('mobile')}
+                          className={`min-h-[38px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                            isManualOverride && isMobileView
+                              ? 'bg-[var(--hsk-red)] text-white border-[var(--hsk-red)]'
+                              : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
+                          }`}
+                        >
+                          <Smartphone size={13} />
+                          <span>Mobile</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileHeaderOpen(false);
+                            setViewModePreference('desktop');
+                          }}
+                          className={`min-h-[38px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                            isManualOverride && !isMobileView
+                              ? 'bg-[var(--slate-teal)] text-white border-[var(--slate-teal)]'
+                              : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
+                          }`}
+                        >
+                          <Monitor size={13} />
+                          <span>PC</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Row 4: Utilities (Rules, IT/EN, Unlock/Pro, Settings) */}
+                    <div className="pt-2.5 border-t border-[var(--border)]/70 grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileHeaderOpen(false);
+                          setGrammarModalOpen(true);
+                        }}
+                        className="toggle-btn justify-center"
+                      >
+                        <span>📘</span>
+                        <span>{lang === 'en' ? 'Rules' : 'Regole'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={toggleLanguage}
+                        className="toggle-btn justify-center"
+                      >
+                        <span className={lang === 'it' ? 'text-[var(--hsk-red)]' : 'opacity-45'}>
+                          IT
+                        </span>
+                        <span className="opacity-35">/</span>
+                        <span className={lang === 'en' ? 'text-[var(--hsk-red)]' : 'opacity-45'}>
+                          EN
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileHeaderOpen(false);
+                          if (isPro) {
+                            setSettingsOpen(true);
+                          } else {
+                            openPaywall('exam_prova2_5');
+                          }
+                        }}
+                        className={`toggle-btn justify-center ${
+                          isPro ? 'active-gold' : waitlistUnlocked ? 'active-teal' : 'active-red'
+                        }`}
+                      >
+                        <span>{isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}</span>
+                        <span>
+                          {isPro
+                            ? 'PRO'
+                            : waitlistUnlocked
+                            ? lang === 'en'
+                              ? '10 Free'
+                              : '10 Gratis'
+                            : lang === 'en'
+                            ? 'Free 10 Tests'
+                            : 'Sblocca 10'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileHeaderOpen(false);
+                          setSettingsOpen(true);
+                        }}
+                        className="toggle-btn justify-center"
+                      >
+                        <span>⚙️</span>
+                        <span>{ui.settings}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           /* FULL DESKTOP HEADER */
@@ -2632,172 +2973,88 @@ export default function App() {
              2. TRAINING & EXAM SIMULATOR VIEW
              ================================================================== */
           <div className="flex flex-col gap-[14px]">
-            {/* SUB-NAV BAR */}
-            <section className="panel">
-              <div className="subnav-bar">
-                <button type="button" onClick={openDashboard} className="btn-back-dash">
-                  <span>{isMobileView ? '← Home' : ui.backToDash}</span>
-                </button>
+            {/* SUB-NAV BAR (desktop only — on mobile it lives cleanly inside the top dropdown bar) */}
+            {!isMobileView && (
+              <section className="panel">
+                <div className="subnav-bar">
+                  <button type="button" onClick={openDashboard} className="btn-back-dash">
+                    <span>{ui.backToDash}</span>
+                  </button>
 
-                <div className="quick-switch-row">
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('exam', { examSection: 'listen' })}
-                    className={`qswitch-btn ${
-                      state.mode === 'exam' && state.examSection === 'listen' ? 'active' : ''
-                    }`}
-                  >
-                    {ui.navAudio}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('exam', { examSection: 'read' })}
-                    className={`qswitch-btn ${
-                      state.mode === 'exam' && state.examSection === 'read' ? 'active' : ''
-                    }`}
-                  >
-                    {ui.navRead}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('exam', { examSection: 'all' })}
-                    className={`qswitch-btn ${
-                      state.mode === 'exam' && state.examSection === 'all' ? 'active' : ''
-                    }`}
-                  >
-                    {ui.navFull}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('quiz')}
-                    className={`qswitch-btn ${state.mode === 'quiz' ? 'active-teal' : ''}`}
-                  >
-                    {ui.navQuiz}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('sentence')}
-                    className={`qswitch-btn ${state.mode === 'sentence' ? 'active-teal' : ''}`}
-                  >
-                    {ui.navSentence}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('flash')}
-                    className={`qswitch-btn ${state.mode === 'flash' ? 'active-teal' : ''}`}
-                  >
-                    {ui.navFlash}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('pronunciation')}
-                    className={`qswitch-btn ${state.mode === 'pronunciation' ? 'active-teal' : ''}`}
-                  >
-                    {isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('challenge')}
-                    className={`qswitch-btn ${state.mode === 'challenge' ? 'active' : ''}`}
-                  >
-                    {isPro ? `⚡ ${ui.navChallenge}` : `🔒 ${ui.navChallenge}`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchActivity('errors', { errorTrackFilter: 'all' })}
-                    className={`qswitch-btn ${state.mode === 'errors' ? 'active' : ''}`}
-                  >
-                    {ui.navErrors} ({levelErrorIds.length})
-                  </button>
-                </div>
-              </div>
-
-              {/* NON-STICKY MOBILE STUDY OPTIONS STRIP (keeps sticky header <= 56px) */}
-              {isMobileView && (
-                <div className="mobile-study-strip">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--ink)] tabular-nums">
-                      <span>
-                        <span className="text-[var(--muted)] font-semibold mr-1">{ui.points}</span>
-                        {state.score}
-                      </span>
-                      <span className="text-[var(--border)]">·</span>
-                      <span className="text-[var(--hsk-red)]">⏱ {formatTime(timerSeconds)}</span>
-                    </div>
+                  <div className="quick-switch-row">
                     <button
                       type="button"
-                      onClick={() => setMobileStudyOptionsOpen((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] text-xs font-extrabold text-[var(--ink)] cursor-pointer"
+                      onClick={() => launchActivity('exam', { examSection: 'listen' })}
+                      className={`qswitch-btn ${
+                        state.mode === 'exam' && state.examSection === 'listen' ? 'active' : ''
+                      }`}
                     >
-                      <SlidersHorizontal size={13} />
-                      <span>{lang === 'en' ? 'Study Options' : 'Opzioni Studio'}</span>
-                      {mobileStudyOptionsOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      {ui.navAudio}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('exam', { examSection: 'read' })}
+                      className={`qswitch-btn ${
+                        state.mode === 'exam' && state.examSection === 'read' ? 'active' : ''
+                      }`}
+                    >
+                      {ui.navRead}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('exam', { examSection: 'all' })}
+                      className={`qswitch-btn ${
+                        state.mode === 'exam' && state.examSection === 'all' ? 'active' : ''
+                      }`}
+                    >
+                      {ui.navFull}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('quiz')}
+                      className={`qswitch-btn ${state.mode === 'quiz' ? 'active-teal' : ''}`}
+                    >
+                      {ui.navQuiz}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('sentence')}
+                      className={`qswitch-btn ${state.mode === 'sentence' ? 'active-teal' : ''}`}
+                    >
+                      {ui.navSentence}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('flash')}
+                      className={`qswitch-btn ${state.mode === 'flash' ? 'active-teal' : ''}`}
+                    >
+                      {ui.navFlash}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('pronunciation')}
+                      className={`qswitch-btn ${state.mode === 'pronunciation' ? 'active-teal' : ''}`}
+                    >
+                      {isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('challenge')}
+                      className={`qswitch-btn ${state.mode === 'challenge' ? 'active' : ''}`}
+                    >
+                      {isPro ? `⚡ ${ui.navChallenge}` : `🔒 ${ui.navChallenge}`}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('errors', { errorTrackFilter: 'all' })}
+                      className={`qswitch-btn ${state.mode === 'errors' ? 'active' : ''}`}
+                    >
+                      {ui.navErrors} ({levelErrorIds.length})
                     </button>
                   </div>
-
-                  {mobileStudyOptionsOpen && (
-                    <div className="mt-2.5 pt-2.5 border-t border-[var(--border)]/70 flex flex-wrap items-center gap-2">
-                      <div
-                        role="group"
-                        aria-label={lang === 'en' ? 'Audio speed' : 'Velocità audio'}
-                        className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] p-0.5"
-                      >
-                        {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
-                          <button
-                            key={spd}
-                            type="button"
-                            onClick={() => setAudioSpeed(spd)}
-                            className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-extrabold tabular-nums transition cursor-pointer ${
-                              state.audioSpeed === spd
-                                ? 'bg-[var(--slate-teal)] text-white'
-                                : 'text-[var(--muted)]'
-                            }`}
-                          >
-                            {spd === 1 ? '1.0x' : `${spd}x`}
-                          </button>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({ ...prev, showPinyin: !prev.showPinyin }))
-                        }
-                        className={`toggle-btn ${!state.showPinyin ? 'active-red' : 'active-teal'}`}
-                      >
-                        <span>
-                          {state.showPinyin
-                            ? 'Pinyin ON'
-                            : lang === 'en'
-                            ? 'Hanzi Only'
-                            : 'Solo Hanzi'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({ ...prev, blindMode: !prev.blindMode }))
-                        }
-                        className={`toggle-btn ${state.blindMode ? 'active-red' : ''}`}
-                      >
-                        <span>{state.blindMode ? ui.blindOn : ui.blindOff}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setState((prev) => ({ ...prev, toneColors: !prev.toneColors }))
-                        }
-                        className={`toggle-btn ${state.toneColors ? 'active-teal' : ''}`}
-                      >
-                        <span>{state.toneColors ? ui.tonesOn : ui.tonesOff}</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
-              )}
-            </section>
+              </section>
+            )}
 
             {/* FILTER & EXAM CONTROL PANEL */}
             {state.mode !== 'errors' && state.mode !== 'challenge' && (
@@ -3271,49 +3528,56 @@ export default function App() {
                                     : `Ascolta 2x (${state.audioSpeed === 1 ? '1.0x' : `${state.audioSpeed}x`})`}
                                 </span>
                               </button>
-                              <div
-                                role="group"
-                                aria-label={lang === 'en' ? 'Playback speed' : 'Velocità audio'}
-                                className="inline-flex items-center rounded-xl border border-[var(--border)] bg-white p-1"
-                              >
-                                {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
-                                  <button
-                                    key={spd}
-                                    type="button"
-                                    onClick={() => {
-                                      setAudioSpeed(spd);
-                                      playExamListening2x(
-                                        currentItem.segments,
-                                        0.92 * spd,
-                                        1,
-                                        setIsSpeaking2x,
-                                        {
-                                          subPart: currentItem.subPart,
-                                          onPhaseChange: setListeningPhase,
-                                        }
-                                      );
-                                    }}
-                                    className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold tabular-nums transition cursor-pointer ${
-                                      state.audioSpeed === spd
-                                        ? 'bg-[var(--slate-teal)] text-white'
-                                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                                    }`}
-                                  >
-                                    {spd === 1 ? '1.0x' : `${spd}x`}
-                                  </button>
-                                ))}
+                              <div className="listen-secondary-row">
+                                <div
+                                  role="group"
+                                  aria-label={lang === 'en' ? 'Playback speed' : 'Velocità audio'}
+                                  className="inline-flex items-center rounded-xl border border-[var(--border)] bg-white p-0.5"
+                                >
+                                  {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
+                                    <button
+                                      key={spd}
+                                      type="button"
+                                      onClick={() => {
+                                        setAudioSpeed(spd);
+                                        playExamListening2x(
+                                          currentItem.segments,
+                                          0.92 * spd,
+                                          1,
+                                          setIsSpeaking2x,
+                                          {
+                                            subPart: currentItem.subPart,
+                                            onPhaseChange: setListeningPhase,
+                                          }
+                                        );
+                                      }}
+                                      className={`px-2 py-1.5 rounded-lg text-xs font-extrabold tabular-nums transition cursor-pointer ${
+                                        state.audioSpeed === spd
+                                          ? 'bg-[var(--slate-teal)] text-white'
+                                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                                      }`}
+                                    >
+                                      {spd === 1 ? '1.0x' : `${spd}x`}
+                                    </button>
+                                  ))}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={toggleAutoAudio}
+                                  className={`toggle-btn ${state.autoAudio ? 'active-green' : ''}`}
+                                >
+                                  <span>{state.autoAudio ? '🔊' : '🔇'}</span>
+                                  <span>
+                                    {isMobileView
+                                      ? state.autoAudio
+                                        ? 'Auto ON'
+                                        : 'Auto OFF'
+                                      : state.autoAudio
+                                      ? 'Audio Auto: ON'
+                                      : 'Audio Auto: OFF'}
+                                  </span>
+                                </button>
                               </div>
-                              <button
-                                type="button"
-                                onClick={toggleAutoAudio}
-                                className={`toggle-btn ${state.autoAudio ? 'active-green' : ''}`}
-                                style={{ padding: '10px 13px' }}
-                              >
-                                <span>{state.autoAudio ? '🔊' : '🔇'}</span>
-                                <span>
-                                  {state.autoAudio ? 'Audio Auto: ON' : 'Audio Auto: OFF'}
-                                </span>
-                              </button>
                             </div>
 
                             {state.level === 'hsk1' && (
@@ -4174,153 +4438,6 @@ export default function App() {
         onChangeTab={setLegalTab}
         onClose={() => setLegalModalOpen(false)}
       />
-
-      {/* MOBILE ACTION SHEET MENU */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px]"
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <div
-            className="w-full max-w-[460px] rounded-t-3xl bg-white border-t border-[var(--border)] px-5 pt-3 pb-7 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-[#D8D0C2]" />
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]/80">
-              <div>
-                <div className="text-sm font-extrabold text-[var(--ink)]">HSK Master Trainer</div>
-                <div className="text-[11px] font-semibold text-[var(--muted)]">
-                  {lang === 'en'
-                    ? `Detected: ${detectedMode === 'mobile' ? 'Smartphone' : 'PC / Desktop'}`
-                    : `Dispositivo rilevato: ${detectedMode === 'mobile' ? 'Smartphone' : 'PC / Desktop'}`}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mobile-icon-btn"
-                aria-label={lang === 'en' ? 'Close menu' : 'Chiudi menu'}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* DISPLAY MODE SELECTOR (Auto / Mobile / PC) */}
-            <div className="mt-4">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] mb-2">
-                {lang === 'en' ? 'Display Mode' : 'Modalità Visualizzazione'}
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setViewModePreference('auto')}
-                  className={`min-h-[44px] rounded-xl border text-xs font-extrabold transition cursor-pointer ${
-                    !isManualOverride
-                      ? 'bg-[var(--ink)] text-white border-[var(--ink)]'
-                      : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
-                  }`}
-                >
-                  Auto ({detectedMode === 'mobile' ? 'Tel' : 'PC'})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewModePreference('mobile')}
-                  className={`min-h-[44px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    isManualOverride && isMobileView
-                      ? 'bg-[var(--hsk-red)] text-white border-[var(--hsk-red)]'
-                      : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
-                  }`}
-                >
-                  <Smartphone size={14} />
-                  <span>Mobile</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewModePreference('desktop');
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`min-h-[44px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    isManualOverride && !isMobileView
-                      ? 'bg-[var(--slate-teal)] text-white border-[var(--slate-teal)]'
-                      : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
-                  }`}
-                >
-                  <Monitor size={14} />
-                  <span>PC</span>
-                </button>
-              </div>
-            </div>
-
-            {/* QUICK ACTIONS */}
-            <div className="mt-4 divide-y divide-[var(--border)]/70 border-t border-[var(--border)]/70">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setGrammarModalOpen(true);
-                }}
-                className="w-full min-h-[48px] py-3 flex items-center justify-between text-sm font-extrabold text-[var(--ink)] cursor-pointer"
-              >
-                <span>📘 {lang === 'en' ? 'Golden Grammar Rules' : 'Regole d’Oro HSK'}</span>
-                <span className="text-xs text-[var(--slate-teal-dark)]">→</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  toggleLanguage();
-                }}
-                className="w-full min-h-[48px] py-3 flex items-center justify-between text-sm font-extrabold text-[var(--ink)] cursor-pointer"
-              >
-                <span>🌐 {lang === 'en' ? 'Interface Language' : 'Lingua Interfaccia'}</span>
-                <span className="text-xs font-extrabold text-[var(--hsk-red)]">
-                  {lang === 'it' ? 'Italiano (IT)' : 'English (EN)'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  if (isPro) {
-                    setSettingsOpen(true);
-                  } else {
-                    openPaywall('exam_prova2_5');
-                  }
-                }}
-                className="w-full min-h-[48px] py-3 flex items-center justify-between text-sm font-extrabold text-[var(--ink)] cursor-pointer"
-              >
-                <span>
-                  {isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}{' '}
-                  {isPro
-                    ? 'PRO'
-                    : waitlistUnlocked
-                    ? lang === 'en'
-                      ? 'All 10 Tests Unlocked'
-                      : 'Tutte le 10 Prove Sbloccate'
-                    : lang === 'en'
-                    ? 'Unlock 10 Free Tests'
-                    : 'Sblocca 10 Prove Gratis'}
-                </span>
-                <span className="text-xs text-[var(--slate-teal-dark)]">→</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setSettingsOpen(true);
-                }}
-                className="w-full min-h-[48px] py-3 flex items-center justify-between text-sm font-extrabold text-[var(--ink)] cursor-pointer"
-              >
-                <span>⚙️ {ui.settings}</span>
-                <span className="text-xs text-[var(--slate-teal-dark)]">→</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

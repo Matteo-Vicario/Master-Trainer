@@ -1744,10 +1744,10 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
   const gridClass =
     layout === 'match5'
       ? isMobileView
-        ? 'grid grid-cols-2 gap-2.5 w-full'
+        ? 'grid grid-cols-3 gap-1.5 w-full'
         : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 w-full'
       : isMobileView
-      ? 'grid grid-cols-1 gap-3 w-full'
+      ? 'grid grid-cols-3 gap-1.5 w-full'
       : 'grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-[720px] mx-auto';
 
   return (
@@ -1784,10 +1784,16 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
             type="button"
             disabled={resolved}
             onClick={() => onSelect(idx)}
-            className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all duration-150 ${cardCls}`}
+            className={`group relative flex flex-col overflow-hidden border-2 text-left transition-all duration-150 ${
+              isMobileView ? 'rounded-xl' : 'rounded-2xl'
+            } ${cardCls}`}
           >
             <span
-              className={`absolute left-2.5 top-2.5 z-10 inline-flex h-7 min-w-7 items-center justify-center rounded-lg px-2 text-xs font-extrabold shadow-xs ${badgeCls}`}
+              className={`absolute z-10 inline-flex items-center justify-center font-extrabold shadow-xs ${
+                isMobileView
+                  ? 'left-1.5 top-1.5 h-5 min-w-5 rounded-md px-1.5 text-[10px]'
+                  : 'left-2.5 top-2.5 h-7 min-w-7 rounded-lg px-2 text-xs'
+              } ${badgeCls}`}
             >
               {badgeText}
             </span>
@@ -1797,16 +1803,32 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
             </div>
 
             {resolved && (
-              <div className="flex flex-col gap-0.5 border-t border-[var(--border)]/70 px-2.5 py-2 text-center">
-                <div className="text-xs font-extrabold text-[var(--ink)] leading-tight">
+              <div
+                className={`flex flex-col gap-0.5 border-t border-[var(--border)]/70 text-center ${
+                  isMobileView ? 'px-1 py-1.5' : 'px-2.5 py-2'
+                }`}
+              >
+                <div
+                  className={`font-extrabold text-[var(--ink)] leading-tight ${
+                    isMobileView ? 'text-[10px]' : 'text-xs'
+                  }`}
+                >
                   <PinyinText text={opt.py || ''} toneColors={toneColors} />
                 </div>
                 {opt.zh && (
-                  <div className="text-xs font-bold text-[var(--slate-teal-dark)] leading-tight">
+                  <div
+                    className={`font-bold text-[var(--slate-teal-dark)] leading-tight ${
+                      isMobileView ? 'text-[10px]' : 'text-xs'
+                    }`}
+                  >
                     {opt.zh}
                   </div>
                 )}
-                <div className="text-[11px] text-[var(--muted)] leading-snug">
+                <div
+                  className={`text-[var(--muted)] leading-snug ${
+                    isMobileView ? 'text-[9px]' : 'text-[11px]'
+                  }`}
+                >
                   {lang === 'en' ? opt.en || opt.it : opt.it}
                 </div>
               </div>
