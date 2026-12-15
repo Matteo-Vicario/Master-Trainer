@@ -61,7 +61,7 @@ export const HSK1_OPTION_PINYIN: Record<string, Record<number, string>> = {
   P3_Q15: { 0: 'diànyǐng qī diǎn sìshí fēn kāishǐ', 1: 'diànyǐng qī diǎn èrshí fēn kāishǐ', 2: 'diànyǐng yǐjīng jiéshù le' },
   P3_Q21: { 0: 'wǎnshang zài chuáng shang shuìjiào', 1: 'zǎoshang chī zǎofàn', 2: 'pǎo zhe qù xuéxiào' },
   P3_Q22: { 0: 'zài cāochǎng tī zúqiú', 1: 'xuésheng zài túshūguǎn kànshū', 2: 'zài fàndiàn chī wǎnfàn' },
-  P3_Q23: { 0: 'zuò huǒchē chūchāi', 1: 'zài gōngyuán qí zìxíngchē', 2: 'zuò fēijī' },
+  P3_Q23: { 0: 'zuò huǒchē qù Nánjīng', 1: 'zài gōngyuán qí zìxíngchē', 2: 'zuò fēijī' },
   P3_Q24: { 0: 'yì wǎn mǐfàn hé yì pán qīngcài', 1: 'yí gè shēngrì dàngāo', 2: 'yì bēi niúnǎi hé liǎng gè píngguǒ' },
   P3_Q25: { 0: 'lǎoshī zài jiàoshì shàngkè', 1: 'yīshēng zài yīyuàn', 2: 'fúwùyuán zài shāngdiàn' },
 

@@ -531,7 +531,6 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
             <span className="py-main">
               <PinyinText text={current.vocab.pinyin} toneColors={toneColors} />
             </span>
-            <span className="py-tones">{current.vocab.tones}</span>
           </div>
           <div className="audio-row">
             <button

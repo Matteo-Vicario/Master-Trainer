@@ -1015,7 +1015,7 @@ export default function App() {
             (currentItem.questionZh ? '  ' + currentItem.questionZh : '');
       const pyDisplay =
         currentItem.section === 'listen'
-          ? `${currentItem.scriptPinyin || ''}  [${currentItem.scriptTones || ''}]`
+          ? currentItem.scriptPinyin || ''
           : currentItem.passagePy || '';
       const itDisplay =
         currentItem.section === 'listen' ? currentItem.scriptIt || '' : currentItem.passageIt || '';
@@ -2985,7 +2985,6 @@ export default function App() {
                                       toneColors={state.toneColors}
                                     />
                                   </div>
-                                  <div className="script-tones">{currentItem.scriptTones}</div>
                                 </div>
                               )}
                             </div>
@@ -3177,8 +3176,6 @@ export default function App() {
                                   toneColors={state.toneColors}
                                 />
                               </span>
-                              <span style={{ color: '#CCC' }}>•</span>
-                              <span className="py-tones">{currentItem.tones}</span>
                             </div>
                           </>
                         )}
