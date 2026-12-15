@@ -262,6 +262,7 @@ export default function App() {
     setViewModePreference,
   } = useDeviceViewMode();
   const [mobileHeaderOpen, setMobileHeaderOpen] = useState(false);
+  const [desktopHeaderCollapsed, setDesktopHeaderCollapsed] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -2158,10 +2159,65 @@ export default function App() {
                         <span>{ui.settings}</span>
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setMobileHeaderOpen(false)}
+                      className="w-full min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] text-xs font-extrabold text-[var(--muted)] inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <ChevronUp size={14} />
+                      <span>{lang === 'en' ? 'Collapse bar' : 'Riduci barra'}</span>
+                    </button>
                   </div>
                 </div>
               </>
             )}
+          </div>
+        ) : desktopHeaderCollapsed ? (
+          /* COLLAPSED DESKTOP HEADER STRIP (reclaims vertical space in PC mode too) */
+          <div className="app-container mobile-header-slim">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={openDashboard}
+                className="flex items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer"
+                title={ui.backHomeTitle}
+              >
+                <span className="mobile-mini-badge">汉语</span>
+                <span className="text-xs font-extrabold text-[var(--ink)]">
+                  HSK Master Trainer · {levelSpec.label}
+                </span>
+              </button>
+              {state.screen === 'training' && (
+                <span className="text-xs font-bold text-[var(--hsk-red)] tabular-nums">
+                  · {formatTime(timerSeconds)}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleViewMode}
+                className="mobile-dropdown-toggle"
+                title={
+                  lang === 'en'
+                    ? 'Switch manually to Mobile view'
+                    : 'Passa manualmente alla vista Mobile'
+                }
+              >
+                <Smartphone size={13} />
+                <span>Mobile</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDesktopHeaderCollapsed(false)}
+                className="mobile-dropdown-toggle"
+                aria-expanded={false}
+              >
+                <span>{lang === 'en' ? 'Expand bar' : 'Apri barra'}</span>
+                <ChevronDown size={14} />
+              </button>
+            </div>
           </div>
         ) : (
           /* FULL DESKTOP HEADER */
@@ -2373,6 +2429,17 @@ export default function App() {
                 aria-label={ui.settings}
               >
                 <span>⚙️</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDesktopHeaderCollapsed(true)}
+                className="toggle-btn"
+                title={lang === 'en' ? 'Collapse top bar' : 'Riduci barra principale'}
+                aria-label={lang === 'en' ? 'Collapse top bar' : 'Riduci barra principale'}
+              >
+                <ChevronUp size={14} />
+                <span>{lang === 'en' ? 'Hide' : 'Riduci'}</span>
               </button>
             </div>
           </div>

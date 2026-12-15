@@ -14,9 +14,74 @@ export interface ExamAudioOptions {
 }
 
 let zhVoices: SpeechSynthesisVoice[] = [];
+let voicesChecked = false;
+let nativeSpeechBroken = false;
 let speechSessionToken = 0;
 let pendingTimerId: number | null = null;
+let watchdogTimerId: number | null = null;
+// Keep a strong reference to active SpeechSynthesisUtterance to prevent Chrome/Safari GC bug
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+
+// Single reusable HTMLAudioElement for reliable iOS/Android multi-step playback
+let sharedAudioEl: HTMLAudioElement | null = null;
+let audioUnlocked = false;
 const externalStoppers = new Set<() => void>();
+
+// Tiny silent WAV data URI used to unlock mobile audio elements on first tap
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function getSharedAudio(): HTMLAudioElement | null {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedAudioEl) {
+    const el = new Audio();
+    el.preload = 'auto';
+    el.setAttribute('playsinline', 'true');
+    sharedAudioEl = el;
+  }
+  return sharedAudioEl;
+}
+
+function unlockMobileAudio() {
+  if (audioUnlocked) return;
+  const el = getSharedAudio();
+  if (!el) return;
+  audioUnlocked = true;
+  try {
+    if (el.paused && !el.src) {
+      el.src = SILENT_WAV_DATA_URI;
+      el.volume = 0.01;
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          el.pause();
+          el.volume = 1;
+          el.removeAttribute('src');
+        }).catch(() => {
+          el.volume = 1;
+          audioUnlocked = false;
+        });
+      }
+    }
+  } catch {
+    el.volume = 1;
+    audioUnlocked = false;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const onFirstGesture = () => {
+    unlockMobileAudio();
+    if (audioUnlocked) {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('touchstart', onFirstGesture);
+      window.removeEventListener('click', onFirstGesture);
+    }
+  };
+  window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+  window.addEventListener('touchstart', onFirstGesture, { passive: true });
+  window.addEventListener('click', onFirstGesture, { passive: true });
+}
 
 export function registerExternalAudioStopper(stopper: () => void): () => void {
   externalStoppers.add(stopper);
@@ -27,10 +92,15 @@ export function registerExternalAudioStopper(stopper: () => void): () => void {
 
 function loadVoices() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const list = window.speechSynthesis.getVoices();
-  const cn = list.filter((v) => /^zh[-_]?cn/i.test(v.lang));
-  const anyZh = list.filter((v) => v.lang.toLowerCase().startsWith('zh'));
-  zhVoices = cn.length > 0 ? cn : anyZh;
+  try {
+    const list = window.speechSynthesis.getVoices();
+    if (list.length > 0) voicesChecked = true;
+    const cn = list.filter((v) => /^zh[-_]?cn/i.test(v.lang) || /^cmn[-_]?hans/i.test(v.lang));
+    const anyZh = list.filter((v) => /^(zh|cmn)/i.test(v.lang));
+    zhVoices = cn.length > 0 ? cn : anyZh;
+  } catch {
+    zhVoices = [];
+  }
 }
 
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -38,14 +108,46 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-export function stopAudio(onEnd?: () => void, skipExternal = false) {
-  speechSessionToken += 1;
-  if (pendingTimerId !== null && typeof window !== 'undefined') {
+function clearTimers() {
+  if (typeof window === 'undefined') return;
+  if (pendingTimerId !== null) {
     window.clearTimeout(pendingTimerId);
     pendingTimerId = null;
   }
+  if (watchdogTimerId !== null) {
+    window.clearTimeout(watchdogTimerId);
+    watchdogTimerId = null;
+  }
+}
+
+function stopSharedHtmlAudio() {
+  if (!sharedAudioEl) return;
+  try {
+    sharedAudioEl.onended = null;
+    sharedAudioEl.onerror = null;
+    sharedAudioEl.onplay = null;
+    if (!sharedAudioEl.paused) {
+      sharedAudioEl.pause();
+    }
+    sharedAudioEl.currentTime = 0;
+  } catch {
+    // ignore HTMLAudioElement reset errors
+  }
+}
+
+export function stopAudio(onEnd?: () => void, skipExternal = false) {
+  speechSessionToken += 1;
+  clearTimers();
+  activeUtterance = null;
+  stopSharedHtmlAudio();
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // ignore speechSynthesis cancel errors
+    }
   }
   if (!skipExternal) {
     externalStoppers.forEach((fn) => {
@@ -57,6 +159,18 @@ export function stopAudio(onEnd?: () => void, skipExternal = false) {
     });
   }
   if (onEnd) onEnd();
+}
+
+function hasUsableNativeChineseSpeech(): boolean {
+  if (nativeSpeechBroken) return false;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  if (zhVoices.length === 0) {
+    loadVoices();
+  }
+  // If browser has reported voices and none are Chinese (common on Android/Samsung & Windows EU),
+  // immediately use the universal Mandarin MP3 fallback instead of failing silently.
+  if (zhVoices.length === 0) return false;
+  return voicesChecked || zhVoices.length > 0;
 }
 
 function getVoiceForRole(
@@ -74,9 +188,12 @@ function getVoiceForRole(
   }
 
   const femaleVoice =
-    zhVoices.find((v) => /xiaoxiao|ting-ting|tingting|meijia|huihui|hanhan|female|google/i.test(v.name)) ||
-    zhVoices[0];
-  const maleVoice = zhVoices.find((v) => /yunxi|yunjian|yunyang|kangkang|yunjie|male/i.test(v.name));
+    zhVoices.find((v) =>
+      /xiaoxiao|ting-ting|tingting|meijia|huihui|hanhan|female|google/i.test(v.name)
+    ) || zhVoices[0];
+  const maleVoice = zhVoices.find((v) =>
+    /yunxi|yunjian|yunyang|kangkang|yunjie|male/i.test(v.name)
+  );
   const narratorVoice =
     zhVoices.find(
       (v) =>
@@ -104,6 +221,206 @@ function getVoiceForRole(
   };
 }
 
+function buildFallbackTtsUrls(text: string): string[] {
+  const encoded = encodeURIComponent(text);
+  const urls = [
+    `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=zh-CN&q=${encoded}`,
+    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=${encoded}`,
+  ];
+  // Youdao works great for short words/phrases without punctuation
+  if (text.length <= 14 && !/[，。？！；：、]/.test(text)) {
+    urls.push(`https://dict.youdao.com/dictvoice?audio=${encoded}&le=zh`);
+  }
+  return urls;
+}
+
+function splitLongTextForTts(text: string, maxLen = 140): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxLen) return [trimmed];
+  const parts = trimmed.split(/(?<=[。？！；，])/);
+  const chunks: string[] = [];
+  let acc = '';
+  for (const part of parts) {
+    if ((acc + part).length > maxLen && acc) {
+      chunks.push(acc.trim());
+      acc = part;
+    } else {
+      acc += part;
+    }
+  }
+  if (acc.trim()) chunks.push(acc.trim());
+  return chunks.length > 0 ? chunks : [trimmed];
+}
+
+function playViaHtmlAudio(
+  text: string,
+  rate: number,
+  token: number,
+  onDone: () => void,
+  onError: () => void
+) {
+  const el = getSharedAudio();
+  if (!el) {
+    onError();
+    return;
+  }
+
+  const chunks = splitLongTextForTts(text);
+  let chunkIdx = 0;
+
+  const playChunk = () => {
+    if (token !== speechSessionToken) return;
+    if (chunkIdx >= chunks.length) {
+      onDone();
+      return;
+    }
+    const chunkText = chunks[chunkIdx++];
+    const urls = buildFallbackTtsUrls(chunkText);
+    let urlIdx = 0;
+
+    const tryNextUrl = () => {
+      if (token !== speechSessionToken) return;
+      if (urlIdx >= urls.length) {
+        onError();
+        return;
+      }
+      const nextUrl = urls[urlIdx++];
+      stopSharedHtmlAudio();
+      el.volume = 1;
+      el.src = nextUrl;
+      const safeRate = Math.max(0.65, Math.min(1.25, rate));
+      el.playbackRate = safeRate;
+      if ('preservesPitch' in el) {
+        (el as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
+      }
+
+      el.onended = () => {
+        if (token !== speechSessionToken) return;
+        playChunk();
+      };
+
+      el.onerror = () => {
+        if (token !== speechSessionToken) return;
+        tryNextUrl();
+      };
+
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err: unknown) => {
+          if (token !== speechSessionToken) return;
+          const name = err && typeof err === 'object' && 'name' in err ? String((err as { name: string }).name) : '';
+          if (name === 'NotAllowedError') {
+            // Browser blocked unprompted autoplay before first user tap — fail cleanly without looping URLs
+            onError();
+            return;
+          }
+          tryNextUrl();
+        });
+      }
+    };
+
+    tryNextUrl();
+  };
+
+  playChunk();
+}
+
+function speakStepWithFallback(
+  text: string,
+  role: 'n' | 'f' | 'm',
+  rate: number,
+  token: number,
+  onDone: () => void,
+  onFail: () => void
+) {
+  if (token !== speechSessionToken) return;
+
+  const fallbackToHtmlAudio = () => {
+    if (token !== speechSessionToken) return;
+    playViaHtmlAudio(text, rate, token, onDone, onFail);
+  };
+
+  if (!hasUsableNativeChineseSpeech()) {
+    fallbackToHtmlAudio();
+    return;
+  }
+
+  try {
+    const synth = window.speechSynthesis;
+    if (synth.paused) {
+      synth.resume();
+    }
+
+    const utt = new SpeechSynthesisUtterance(text);
+    activeUtterance = utt;
+    utt.lang = 'zh-CN';
+    const vp = getVoiceForRole(role);
+    if (vp.voice) utt.voice = vp.voice;
+    utt.pitch = vp.pitch;
+    utt.rate = Math.max(0.55, Math.min(1.2, rate * vp.rateFactor));
+
+    let started = false;
+    let settled = false;
+
+    const clearWatchdog = () => {
+      if (watchdogTimerId !== null) {
+        window.clearTimeout(watchdogTimerId);
+        watchdogTimerId = null;
+      }
+    };
+
+    utt.onstart = () => {
+      started = true;
+      clearWatchdog();
+    };
+
+    utt.onend = () => {
+      if (settled || token !== speechSessionToken) return;
+      settled = true;
+      clearWatchdog();
+      if (activeUtterance === utt) activeUtterance = null;
+      onDone();
+    };
+
+    utt.onerror = (ev) => {
+      if (settled || token !== speechSessionToken) return;
+      settled = true;
+      clearWatchdog();
+      if (activeUtterance === utt) activeUtterance = null;
+      const errCode = ev && 'error' in ev ? String(ev.error) : '';
+      if (errCode === 'canceled' || errCode === 'interrupted') {
+        onFail();
+        return;
+      }
+      // Native TTS failed (missing zh-CN voice pack or device bug) -> switch permanently to HTML5 MP3
+      nativeSpeechBroken = true;
+      fallbackToHtmlAudio();
+    };
+
+    // Watchdog: if Android/Samsung Chrome silently hangs without firing onstart within 1.2s, switch to MP3
+    clearWatchdog();
+    watchdogTimerId = window.setTimeout(() => {
+      watchdogTimerId = null;
+      if (!started && !settled && token === speechSessionToken) {
+        settled = true;
+        activeUtterance = null;
+        try {
+          synth.cancel();
+        } catch {
+          // ignore
+        }
+        nativeSpeechBroken = true;
+        fallbackToHtmlAudio();
+      }
+    }, 1200);
+
+    synth.speak(utt);
+  } catch {
+    nativeSpeechBroken = true;
+    fallbackToHtmlAudio();
+  }
+}
+
 const ZH_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
 function numberToZh(n: number): string {
@@ -116,21 +433,45 @@ function numberToZh(n: number): string {
 }
 
 export function speakSingleText(text: string, rate = 0.9, role: 'n' | 'f' | 'm' = 'n') {
+  const wasSpeakingNative =
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+
   stopAudio();
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
+  if (typeof window === 'undefined' || !text) return;
+
   const cleaned = text.split('/')[0].replace(/[，。？！（）★]/g, ' ').trim();
   if (!cleaned) return;
-  const utt = new SpeechSynthesisUtterance(cleaned);
-  utt.lang = 'zh-CN';
-  const vp = getVoiceForRole(role);
-  if (vp.voice) utt.voice = vp.voice;
-  utt.pitch = vp.pitch;
-  utt.rate = Math.max(0.55, Math.min(1.2, rate * vp.rateFactor));
-  window.speechSynthesis.speak(utt);
+
+  const token = ++speechSessionToken;
+  const run = () => {
+    if (token !== speechSessionToken) return;
+    speakStepWithFallback(
+      cleaned,
+      role,
+      rate,
+      token,
+      () => {},
+      () => {}
+    );
+  };
+
+  // Avoid Chrome/Safari bug where cancel() right before speak() silences the new utterance
+  if (wasSpeakingNative && hasUsableNativeChineseSpeech()) {
+    pendingTimerId = window.setTimeout(() => {
+      pendingTimerId = null;
+      run();
+    }, 65);
+  } else {
+    run();
+  }
 }
 
 /**
- * Replicates the official HSK 3.0 listening recording architecture:
+ * Replicates the official HSK 3.0 listening recording architecture with cross-device fallback:
+ * - Uses native zh-CN SpeechSynthesis when available, with automatic seamless fallback to
+ *   HTML5 Mandarin MP3 TTS on devices without Chinese voice packs (Android/Samsung/iOS/Windows)
  * - Calm studio pacing (~0.82x at 1.0x user speed)
  * - Question number lead-in ("第一题"...) on full 2x exam playback
  * - Male -> Female pass alternation on single-speaker items & Part 4 passages
@@ -144,8 +485,13 @@ export function playExamListening2x(
   onSpeakingChange?: (speaking: boolean) => void,
   options?: ExamAudioOptions
 ) {
+  const wasSpeakingNative =
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    (window.speechSynthesis.speaking || window.speechSynthesis.pending);
+
   stopAudio();
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !segments || segments.length === 0) {
+  if (typeof window === 'undefined' || !segments || segments.length === 0) {
     onSpeakingChange?.(false);
     options?.onPhaseChange?.(null);
     return;
@@ -195,20 +541,21 @@ export function playExamListening2x(
       let stepLabel = `${passNum}/${repeatCount}`;
 
       if (isSingleSpeaker) {
-        // Official HSK 3.0 Parts 1 & 2: Pass 1 Male -> Pass 2 Female
         resolvedRole = r % 2 === 0 ? 'm' : 'f';
-        stepLabel = resolvedRole === 'm' ? `${passNum}/${repeatCount} · 男` : `${passNum}/${repeatCount} · 女`;
+        stepLabel =
+          resolvedRole === 'm' ? `${passNum}/${repeatCount} · 男` : `${passNum}/${repeatCount} · 女`;
       } else if (isPassagePlusQuestion) {
-        // Official HSK 3.0 Part 4: Pass 1 Male + Announcer Q -> Pass 2 Female + Announcer Q
         if (sIdx === 0) {
           resolvedRole = r % 2 === 0 ? 'm' : 'f';
-          stepLabel = resolvedRole === 'm' ? `${passNum}/${repeatCount} · 男` : `${passNum}/${repeatCount} · 女`;
+          stepLabel =
+            resolvedRole === 'm'
+              ? `${passNum}/${repeatCount} · 男`
+              : `${passNum}/${repeatCount} · 女`;
         } else {
           resolvedRole = 'n';
           stepLabel = `${passNum}/${repeatCount} · 问`;
         }
       } else {
-        // Multi-speaker dialogue (HSK 1 L3, HSK 2 L2-L4)
         resolvedRole = seg.role;
         stepLabel =
           resolvedRole === 'n'
@@ -256,28 +603,32 @@ export function playExamListening2x(
     const cur = queue[step++];
     options?.onPhaseChange?.(cur.phase);
 
-    const utt = new SpeechSynthesisUtterance(cur.text);
-    utt.lang = 'zh-CN';
-    const vp = getVoiceForRole(cur.role);
-    if (vp.voice) utt.voice = vp.voice;
-    utt.pitch = vp.pitch;
-    utt.rate = Math.max(0.54, Math.min(1.2, studioBaseRate * vp.rateFactor));
-    utt.onend = () => {
-      if (token !== speechSessionToken) return;
-      if (cur.pauseAfter > 0) {
-        pendingTimerId = window.setTimeout(() => {
-          pendingTimerId = null;
+    speakStepWithFallback(
+      cur.text,
+      cur.role,
+      studioBaseRate,
+      token,
+      () => {
+        if (token !== speechSessionToken) return;
+        if (cur.pauseAfter > 0) {
+          pendingTimerId = window.setTimeout(() => {
+            pendingTimerId = null;
+            nextStep();
+          }, cur.pauseAfter);
+        } else {
           nextStep();
-        }, cur.pauseAfter);
-      } else {
-        nextStep();
-      }
-    };
-    utt.onerror = () => {
-      finish();
-    };
-    window.speechSynthesis.speak(utt);
+        }
+      },
+      finish
+    );
   }
 
-  nextStep();
+  if (wasSpeakingNative && hasUsableNativeChineseSpeech()) {
+    pendingTimerId = window.setTimeout(() => {
+      pendingTimerId = null;
+      nextStep();
+    }, 65);
+  } else {
+    nextStep();
+  }
 }
