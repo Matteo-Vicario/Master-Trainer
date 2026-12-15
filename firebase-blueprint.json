@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "WaitlistSignup": {
+      "title": "WaitlistSignup",
+      "description": "Public Pro wishlist signup collected during free commercial launch. Strictly append-only for public visitors and readable only by the verified app administrator.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the learner requesting early access to HSK 1 Pro.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "interestedFeature": {
+          "type": "string",
+          "enum": [
+            "exam_prova2_5",
+            "pronunciation_lab",
+            "quick_challenge_5m",
+            "full_diagnostic_report",
+            "general"
+          ],
+          "description": "Primary upcoming Pro feature that triggered the wishlist signup."
+        },
+        "preferredCycle": {
+          "type": "string",
+          "enum": ["monthly", "yearly"],
+          "description": "Preferred planned billing cycle selected by the learner."
+        },
+        "consentAccepted": {
+          "type": "boolean",
+          "description": "Explicit GDPR consent to be contacted once HSK 1 Pro launches."
+        },
+        "sourceScreen": {
+          "type": "string",
+          "description": "UI entry point where the signup was submitted.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of wishlist submission."
+        }
+      },
+      "required": [
+        "email",
+        "interestedFeature",
+        "preferredCycle",
+        "consentAccepted",
+        "sourceScreen",
+        "createdAt"
+      ]
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Optional cloud-synced HSK 1 study progress owned strictly by a verified Google-authenticated learner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Owner Google account email.",
+          "maxLength": 160
+        },
+        "score": {
+          "type": "number",
+          "description": "Cumulative training points."
+        },
+        "streak": {
+          "type": "number",
+          "description": "Current answer streak."
+        },
+        "answered": {
+          "type": "number",
+          "description": "Total exercises answered."
+        },
+        "correct": {
+          "type": "number",
+          "description": "Total correct exercises."
+        },
+        "masteredIds": {
+          "type": "array",
+          "description": "Bounded list of mastered item IDs."
+        },
+        "errorIds": {
+          "type": "array",
+          "description": "Bounded list of item IDs queued for error review."
+        },
+        "errorKinds": {
+          "type": "object",
+          "description": "Map from item ID to exercise kind."
+        },
+        "examAnswers": {
+          "type": "object",
+          "description": "Map from exam question ID to correctness record."
+        },
+        "srsCards": {
+          "type": "object",
+          "description": "Map from vocabulary ID to SM-2 spaced repetition state."
+        },
+        "dailyChallenge": {
+          "type": "object",
+          "description": "Daily 5-minute challenge streak summary."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "uid",
+        "score",
+        "streak",
+        "answered",
+        "correct",
+        "masteredIds",
+        "errorIds",
+        "errorKinds",
+        "examAnswers",
+        "srsCards",
+        "dailyChallenge",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/waitlist/{signupId}": {
+      "schema": { "$ref": "#/entities/WaitlistSignup" },
+      "description": "Publicly insertable, admin-readable-only Pro wishlist signups."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Private owner-only cloud study progress synchronized optionally from Settings."
+    }
+  }
+}

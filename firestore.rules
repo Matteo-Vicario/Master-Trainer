@@ -1,0 +1,225 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global hardened helper primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'matteo.vicario97@gmail.com';
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidWaitlistSignup(data) {
+      return data.keys().hasAll([
+          'email',
+          'interestedFeature',
+          'preferredCycle',
+          'consentAccepted',
+          'sourceScreen',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'email',
+          'interestedFeature',
+          'preferredCycle',
+          'consentAccepted',
+          'sourceScreen',
+          'createdAt'
+        ]) &&
+        data.email is string &&
+        data.email.size() >= 5 &&
+        data.email.size() <= 160 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.interestedFeature is string &&
+        data.interestedFeature.size() <= 40 &&
+        data.interestedFeature in [
+          'exam_prova2_5',
+          'pronunciation_lab',
+          'quick_challenge_5m',
+          'full_diagnostic_report',
+          'general'
+        ] &&
+        data.preferredCycle is string &&
+        data.preferredCycle.size() <= 16 &&
+        data.preferredCycle in ['monthly', 'yearly'] &&
+        data.consentAccepted is bool &&
+        data.consentAccepted == true &&
+        data.sourceScreen is string &&
+        data.sourceScreen.size() >= 1 &&
+        data.sourceScreen.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDailyChallenge(dc) {
+      return dc is map &&
+        dc.keys().hasAll(['dailyStreak', 'lastCompletedDate', 'totalCompleted']) &&
+        dc.keys().hasOnly(['dailyStreak', 'lastCompletedDate', 'totalCompleted']) &&
+        dc.dailyStreak is number &&
+        dc.dailyStreak >= 0 &&
+        dc.dailyStreak <= 10000 &&
+        dc.totalCompleted is number &&
+        dc.totalCompleted >= 0 &&
+        dc.totalCompleted <= 100000 &&
+        (dc.lastCompletedDate == null ||
+          (dc.lastCompletedDate is string && dc.lastCompletedDate.size() <= 16));
+    }
+
+    function isValidStringList(arr) {
+      return arr is list &&
+        arr.size() <= 500 &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    function isValidUserProgress(data) {
+      return data.keys().hasAll([
+          'uid',
+          'score',
+          'streak',
+          'answered',
+          'correct',
+          'masteredIds',
+          'errorIds',
+          'errorKinds',
+          'examAnswers',
+          'srsCards',
+          'dailyChallenge',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'email',
+          'score',
+          'streak',
+          'answered',
+          'correct',
+          'masteredIds',
+          'errorIds',
+          'errorKinds',
+          'examAnswers',
+          'srsCards',
+          'dailyChallenge',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == request.auth.uid &&
+        (!('email' in data) ||
+          data.email == null ||
+          (data.email is string && data.email.size() <= 160)) &&
+        data.score is number &&
+        data.score >= 0 &&
+        data.score <= 10000000 &&
+        data.streak is number &&
+        data.streak >= 0 &&
+        data.streak <= 100000 &&
+        data.answered is number &&
+        data.answered >= 0 &&
+        data.answered <= 1000000 &&
+        data.correct is number &&
+        data.correct >= 0 &&
+        data.correct <= 1000000 &&
+        isValidStringList(data.masteredIds) &&
+        isValidStringList(data.errorIds) &&
+        data.errorKinds is map &&
+        data.errorKinds.size() <= 500 &&
+        data.examAnswers is map &&
+        data.examAnswers.size() <= 500 &&
+        data.srsCards is map &&
+        data.srsCards.size() <= 500 &&
+        isValidDailyChallenge(data.dailyChallenge) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /waitlist/{signupId}
+    // Public visitors can create a strictly validated signup; PII is strictly Admin-only to read/list/delete.
+    // -------------------------------------------------------------------------
+    match /waitlist/{signupId} {
+      allow get: if isValidId(signupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(signupId) &&
+        isValidWaitlistSignup(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(signupId) && isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{uid}
+    // Optional cloud sync strictly scoped to the verified owner (or admin read/delete).
+    // No RBAC or subscription plan fields are permitted in this document.
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedOwner(uid) &&
+        isValidId(uid) &&
+        isValidUserProgress(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(uid) &&
+        isValidId(uid) &&
+        isValidUserProgress(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email',
+          'score',
+          'streak',
+          'answered',
+          'correct',
+          'masteredIds',
+          'errorIds',
+          'errorKinds',
+          'examAnswers',
+          'srsCards',
+          'dailyChallenge',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(uid) && (isVerifiedOwner(uid) || isAdmin());
+    }
+  }
+}

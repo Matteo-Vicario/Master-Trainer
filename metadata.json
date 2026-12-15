@@ -1,0 +1,6 @@
+{
+  "name": "HSK 1 Master Trainer",
+  "description": "Centro di preparazione completo per il cinese mandarino livello HSK 1 con 5 simulazioni originali (200 quesiti di ascolto e lettura), vocabolario tematico, composizione frasi, flashcard e regole grammaticali.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

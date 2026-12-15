@@ -1,0 +1,267 @@
+export type ExamTrackKey = 'prova1' | 'prova2' | 'prova3' | 'prova4' | 'prova5';
+export type ExamSectionKey = 'listen' | 'read' | 'all';
+export type ExamSubPartKey = 'all' | 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4';
+export type TrainingMode =
+  | 'exam'
+  | 'quiz'
+  | 'sentence'
+  | 'flash'
+  | 'pronunciation'
+  | 'challenge'
+  | 'errors';
+export type ScreenView = 'dashboard' | 'training';
+export type VocabCategoryKey =
+  | 'all'
+  | 'verbs'
+  | 'time'
+  | 'places'
+  | 'pronouns'
+  | 'people'
+  | 'objects'
+  | 'adjectives'
+  | 'grammar'
+  | 'proper';
+
+export type HskLevel = 'hsk1' | 'hsk2';
+export type AudioSpeed = 0.8 | 1 | 1.15;
+export type AppLanguage = 'it' | 'en';
+export type PlanTier = 'free' | 'pro';
+export type BillingCycle = 'monthly' | 'yearly';
+export type ProFeatureKey =
+  | 'exam_prova2_5'
+  | 'pronunciation_lab'
+  | 'quick_challenge_5m'
+  | 'full_diagnostic_report';
+
+export type SrsRating = 'again' | 'hard' | 'good' | 'easy';
+
+export interface SrsCardState {
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  lapses: number;
+  dueAt: number;
+  lastReviewedAt: number;
+}
+
+export interface DailyChallengeState {
+  dailyStreak: number;
+  lastCompletedDate: string | null;
+  totalCompleted: number;
+}
+
+export interface SubscriptionState {
+  plan: PlanTier;
+  billingCycle: BillingCycle;
+  source: 'local_preview' | 'cloud_verified';
+  cloudConnected: boolean;
+  cloudEmail: string | null;
+}
+
+export interface SpeechSegment {
+  role: 'n' | 'f' | 'm';
+  text: string;
+}
+
+export type ExamSceneId =
+  | 'milk_drink'
+  | 'cooking_dinner'
+  | 'two_books'
+  | 'sleeping_bed'
+  | 'wooden_chair'
+  | 'library_reading'
+  | 'cold_winter'
+  | 'five_chairs'
+  | 'headphones_music'
+  | 'fruit_basket'
+  | 'hospital'
+  | 'white_dog'
+  | 'black_cat'
+  | 'clothes_shop'
+  | 'polite_bow'
+  | 'locked_door'
+  | 'cinema_screen'
+  | 'father_daughter'
+  | 'bicycle'
+  | 'breakfast_table'
+  | 'hot_sun'
+  | 'clock_608'
+  | 'doctor_patient'
+  | 'train_station'
+  | 'birthday_cake'
+  | 'smartphone'
+  | 'black_car'
+  | 'soccer_play'
+  | 'airplane'
+  | 'rice_veggies'
+  | 'supermarket'
+  | 'waitress_tray'
+  | 'park_walk'
+  | 'taxi_station'
+  | 'keys_chair'
+  | 'airport_gate'
+  | 'sick_bed'
+  | 'shanghai_travel'
+  | 'morning_jog'
+  | 'subway_home'
+  | 'chopsticks_bowl'
+  | 'restaurant_table'
+  | 'coffee_two_books'
+  | 'tired_clock12'
+  | 'bank_left'
+  | 'classroom_exam'
+  | 'wide_road'
+  | 'sunglasses_sun'
+  | 'cruise_ship'
+  | 'family_photo'
+  | 'painting_easel'
+  | 'swimming_pool'
+  | 'map_directions'
+  | 'classroom_light'
+  | 'beach_sea'
+  | 'thick_dictionary'
+  | 'writing_desk'
+  | 'single_cup'
+  | 'tea_cup'
+  | 'open_door'
+  | 'snowfall'
+  | 'rain_umbrella'
+  | 'clock_920'
+  | 'sister_brother'
+  | 'steamed_buns'
+  | 'phone_two_cups'
+  | 'dumplings_plate'
+  | 'laptop_night'
+  | 'two_matching_cups'
+  | 'eggs_milk'
+  | 'cat_sofa'
+  | 'student_computer'
+  | 'moving_house'
+  | 'two_blue_cups'
+  | 'hotpot_dinner'
+  | 'office_phone_call'
+  | 'noodles_water'
+  | 'reading_newspaper'
+  | 'speaking_chinese'
+  | 'wristwatch'
+  | 'hotel_room'
+  | 'overcoat'
+  | 'office_files'
+  | 'tall_son_dad'
+  | 'city_bus'
+  | 'lecture_hall'
+  | 'reception_form';
+
+export interface ExamImageChoice {
+  sceneId: ExamSceneId;
+  captionZh: string;
+  captionPy: string;
+  captionIt: string;
+  captionEn: string;
+  isCorrect: boolean;
+}
+
+export interface ExamVisualPrompt {
+  format: 'image_choice';
+  /** 'grid3' = 3-image choice (A/B/C) for L1; 'match5' = 5-image panel (A–E) for L3 & R1 */
+  layout: 'grid3' | 'match5';
+  choices: ExamImageChoice[];
+}
+
+export interface ExamOption {
+  zh?: string;
+  py?: string;
+  it: string;
+  en?: string;
+  sceneId?: ExamSceneId;
+}
+
+export interface ExamQuestion {
+  id: string;
+  level?: HskLevel;
+  exam: ExamTrackKey;
+  examName: string;
+  num: number;
+  section: 'listen' | 'read';
+  subPart: 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4';
+  visualPrompt?: ExamVisualPrompt;
+  segments?: SpeechSegment[];
+  scriptZh?: string;
+  scriptPinyin?: string;
+  scriptTones?: string;
+  scriptIt?: string;
+  passageZh?: string;
+  passagePy?: string;
+  passageIt?: string;
+  questionZh?: string;
+  questionPy?: string;
+  options: [ExamOption, ExamOption, ExamOption];
+  correctIndex: 0 | 1 | 2;
+  note: string;
+}
+
+export interface VocabItem {
+  id: string;
+  level?: HskLevel;
+  category: Exclude<VocabCategoryKey, 'all'>;
+  hanzi: string;
+  pinyin: string;
+  tones: string;
+  meaning: string;
+  unit: string;
+  exampleHanzi: string;
+  examplePinyin: string;
+  exampleIt: string;
+  sentenceTokens: string[];
+  sentencePinyin: string;
+  sentenceIt: string;
+  distractors: string[];
+  trapNote: string;
+}
+
+export interface GrammarRuleCard {
+  id: string;
+  title: string;
+  pattern: string;
+  summary: string;
+  watchOut: string;
+  examples: {
+    zh: string;
+    py: string;
+    it: string;
+  }[];
+}
+
+export interface ExamAnswerRecord {
+  isCorrect: boolean;
+}
+
+export interface AppState {
+  level: HskLevel;
+  screen: ScreenView;
+  mode: TrainingMode;
+  examTrack: ExamTrackKey;
+  examSection: ExamSectionKey;
+  examSubPart: ExamSubPartKey;
+  errorTrackFilter: ExamTrackKey | 'all';
+  category: VocabCategoryKey;
+  autoAudio: boolean;
+  audioSpeed: AudioSpeed;
+  blindMode: boolean;
+  showPinyin: boolean;
+  toneColors: boolean;
+  flashAudioOnly: boolean;
+  flashSrsSort: boolean;
+  score: number;
+  streak: number;
+  answered: number;
+  correct: number;
+  masteredIds: string[];
+  errorIds: string[];
+  errorKinds: Record<string, 'exam' | 'quiz' | 'sentence'>;
+  examAnswers: Record<string, ExamAnswerRecord>;
+  srsCards: Record<string, SrsCardState>;
+  dailyChallenge: DailyChallengeState;
+  subscription: SubscriptionState;
+  language: AppLanguage;
+}
