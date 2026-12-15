@@ -1,4 +1,4 @@
-import type { BillingCycle, ExamTrackKey, PlanTier, ProFeatureKey } from '../types';
+import type { BillingCycle, ExamTrackKey, HskLevel, PlanTier, ProFeatureKey } from '../types';
 
 /**
  * Commercial launch mode (single switch):
@@ -13,6 +13,7 @@ export const COMMERCIAL_MODE: CommercialMode = 'waitlist';
 export const IS_WAITLIST_LAUNCH = COMMERCIAL_MODE === 'waitlist';
 
 export const WAITLIST_LOCAL_KEY = 'hsk1_pro_waitlist_joined_email';
+export const HSK1_OPTIONAL_EMAIL_PROMPT_KEY = 'hsk1_optional_email_prompt_seen';
 
 /**
  * Commercial pricing configuration (single source of truth).
@@ -104,8 +105,8 @@ export const PRO_FEATURE_META: Record<ProFeatureKey, ProFeatureDescriptor> = {
 };
 
 export const FREE_FEATURES_LIST: string[] = [
-  'Simulazione #1 subito aperta sia HSK 1 (40 Q) che HSK 2 (60 Q)',
-  'Simulazioni #2–#5 HSK 1 & HSK 2 sbloccate GRATIS lasciando la tua email',
+  'Tutte e 5 le Simulazioni HSK 1 (200 quesiti) subito aperte e gratuite',
+  'HSK 2: Prova 1 (60 Q) subito aperta + Prove 2–5 sbloccate gratis con email',
   'Quiz Vocaboli completo (9 categorie per entrambi i livelli)',
   'Componi Frasi con parole-trappola HSK 1 e HSK 2',
   'Flashcard SRS, modalità Solo Hanzi e velocità audio (0.8x–1.15x)',
@@ -134,8 +135,10 @@ export function hasFeatureAccess(plan: PlanTier, _feature: ProFeatureKey): boole
 export function canAccessTrack(
   plan: PlanTier,
   track: ExamTrackKey,
-  waitlistUnlocked = false
+  waitlistUnlocked = false,
+  level: HskLevel = 'hsk1'
 ): boolean {
+  if (level === 'hsk1') return true;
   if (track === 'prova1') return true;
   if (IS_WAITLIST_LAUNCH && waitlistUnlocked) return true;
   return hasFeatureAccess(plan, 'exam_prova2_5');
@@ -144,8 +147,10 @@ export function canAccessTrack(
 export function canAccessDiagnosticReport(
   plan: PlanTier,
   track: ExamTrackKey,
-  waitlistUnlocked = false
+  waitlistUnlocked = false,
+  level: HskLevel = 'hsk1'
 ): boolean {
+  if (level === 'hsk1') return true;
   if (track === 'prova1') return true;
   if (IS_WAITLIST_LAUNCH && waitlistUnlocked) return true;
   return hasFeatureAccess(plan, 'full_diagnostic_report');

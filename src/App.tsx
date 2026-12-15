@@ -46,6 +46,7 @@ import {
 } from './utils/cloudSync';
 import {
   ENABLE_PREVIEW_PLAN_SWITCHER,
+  HSK1_OPTIONAL_EMAIL_PROMPT_KEY,
   IS_WAITLIST_LAUNCH,
   WAITLIST_LOCAL_KEY,
   canAccessDiagnosticReport,
@@ -139,12 +140,13 @@ function loadInitialState(): AppState {
         ...(parsed.subscription || {}),
       };
       const hasWaitlist = Boolean(localStorage.getItem(WAITLIST_LOCAL_KEY));
-      const safeTrack: ExamTrackKey =
-        parsed.examTrack && canAccessTrack(mergedSub.plan, parsed.examTrack, hasWaitlist)
-          ? parsed.examTrack
-          : 'prova1';
       const safeLang: AppLanguage = parsed.language === 'en' ? 'en' : 'it';
       const safeLevel: HskLevel = parsed.level === 'hsk2' ? 'hsk2' : 'hsk1';
+      const safeTrack: ExamTrackKey =
+        parsed.examTrack &&
+        canAccessTrack(mergedSub.plan, parsed.examTrack, hasWaitlist, safeLevel)
+          ? parsed.examTrack
+          : 'prova1';
       const safeSpeed: AudioSpeed =
         parsed.audioSpeed === 0.8 || parsed.audioSpeed === 1.15 ? parsed.audioSpeed : 1;
       return {
@@ -249,6 +251,14 @@ export default function App() {
   const [grammarModalOpen, setGrammarModalOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState<ProFeatureKey | null>(null);
+  const [paywallOptionalHsk1, setPaywallOptionalHsk1] = useState(false);
+  const [hsk1EmailPromptSeen, setHsk1EmailPromptSeen] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(HSK1_OPTIONAL_EMAIL_PROMPT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [waitlistEmail, setWaitlistEmail] = useState<string | null>(() => {
     try {
       return localStorage.getItem(WAITLIST_LOCAL_KEY);
@@ -259,6 +269,7 @@ export default function App() {
   const [pendingExamLaunch, setPendingExamLaunch] = useState<{
     examTrack: ExamTrackKey;
     examSection?: ExamSectionKey;
+    examSubPart?: ExamSubPartKey;
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState(false);
@@ -468,9 +479,10 @@ export default function App() {
     }
   }, [cloudUser]);
 
-  const openPaywall = useCallback((feature: ProFeatureKey) => {
+  const openPaywall = useCallback((feature: ProFeatureKey, optionalHsk1 = false) => {
     stopAudio(() => setIsSpeaking2x(false));
     setPaywallFeature(feature);
+    setPaywallOptionalHsk1(optionalHsk1);
     setPaywallOpen(true);
   }, []);
 
@@ -768,7 +780,7 @@ export default function App() {
       setState((prev) => ({
         ...prev,
         level: nextLevel,
-        examTrack: canAccessTrack(effectivePlan, prev.examTrack, waitlistUnlocked)
+        examTrack: canAccessTrack(effectivePlan, prev.examTrack, waitlistUnlocked, nextLevel)
           ? prev.examTrack
           : 'prova1',
         examSubPart: 'all',
@@ -823,13 +835,38 @@ export default function App() {
         return;
       }
       if (mode === 'exam') {
-        const requestedTrack = opts?.examTrack;
-        if (requestedTrack && !canAccessTrack(effectivePlan, requestedTrack, waitlistUnlocked)) {
+        const requestedTrack = opts?.examTrack ?? state.examTrack;
+        if (
+          state.level === 'hsk1' &&
+          IS_WAITLIST_LAUNCH &&
+          !isPro &&
+          !waitlistUnlocked &&
+          !hsk1EmailPromptSeen
+        ) {
+          setHsk1EmailPromptSeen(true);
+          try {
+            sessionStorage.setItem(HSK1_OPTIONAL_EMAIL_PROMPT_KEY, '1');
+          } catch {
+            // Ignore storage errors
+          }
           setPendingExamLaunch({
             examTrack: requestedTrack,
             examSection: opts?.examSection,
+            examSubPart: opts?.examSubPart,
           });
-          openPaywall('exam_prova2_5');
+          openPaywall('exam_prova2_5', true);
+          return;
+        }
+        if (
+          requestedTrack &&
+          !canAccessTrack(effectivePlan, requestedTrack, waitlistUnlocked, state.level)
+        ) {
+          setPendingExamLaunch({
+            examTrack: requestedTrack,
+            examSection: opts?.examSection,
+            examSubPart: opts?.examSubPart,
+          });
+          openPaywall('exam_prova2_5', false);
           return;
         }
       }
@@ -848,7 +885,7 @@ export default function App() {
 
       setState((prev) => {
         const candidateTrack = opts?.examTrack ?? prev.examTrack;
-        const safeTrack = canAccessTrack(effectivePlan, candidateTrack, waitlistUnlocked)
+        const safeTrack = canAccessTrack(effectivePlan, candidateTrack, waitlistUnlocked, prev.level)
           ? candidateTrack
           : 'prova1';
         return {
@@ -866,14 +903,37 @@ export default function App() {
     },
     [
       getExamDurationSeconds,
+      hsk1EmailPromptSeen,
       isPro,
       openPaywall,
       startAdaptiveChallenge,
       state.examSection,
+      state.examTrack,
       state.level,
       waitlistUnlocked,
     ]
   );
+
+  const continuePendingExamFree = useCallback(() => {
+    const target = pendingExamLaunch;
+    setPendingExamLaunch(null);
+    setPaywallOpen(false);
+    setPaywallOptionalHsk1(false);
+    if (!target) return;
+    stopAudio(() => setIsSpeaking2x(false));
+    setCurrentIndex(0);
+    const nextSec = target.examSection ?? state.examSection;
+    setTimerRunning(false);
+    setTimerSeconds(getExamDurationSeconds(state.level, nextSec));
+    setState((prev) => ({
+      ...prev,
+      screen: 'training',
+      mode: 'exam',
+      examTrack: target.examTrack,
+      examSection: nextSec,
+      examSubPart: target.examSubPart ?? 'all',
+    }));
+  }, [getExamDurationSeconds, pendingExamLaunch, state.examSection, state.level]);
 
   const handleWaitlistJoined = useCallback(
     (joinedAddr: string) => {
@@ -882,6 +942,7 @@ export default function App() {
         const target = pendingExamLaunch;
         setPendingExamLaunch(null);
         setPaywallOpen(false);
+        setPaywallOptionalHsk1(false);
         stopAudio(() => setIsSpeaking2x(false));
         setCurrentIndex(0);
         const nextSec = target.examSection ?? state.examSection;
@@ -893,7 +954,7 @@ export default function App() {
           mode: 'exam',
           examTrack: target.examTrack,
           examSection: nextSec,
-          examSubPart: 'all',
+          examSubPart: target.examSubPart ?? 'all',
         }));
       }
     },
@@ -1265,7 +1326,7 @@ export default function App() {
     (plan: PlanTier, cycle?: BillingCycle) => {
       setState((prev) => ({
         ...prev,
-        examTrack: canAccessTrack(plan, prev.examTrack, waitlistUnlocked)
+        examTrack: canAccessTrack(plan, prev.examTrack, waitlistUnlocked, prev.level)
           ? prev.examTrack
           : 'prova1',
         mode:
@@ -1896,7 +1957,8 @@ export default function App() {
                         examTrack: canAccessTrack(
                           isPro ? 'pro' : 'free',
                           state.examTrack,
-                          waitlistUnlocked
+                          waitlistUnlocked,
+                          state.level
                         )
                           ? state.examTrack
                           : 'prova1',
@@ -2064,10 +2126,16 @@ export default function App() {
                       </span>
                       <span
                         className={
-                          isPro || waitlistUnlocked ? 'text-[var(--forest-green)]' : ''
+                          state.level === 'hsk1' || isPro || waitlistUnlocked
+                            ? 'text-[var(--forest-green)]'
+                            : ''
                         }
                       >
-                        {isPro || waitlistUnlocked
+                        {state.level === 'hsk1'
+                          ? lang === 'en'
+                            ? 'All 5 Tests Free ✓'
+                            : 'Tutte e 5 Gratis ✓'
+                          : isPro || waitlistUnlocked
                           ? lang === 'en'
                             ? 'All 5 Tests Open ✓'
                             : 'Tutte e 5 Aperte ✓'
@@ -2085,7 +2153,8 @@ export default function App() {
                         const unlocked = canAccessTrack(
                           isPro ? 'pro' : 'free',
                           tr.key,
-                          waitlistUnlocked
+                          waitlistUnlocked,
+                          state.level
                         );
                         const trackLoc = getTrackInfo(lang, tr.key);
                         return (
@@ -2100,7 +2169,9 @@ export default function App() {
                                 </span>
                                 <span
                                   className={`text-[11px] font-extrabold ${
-                                    tr.key === 'prova1' || (unlocked && !isPro)
+                                    state.level === 'hsk1' ||
+                                    tr.key === 'prova1' ||
+                                    (unlocked && !isPro)
                                       ? 'text-[var(--forest-green)]'
                                       : unlocked
                                       ? 'text-[var(--gold)]'
@@ -2109,7 +2180,7 @@ export default function App() {
                                       : 'text-[var(--muted)]'
                                   }`}
                                 >
-                                  {tr.key === 'prova1'
+                                  {state.level === 'hsk1' || tr.key === 'prova1'
                                     ? 'Free'
                                     : isPro
                                     ? 'Pro'
@@ -2489,7 +2560,8 @@ export default function App() {
                               !canAccessDiagnosticReport(
                                 isPro ? 'pro' : 'free',
                                 state.examTrack,
-                                waitlistUnlocked
+                                waitlistUnlocked,
+                                state.level
                               )
                             ) {
                               openPaywall('full_diagnostic_report');
@@ -2533,7 +2605,8 @@ export default function App() {
                         const unlocked = canAccessTrack(
                           isPro ? 'pro' : 'free',
                           tr.key,
-                          waitlistUnlocked
+                          waitlistUnlocked,
+                          state.level
                         );
                         const trackInfo = getTrackInfo(lang, tr.key);
                         const trackItems = activeExamBank.filter((q) => q.exam === tr.key);
@@ -3756,12 +3829,15 @@ export default function App() {
         open={paywallOpen}
         lang={lang}
         triggerFeature={paywallFeature}
+        optionalForHsk1={paywallOptionalHsk1}
         isAdmin={isAdmin}
         connectedEmail={cloudUser?.email ?? null}
         onClose={() => {
           setPaywallOpen(false);
+          setPaywallOptionalHsk1(false);
           setPendingExamLaunch(null);
         }}
+        onContinueFree={continuePendingExamFree}
         onWaitlistJoined={handleWaitlistJoined}
         onActivatePreviewPro={(cycle) => handleChangePreviewPlan('pro', cycle)}
         onOpenSettings={() => setSettingsOpen(true)}

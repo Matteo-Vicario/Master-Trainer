@@ -14,8 +14,8 @@ import {
 import { isValidEmailFormat, submitWaitlistSignup } from '../utils/cloudSync';
 
 const FREE_FEATURES_EN: string[] = [
-  'Complete Simulation #1 open right away for HSK 1 (40 Q) & HSK 2 (60 Q)',
-  'Simulations #2–#5 for HSK 1 & HSK 2 unlocked FREE via email waitlist',
+  'All 5 HSK 1 Simulations (200 questions) completely open and free right away',
+  'HSK 2: Simulation #1 (60 Q) open + Tests #2–#5 unlocked free via email',
   'Full Vocabulary Quiz across 9 categories for both levels',
   'Sentence Builder with HSK 1 & HSK 2 distractor traps',
   'SRS Flashcards, Hanzi-Only toggle & audio speed control (0.8x–1.15x)',
@@ -52,10 +52,12 @@ const PRO_FEATURE_EN: Record<ProFeatureKey, { title: string; desc: string }> = {
 interface PaywallModalProps {
   open: boolean;
   triggerFeature: ProFeatureKey | null;
+  optionalForHsk1?: boolean;
   isAdmin: boolean;
   connectedEmail: string | null;
   lang: AppLanguage;
   onClose: () => void;
+  onContinueFree?: () => void;
   onWaitlistJoined?: (email: string) => void;
   onActivatePreviewPro: (cycle: BillingCycle) => void;
   onOpenSettings: () => void;
@@ -65,10 +67,12 @@ interface PaywallModalProps {
 export const PaywallModal: React.FC<PaywallModalProps> = ({
   open,
   triggerFeature,
+  optionalForHsk1 = false,
   isAdmin,
   connectedEmail,
   lang,
   onClose,
+  onContinueFree,
   onWaitlistJoined,
   onActivatePreviewPro,
   onOpenSettings,
@@ -168,10 +172,18 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   const freeList = isEn ? FREE_FEATURES_EN : FREE_FEATURES_LIST;
   const proList = isEn ? PRO_FEATURES_EN : PRO_FEATURES_LIST;
 
+  const handleDismiss = () => {
+    if (optionalForHsk1 && onContinueFree) {
+      onContinueFree();
+      return;
+    }
+    onClose();
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
+      onClick={handleDismiss}
       role="dialog"
       aria-modal="true"
       aria-labelledby="paywall-modal-title"
@@ -188,7 +200,11 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             </div>
             <div>
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--gold)]">
-                {isWaitlistMode
+                {optionalForHsk1
+                  ? isEn
+                    ? 'HSK 1 • 100% Free Access (Optional Email)'
+                    : 'HSK 1 • Accesso 100% Gratuito (Email facoltativa)'
+                  : isWaitlistMode
                   ? isEn
                     ? 'HSK Master Trainer • Free Early Access + Pro Waitlist'
                     : 'HSK Master Trainer • Accesso Gratuito + Lista d’attesa Pro'
@@ -198,7 +214,11 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 id="paywall-modal-title"
                 className="text-lg sm:text-xl font-extrabold text-[var(--ink)] leading-snug"
               >
-                {isEn
+                {optionalForHsk1
+                  ? isEn
+                    ? 'All 5 HSK 1 Tests Are Free — Want Updates & HSK 2 Free?'
+                    : 'Tutte le 5 Prove HSK 1 sono Gratis! Vuoi lasciare la tua email?'
+                  : isEn
                   ? featureMetaEn
                     ? featureMetaEn.title
                     : isWaitlistMode
@@ -213,7 +233,11 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   : 'Sblocca tutto il percorso di preparazione HSK 1 & HSK 2'}
               </h2>
               <p className="mt-1 text-xs sm:text-[13px] text-[var(--muted)] leading-relaxed">
-                {isEn
+                {optionalForHsk1
+                  ? isEn
+                    ? 'You can jump straight into all 5 HSK 1 simulations right now without signing up. Leave your email only if you also want to unlock HSK 2 (Tests #2–#5) for free and get Pro launch updates.'
+                    : 'Puoi fare subito tutte e 5 le simulazioni HSK 1 gratuitamente senza registrarti. Lascia la tua email solo se vuoi sbloccare gratis anche HSK 2 (Prove 2–5) e ricevere gli aggiornamenti Pro.'
+                  : isEn
                   ? featureMetaEn
                     ? featureMetaEn.desc
                     : isWaitlistMode
@@ -232,9 +256,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleDismiss}
             className="rounded-lg border border-[var(--border)] p-1.5 text-[var(--muted)] hover:bg-[var(--bg-sand)] hover:text-[var(--ink)] cursor-pointer"
-            aria-label={isEn ? 'Close Pro modal' : 'Chiudi finestra piano Pro'}
+            aria-label={isEn ? 'Close modal' : 'Chiudi finestra'}
           >
             <X className="h-4 w-4" />
           </button>
@@ -482,6 +506,18 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                   <div className="rounded-xl border border-[#FCA5A5] bg-[var(--hsk-red-light)] px-3.5 py-2 text-xs font-bold text-[var(--hsk-red-dark)]">
                     {waitlistError}
                   </div>
+                )}
+
+                {optionalForHsk1 && (
+                  <button
+                    type="button"
+                    onClick={handleDismiss}
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5 text-xs font-extrabold text-[var(--ink)] hover:border-[var(--forest-green)] hover:text-[var(--forest-green)] transition cursor-pointer"
+                  >
+                    {isEn
+                      ? 'Continue straight to the HSK 1 test for free (no email) →'
+                      : 'Continua subito alla prova HSK 1 gratis (senza email) →'}
+                  </button>
                 )}
               </form>
             )
