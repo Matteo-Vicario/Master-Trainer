@@ -6,6 +6,7 @@ export type ListeningDifficulty = 'easy' | 'medium' | 'hard';
 export type TrainingMode =
   | 'exam'
   | 'listening_gym'
+  | 'lessons'
   | 'quiz'
   | 'sentence'
   | 'flash'
@@ -243,6 +244,130 @@ export interface GrammarRuleCard {
   }[];
 }
 
+export type LessonLabKind = 'tones' | 'numbers' | 'dates' | 'time' | 'prices';
+
+export type GrammarBlockRole =
+  | 'subject'
+  | 'time'
+  | 'place'
+  | 'verb'
+  | 'object'
+  | 'particle'
+  | 'adverb'
+  | 'modifier';
+
+export interface LessonGrammarBlock {
+  role: GrammarBlockRole;
+  zh: string;
+  py: string;
+  labelIt: string;
+  labelEn: string;
+}
+
+export interface LessonExample {
+  zh: string;
+  py: string;
+  it: string;
+  en: string;
+}
+
+export interface LessonGrammarPoint {
+  id: string;
+  titleIt: string;
+  titleEn: string;
+  formulaIt: string;
+  formulaEn: string;
+  explanationIt: string;
+  explanationEn: string;
+  blocks: LessonGrammarBlock[];
+  examples: LessonExample[];
+}
+
+export interface LessonMistakeAlert {
+  titleIt: string;
+  titleEn: string;
+  wrongZh: string;
+  wrongPy: string;
+  rightZh: string;
+  rightPy: string;
+  whyIt: string;
+  whyEn: string;
+}
+
+export interface LessonVocabEntry {
+  zh: string;
+  py: string;
+  it: string;
+  en: string;
+  tipIt?: string;
+  tipEn?: string;
+}
+
+export interface LessonDialogueLine {
+  speaker: 'f' | 'm';
+  nameZh: string;
+  namePy: string;
+  zh: string;
+  py: string;
+  it: string;
+  en: string;
+}
+
+export interface LessonQuizOption {
+  zh: string;
+  py?: string;
+  it?: string;
+  en?: string;
+}
+
+export interface LessonQuizItem {
+  id: string;
+  promptIt: string;
+  promptEn: string;
+  contextZh?: string;
+  contextPy?: string;
+  options: [LessonQuizOption, LessonQuizOption, LessonQuizOption];
+  correctIndex: 0 | 1 | 2;
+  explanationIt: string;
+  explanationEn: string;
+}
+
+export interface LessonUnit {
+  id: string;
+  number: number;
+  moduleId: string;
+  sceneId: ExamSceneId;
+  titleIt: string;
+  titleEn: string;
+  subtitleIt: string;
+  subtitleEn: string;
+  keyPhrase: LessonExample;
+  objectivesIt: string[];
+  objectivesEn: string[];
+  grammarPoints: LessonGrammarPoint[];
+  mistakeAlert: LessonMistakeAlert;
+  interactiveLab?: LessonLabKind;
+  vocab: LessonVocabEntry[];
+  dialogueTitleIt: string;
+  dialogueTitleEn: string;
+  dialogue: LessonDialogueLine[];
+  cultureTitleIt: string;
+  cultureTitleEn: string;
+  cultureBodyIt: string;
+  cultureBodyEn: string;
+  quiz: LessonQuizItem[];
+}
+
+export interface LessonModule {
+  id: string;
+  number: number;
+  titleIt: string;
+  titleEn: string;
+  subtitleIt: string;
+  subtitleEn: string;
+  lessonIds: string[];
+}
+
 export interface ExamAnswerRecord {
   isCorrect: boolean;
 }
@@ -274,6 +399,8 @@ export interface AppState {
   errorKinds: Record<string, 'exam' | 'quiz' | 'sentence'>;
   examAnswers: Record<string, ExamAnswerRecord>;
   listeningGymAnswers: Record<string, ExamAnswerRecord>;
+  completedLessonIds: string[];
+  activeLessonId: string;
   srsCards: Record<string, SrsCardState>;
   dailyChallenge: DailyChallengeState;
   subscription: SubscriptionState;
