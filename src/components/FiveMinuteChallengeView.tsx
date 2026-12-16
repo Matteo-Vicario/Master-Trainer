@@ -1,16 +1,46 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Flame, RotateCcw, Timer, Trophy, Volume2 } from 'lucide-react';
-import type { AppLanguage, ExamOption, VocabItem } from '../types';
+import { Flame, Headphones, RotateCcw, Timer, Trophy, Volume2 } from 'lucide-react';
+import type {
+  AppLanguage,
+  AudioSpeed,
+  DiagnosticEvent,
+  DictationItem,
+  ExamOption,
+  ExamQuestion,
+  HskLevel,
+  TrapPairItem,
+  VocabItem,
+} from '../types';
 import type { ChallengeItem } from '../utils/challengeBuilder';
 import { getTokenPinyin } from '../data/vocabData';
-import { playExamListening2x, speakSingleText, stopAudio } from '../utils/audioEngine';
+import {
+  playExamListening2x,
+  speakSingleText,
+  stopAudio,
+  type ListeningPhase,
+} from '../utils/audioEngine';
+import {
+  analyzeTokenDiff,
+  buildDiagnosticReport,
+  buildFocusedReviewRound,
+  createDiagnosticEvent,
+  detectTopicFromText,
+} from '../utils/diagnosticEngine';
 import { PinyinText } from '../utils/toneColor';
 import { ExamImageChoiceGrid, type ExamImageChoiceItem } from './ExamSceneIllustration';
+import { SprintDiagnosticCard } from './SprintDiagnosticCard';
+import { FocusedReviewView } from './FocusedReviewView';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
 
 interface FiveMinuteChallengeViewProps {
+  level: HskLevel;
   items: ChallengeItem[];
   allVocab: VocabItem[];
+  dictationBank: DictationItem[];
+  examBank: ExamQuestion[];
+  trapPairs: TrapPairItem[];
+  diagnosticHistory: DiagnosticEvent[];
+  audioSpeed: AudioSpeed;
   autoAudio: boolean;
   blindMode: boolean;
   showPinyin: boolean;
@@ -20,6 +50,7 @@ interface FiveMinuteChallengeViewProps {
   connectedEmail?: string | null;
   onSubscribed?: (email: string) => void;
   onRecordResult: (itemId: string, isCorrect: boolean, kind: 'exam' | 'quiz' | 'sentence') => void;
+  onRecordDiagnosticEvent?: (event: DiagnosticEvent) => void;
   onCompleteChallenge: (correctCount: number, totalCount: number) => void;
   onRestartChallenge: () => void;
   onReviewErrors: () => void;
@@ -42,8 +73,14 @@ function formatClock(sec: number): string {
 }
 
 export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = ({
+  level,
   items,
   allVocab,
+  dictationBank,
+  examBank,
+  trapPairs,
+  diagnosticHistory,
+  audioSpeed,
   autoAudio,
   blindMode,
   showPinyin,
@@ -53,17 +90,22 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
   connectedEmail = null,
   onSubscribed,
   onRecordResult,
+  onRecordDiagnosticEvent,
   onCompleteChallenge,
   onRestartChallenge,
   onReviewErrors,
   onBackDashboard,
 }) => {
+  const isEn = lang === 'en';
   const [stepIdx, setStepIdx] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(5 * 60);
   const [finished, setFinished] = useState(false);
+  const [focusedReviewActive, setFocusedReviewActive] = useState(false);
   const [resolved, setResolved] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
+  const [sessionEvents, setSessionEvents] = useState<DiagnosticEvent[]>([]);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [listeningPhase, setListeningPhase] = useState<ListeningPhase | null>(null);
 
   // Per-question state
   const [examOpts, setExamOpts] = useState<(ExamOption & { isCorrect: boolean })[]>([]);
@@ -94,7 +136,9 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
     setStepIdx(0);
     setSecondsLeft(5 * 60);
     setFinished(false);
+    setFocusedReviewActive(false);
     setCorrectCount(0);
+    setSessionEvents([]);
   }, [batchSignature]);
 
   // 5-minute countdown
@@ -106,14 +150,23 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
     return () => window.clearInterval(id);
   }, [finished, items.length]);
 
+  const recordDiag = (ev: DiagnosticEvent) => {
+    setSessionEvents((prev) => [...prev, ev]);
+    onRecordDiagnosticEvent?.(ev);
+  };
+
   // Prepare each step
   useEffect(() => {
-    stopAudio(() => setIsSpeaking(false));
+    stopAudio(() => {
+      setIsSpeaking(false);
+      setListeningPhase(null);
+    });
     setResolved(false);
     setFeedback(null);
     setSelectedExamIdx(null);
     setSelectedQuizId(null);
     setSbStatus('idle');
+    setSbAnswer([]);
 
     if (!current || finished) return;
 
@@ -143,11 +196,37 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
         const segs = q.segments;
         const tid = window.setTimeout(
           () =>
-            playExamListening2x(segs, 0.92, 2, setIsSpeaking, {
+            playExamListening2x(segs, 0.92 * audioSpeed, 2, setIsSpeaking, {
               questionNum: q.num,
               subPart: q.subPart,
+              onPhaseChange: setListeningPhase,
             }),
           160
+        );
+        return () => window.clearTimeout(tid);
+      }
+    } else if (current.kind === 'dictation') {
+      const d = current.dictation;
+      const combined = shuffle([...d.tokens, ...d.distractorTokens]);
+      setSbBank(
+        combined.map((text, idx) => ({
+          uid: idx,
+          text,
+          py: d.tokenPinyins[text] || getTokenPinyin(text),
+          used: false,
+        }))
+      );
+      if (autoAudio) {
+        const tid = window.setTimeout(
+          () =>
+            playExamListening2x(
+              [{ role: 'm', text: d.hanzi }],
+              0.94 * audioSpeed,
+              2,
+              setIsSpeaking,
+              { onPhaseChange: setListeningPhase }
+            ),
+          180
         );
         return () => window.clearTimeout(tid);
       }
@@ -158,7 +237,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
       ).slice(0, 3);
       setQuizOpts(shuffle([v, ...distractors]));
       if (autoAudio) {
-        const tid = window.setTimeout(() => speakSingleText(v.hanzi, 0.94), 160);
+        const tid = window.setTimeout(() => speakSingleText(v.hanzi, 0.94 * audioSpeed), 160);
         return () => window.clearTimeout(tid);
       }
     } else if (current.kind === 'sentence') {
@@ -166,10 +245,11 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
       const clean = v.sentenceTokens.filter((t) => !['，', '。', '？', '！'].includes(t));
       const dist = (v.distractors || []).filter((d) => !clean.includes(d));
       const combined = shuffle([...clean, ...dist]);
-      setSbBank(combined.map((text, idx) => ({ uid: idx, text, py: getTokenPinyin(text), used: false })));
-      setSbAnswer([]);
+      setSbBank(
+        combined.map((text, idx) => ({ uid: idx, text, py: getTokenPinyin(text), used: false }))
+      );
     }
-  }, [current, finished, allVocab, autoAudio]);
+  }, [current, finished, allVocab, autoAudio, audioSpeed]);
 
   const handleExamPick = (idx: number) => {
     if (resolved || !current || (current.kind !== 'listen' && current.kind !== 'read')) return;
@@ -177,11 +257,27 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
     if (!chosen) return;
     setResolved(true);
     setSelectedExamIdx(idx);
-    stopAudio(() => setIsSpeaking(false));
+    stopAudio(() => {
+      setIsSpeaking(false);
+      setListeningPhase(null);
+    });
 
     const q = current.question;
     if (chosen.isCorrect) setCorrectCount((c) => c + 1);
     onRecordResult(q.id, chosen.isCorrect, 'exam');
+
+    const fullZh = `${q.scriptZh || ''}${q.passageZh || ''}${q.questionZh || ''}`;
+    recordDiag(
+      createDiagnosticEvent({
+        level,
+        source: 'challenge',
+        isCorrect: chosen.isCorrect,
+        topic: detectTopicFromText(fullZh),
+        mistakeType: chosen.isCorrect ? undefined : 'comprehension',
+        itemId: q.id,
+        sampleZh: q.scriptZh || q.passageZh,
+      })
+    );
 
     const correctIdx = examOpts.findIndex((o) => o.isCorrect);
     const correctOpt = correctIdx >= 0 ? examOpts[correctIdx] : undefined;
@@ -190,8 +286,12 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
     setFeedback({
       isOk: chosen.isCorrect,
       title: chosen.isCorrect
-        ? 'Risposta esatta!'
-        : `Risposta corretta: ${correctLetter ? `${correctLetter} · ` : ''}${
+        ? isEn
+          ? 'Correct answer!'
+          : 'Risposta esatta!'
+        : `${isEn ? 'Correct answer' : 'Risposta corretta'}: ${
+            correctLetter ? `${correctLetter} · ` : ''
+          }${
             correctOpt?.py
               ? `${correctOpt.py}${correctOpt.zh ? ` · ${correctOpt.zh}` : ''} (${correctOpt.it})`
               : correctOpt?.zh
@@ -214,43 +314,142 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
     if (ok) setCorrectCount((c) => c + 1);
     onRecordResult(v.id, ok, 'quiz');
 
+    recordDiag(
+      createDiagnosticEvent({
+        level,
+        source: 'challenge',
+        isCorrect: ok,
+        topic: detectTopicFromText(`${v.hanzi}${v.exampleHanzi}`, v.category),
+        mistakeType: ok ? undefined : 'comprehension',
+        missedWords: ok ? undefined : [v.hanzi],
+        itemId: v.id,
+        sampleZh: v.hanzi,
+      })
+    );
+
     setFeedback({
       isOk: ok,
-      title: ok ? 'Vocabolo corretto!' : `Risposta esatta: ${v.meaning}`,
+      title: ok
+        ? isEn
+          ? 'Correct word!'
+          : 'Vocabolo corretto!'
+        : `${isEn ? 'Correct meaning' : 'Risposta esatta'}: ${v.meaning}`,
       zh: v.exampleHanzi,
       py: v.examplePinyin,
       it: v.exampleIt,
       note: v.trapNote,
     });
-    if (autoAudio) speakSingleText(v.hanzi, 0.94);
+    if (autoAudio) speakSingleText(v.hanzi, 0.94 * audioSpeed);
   };
 
-  const handleSentenceVerify = () => {
-    if (resolved || !current || current.kind !== 'sentence' || sbAnswer.length === 0) return;
-    const v = current.vocab;
+  const handleSentenceOrDictationVerify = () => {
+    if (
+      resolved ||
+      !current ||
+      (current.kind !== 'sentence' && current.kind !== 'dictation') ||
+      sbAnswer.length === 0
+    ) {
+      return;
+    }
+
+    stopAudio(() => {
+      setIsSpeaking(false);
+      setListeningPhase(null);
+    });
     setResolved(true);
-    const expected = v.sentenceTokens.filter((t) => !['，', '。', '？', '！'].includes(t)).join('');
-    const user = sbAnswer.map((t) => t.text).join('');
-    const ok = user === expected;
+
+    const userTokens = sbAnswer.map((t) => t.text);
+
+    if (current.kind === 'dictation') {
+      const d = current.dictation;
+      const diff = analyzeTokenDiff(d.tokens, userTokens, d.distractorTokens, d.tokenPinyins);
+      const ok = diff.isExact;
+      setSbStatus(ok ? 'ok' : 'err');
+      if (ok) setCorrectCount((c) => c + 1);
+
+      recordDiag(
+        createDiagnosticEvent({
+          level,
+          source: 'dictation',
+          isCorrect: ok,
+          topic: detectTopicFromText(
+            diff.missedWords.length > 0 ? diff.missedWords.join('') + d.hanzi : d.hanzi
+          ),
+          mistakeType: diff.mistakeType,
+          missedWords: diff.missedWords,
+          wrongWords: diff.extraWords,
+          itemId: d.id,
+          sampleZh: d.hanzi,
+        })
+      );
+
+      setFeedback({
+        isOk: ok,
+        title: ok
+          ? isEn
+            ? 'Exact 2x dictation!'
+            : 'Dettato 2x perfetto!'
+          : isEn
+          ? diff.summaryEn
+          : diff.summaryIt,
+        zh: d.hanzi,
+        py: d.pinyin,
+        it: isEn ? d.meaningEn : d.meaningIt,
+        note: isEn ? d.tipEn : d.tipIt,
+      });
+      return;
+    }
+
+    const v = current.vocab;
+    const diff = analyzeTokenDiff(v.sentenceTokens, userTokens, v.distractors || []);
+    const ok = diff.isExact;
     setSbStatus(ok ? 'ok' : 'err');
     if (ok) setCorrectCount((c) => c + 1);
     onRecordResult(v.id, ok, 'sentence');
 
+    recordDiag(
+      createDiagnosticEvent({
+        level,
+        source: 'challenge',
+        isCorrect: ok,
+        topic: detectTopicFromText(
+          diff.missedWords.length > 0
+            ? diff.missedWords.join('') + v.exampleHanzi
+            : v.exampleHanzi,
+          v.category
+        ),
+        mistakeType: diff.mistakeType,
+        missedWords: diff.missedWords,
+        wrongWords: diff.extraWords,
+        itemId: v.id,
+        sampleZh: v.exampleHanzi,
+      })
+    );
+
     const fullZh = v.sentenceTokens.join('');
     setFeedback({
       isOk: ok,
-      title: ok ? 'Frase costruita correttamente!' : `Frase corretta: ${fullZh}`,
+      title: ok
+        ? isEn
+          ? 'Sentence built accurately!'
+          : 'Frase costruita correttamente!'
+        : isEn
+        ? diff.summaryEn
+        : diff.summaryIt,
       zh: fullZh,
       py: v.sentencePinyin,
       it: v.sentenceIt,
       note: v.trapNote,
     });
-    if (autoAudio) speakSingleText(fullZh, 0.92);
+    if (autoAudio) speakSingleText(fullZh, 0.92 * audioSpeed);
   };
 
   const handleAdvance = () => {
     if (stepIdx + 1 >= items.length) {
-      stopAudio(() => setIsSpeaking(false));
+      stopAudio(() => {
+        setIsSpeaking(false);
+        setListeningPhase(null);
+      });
       setFinished(true);
       onCompleteChallenge(correctCount, items.length);
     } else {
@@ -258,30 +457,86 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
     }
   };
 
+  const diagnosticReport = useMemo(
+    () =>
+      buildDiagnosticReport({
+        level,
+        sessionEvents,
+        historyEvents: diagnosticHistory,
+      }),
+    [level, sessionEvents, diagnosticHistory]
+  );
+
+  const focusedReviewItems = useMemo(
+    () =>
+      buildFocusedReviewRound({
+        level,
+        report: diagnosticReport,
+        sessionEvents,
+        historyEvents: diagnosticHistory,
+        dictationBank,
+        examBank,
+        vocabList: allVocab,
+        trapPairs,
+        targetSize: diagnosticReport.weaknesses.length >= 2 ? 4 : 3,
+      }),
+    [
+      level,
+      diagnosticReport,
+      sessionEvents,
+      diagnosticHistory,
+      dictationBank,
+      examBank,
+      allVocab,
+      trapPairs,
+    ]
+  );
+
   const pinyinVisible = showPinyin || resolved;
   const blindRevealed = !blindMode || resolved;
+
+  if (finished && focusedReviewActive) {
+    return (
+      <FocusedReviewView
+        level={level}
+        lang={lang}
+        items={focusedReviewItems}
+        allVocab={allVocab}
+        audioSpeed={audioSpeed}
+        toneColors={toneColors}
+        showPinyin={showPinyin}
+        focusTitle={isEn ? diagnosticReport.recommendedFocusEn : diagnosticReport.recommendedFocusIt}
+        onRecordEvent={onRecordDiagnosticEvent}
+        onBackDashboard={onBackDashboard}
+        onStartNewSprint={onRestartChallenge}
+      />
+    );
+  }
 
   if (finished) {
     const pct = items.length > 0 ? Math.round((correctCount / items.length) * 100) : 0;
     const elapsedSec = Math.max(1, 5 * 60 - secondsLeft);
     return (
-      <div className="w-full max-w-[680px] py-4 text-center flex flex-col items-center gap-4">
+      <div className="w-full max-w-[740px] py-3 text-center flex flex-col items-center gap-4">
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--gold-light)] text-[var(--gold)] border border-[#E8D2AC]">
           <Trophy className="h-7 w-7" />
         </div>
         <div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
-            Sfida Rapida da 5 Minuti Completata!
+            {isEn ? '5-Minute Daily Sprint Complete!' : 'Sfida Rapida da 5 Minuti Completata!'}
           </h2>
           <p className="mt-1 text-sm text-[var(--muted)]">
-            Hai completato la sessione mista adattiva di oggi (Ascolto, Vocaboli SRS, Frasi e
-            Lettura).
+            {isEn
+              ? 'Mixed adaptive sprint completed (Listening, 2x Dictation, Vocab SRS, Sentences & Reading).'
+              : 'Hai completato lo sprint misto di oggi (Ascolto, Dettato 2x, Vocaboli SRS, Frasi e Lettura).'}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-3 w-full">
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-            <div className="text-[11px] font-bold uppercase text-[var(--muted)]">Precisione</div>
+            <div className="text-[11px] font-bold text-[var(--muted)]">
+              {isEn ? 'Accuracy' : 'Precisione'}
+            </div>
             <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--forest-green)]">
               {correctCount}/{items.length}
             </div>
@@ -289,45 +544,64 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
           </div>
 
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-            <div className="text-[11px] font-bold uppercase text-[var(--muted)]">Tempo</div>
+            <div className="text-[11px] font-bold text-[var(--muted)]">
+              {isEn ? 'Time' : 'Tempo'}
+            </div>
             <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--slate-teal-dark)]">
               {formatClock(elapsedSec)}
             </div>
-            <div className="text-xs font-bold text-[var(--muted)]">su 05:00</div>
+            <div className="text-xs font-bold text-[var(--muted)]">
+              {isEn ? 'of 05:00' : 'su 05:00'}
+            </div>
           </div>
 
           <div className="rounded-xl border border-[var(--border)] bg-[var(--gold-light)] p-3.5">
-            <div className="text-[11px] font-bold uppercase text-[#7C4F0E]">Serie Giornaliera</div>
+            <div className="text-[11px] font-bold text-[#7C4F0E]">
+              {isEn ? 'Daily Streak' : 'Serie Giornaliera'}
+            </div>
             <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--gold)] flex items-center justify-center gap-1">
               <Flame className="h-5 w-5" />
               <span>{dailyStreak}</span>
             </div>
-            <div className="text-xs font-bold text-[#7C4F0E]">giorni consecutivi</div>
+            <div className="text-xs font-bold text-[#7C4F0E]">
+              {isEn ? 'days in a row' : 'giorni consecutivi'}
+            </div>
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap justify-center gap-2.5">
+        {/* Strengths & Weaknesses Diagnostic + Zero-Error Final Focus CTA */}
+        <SprintDiagnosticCard
+          report={diagnosticReport}
+          lang={lang}
+          toneColors={toneColors}
+          reviewCount={focusedReviewItems.length}
+          variant="full"
+          highlightReady
+          onStartFocusedReview={() => setFocusedReviewActive(true)}
+        />
+
+        <div className="mt-1 flex flex-wrap justify-center gap-2.5">
           <button
             type="button"
             onClick={onRestartChallenge}
-            className="rounded-xl bg-[var(--hsk-red)] px-5 py-2.5 text-xs font-extrabold text-white hover:bg-[var(--hsk-red-dark)] cursor-pointer inline-flex items-center gap-1.5"
+            className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer inline-flex items-center gap-1.5"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Nuova Sfida 5 Minuti</span>
+            <span>{isEn ? 'New 5-Min Sprint' : 'Nuova Sfida 5 Minuti'}</span>
           </button>
           <button
             type="button"
             onClick={onReviewErrors}
-            className="rounded-xl border border-[var(--slate-teal)] bg-[var(--slate-teal-light)] px-4 py-2.5 text-xs font-extrabold text-[var(--slate-teal-dark)] hover:bg-[var(--slate-teal)] hover:text-white cursor-pointer"
+            className="min-h-[42px] rounded-xl border border-[var(--slate-teal)] bg-[var(--slate-teal-light)] px-4 py-2 text-xs font-extrabold text-[var(--slate-teal-dark)] hover:bg-[var(--slate-teal)] hover:text-white cursor-pointer"
           >
-            Ripassa gli Errori
+            {isEn ? 'All Saved Mistakes' : 'Tutti gli Errori Salvati'}
           </button>
           <button
             type="button"
             onClick={onBackDashboard}
-            className="rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
+            className="min-h-[42px] rounded-xl border border-[var(--border)] bg-white px-4 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
           >
-            Torna alla Dashboard
+            {isEn ? 'Back to Dashboard' : 'Torna alla Dashboard'}
           </button>
         </div>
 
@@ -345,13 +619,26 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
 
   if (!current) return null;
 
+  const lvlLabel = level.toUpperCase();
   const stepLabel =
     current.kind === 'listen'
-      ? 'Ascolto HSK 1'
+      ? isEn
+        ? `${lvlLabel} Listening`
+        : `Ascolto ${lvlLabel}`
+      : current.kind === 'dictation'
+      ? isEn
+        ? '2x Audio Dictation'
+        : 'Dettato 2x'
       : current.kind === 'read'
-      ? 'Lettura HSK 1'
+      ? isEn
+        ? `${lvlLabel} Reading`
+        : `Lettura ${lvlLabel}`
       : current.kind === 'quiz'
-      ? 'Vocabolo / SRS'
+      ? isEn
+        ? 'Vocab / SRS'
+        : 'Vocabolo / SRS'
+      : isEn
+      ? 'Build Sentence'
       : 'Componi Frase';
 
   return (
@@ -359,13 +646,13 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
       {/* Challenge top progress strip */}
       <div className="w-full flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--ink)]">
-          <span>⚡ Sfida Rapida 5 Minuti</span>
+          <span>{isEn ? '5-Min Daily Sprint' : 'Sfida Rapida 5 Minuti'}</span>
           <span className="text-[var(--muted)]">·</span>
           <span className="text-[var(--slate-teal-dark)]">{stepLabel}</span>
         </div>
         <div className="flex items-center gap-3 text-xs font-extrabold tabular-nums">
           <span className="text-[var(--forest-green)]">
-            Corrette: {correctCount}/{stepIdx + (resolved ? 1 : 0)}
+            {isEn ? 'Correct' : 'Corrette'}: {correctCount}/{stepIdx + (resolved ? 1 : 0)}
           </span>
           <span
             className={`inline-flex items-center gap-1 ${
@@ -394,7 +681,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
         ))}
       </div>
 
-      {/* EXERCISE BODY */}
+      {/* EXERCISE BODY: LISTEN / READ */}
       {(current.kind === 'listen' || current.kind === 'read') && (
         <div className="w-full flex flex-col items-center">
           <div className="exam-stim-card">
@@ -404,37 +691,57 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                   <button
                     type="button"
                     onClick={() =>
-                      playExamListening2x(current.question.segments, 0.92, 2, setIsSpeaking, {
-                        questionNum: current.question.num,
-                        subPart: current.question.subPart,
-                      })
+                      playExamListening2x(
+                        current.question.segments,
+                        0.92 * audioSpeed,
+                        2,
+                        setIsSpeaking,
+                        {
+                          questionNum: current.question.num,
+                          subPart: current.question.subPart,
+                          onPhaseChange: setListeningPhase,
+                        }
+                      )
                     }
                     className={`btn-play-2x ${isSpeaking ? 'speaking' : ''}`}
                   >
                     <Volume2 className="h-4 w-4" />
-                    <span>Ascolta 2x</span>
+                    <span className="tabular-nums">
+                      {listeningPhase
+                        ? `${isEn ? 'Pass' : 'Passata'} ${listeningPhase.pass}/${listeningPhase.totalPasses}`
+                        : isEn
+                        ? 'Listen 2x'
+                        : 'Ascolta 2x'}
+                    </span>
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       playExamListening2x(current.question.segments, 0.66, 1, setIsSpeaking, {
                         subPart: current.question.subPart,
+                        onPhaseChange: setListeningPhase,
                       })
                     }
                     className="btn-slow"
                   >
-                    🐢 Lento (0.7x)
+                    {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
                   </button>
                 </div>
                 <div className="blind-script-box">
                   {!blindRevealed ? (
                     <div className="blind-mask">
-                      <span>🎧</span>
+                      <Headphones className="h-4 w-4 shrink-0" />
                       <span>
                         {current.question.visualPrompt?.layout === 'match5'
-                          ? 'Ascolta il dialogo e abbina l’immagine corretta (A–E)'
+                          ? isEn
+                            ? 'Listen to the dialogue and match the right picture (A–E)'
+                            : 'Ascolta il dialogo e abbina l’immagine corretta (A–E)'
                           : current.question.visualPrompt?.layout === 'grid3'
-                          ? 'Ascolta l’audio e scegli l’immagine corretta (A, B o C)'
+                          ? isEn
+                            ? 'Listen and choose the right picture (A, B or C)'
+                            : 'Ascolta l’audio e scegli l’immagine corretta (A, B o C)'
+                          : isEn
+                          ? 'Listen and choose the exact answer (Blind Mode ON)'
                           : 'Ascolta e scegli la risposta esatta (Modalità Cieca ON)'}
                       </span>
                     </div>
@@ -484,7 +791,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
               )}
               resolved={resolved}
               selectedIdx={selectedExamIdx}
-              lang="it"
+              lang={lang}
               toneColors={toneColors}
               onSelect={handleExamPick}
             />
@@ -528,7 +835,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                       {resolved && (
                         <>
                           {opt.zh && <span className="opt-zh text-sm">{opt.zh}</span>}
-                          <span className="opt-it">{opt.it}</span>
+                          <span className="opt-it">{isEn ? opt.en || opt.it : opt.it}</span>
                         </>
                       )}
                     </div>
@@ -540,6 +847,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
         </div>
       )}
 
+      {/* EXERCISE BODY: VOCAB QUIZ */}
       {current.kind === 'quiz' && (
         <div className="w-full flex flex-col items-center">
           <div className="hanzi-hero">{current.vocab.hanzi}</div>
@@ -551,17 +859,17 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
           <div className="audio-row">
             <button
               type="button"
-              onClick={() => speakSingleText(current.vocab.hanzi, 0.94)}
+              onClick={() => speakSingleText(current.vocab.hanzi, 0.94 * audioSpeed)}
               className="btn-audio"
             >
-              🔊 Ascolta
+              {isEn ? 'Listen' : 'Ascolta'}
             </button>
             <button
               type="button"
               onClick={() => speakSingleText(current.vocab.hanzi, 0.66)}
               className="btn-audio-slow"
             >
-              🐢 0.7x
+              0.7x
             </button>
           </div>
           <div className="mc-grid">
@@ -596,15 +904,93 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
         </div>
       )}
 
-      {current.kind === 'sentence' && (
+      {/* EXERCISE BODY: DICTATION 2x OR SENTENCE BUILDER */}
+      {(current.kind === 'dictation' || current.kind === 'sentence') && (
         <div className="sb-wrapper">
-          <div className="sb-prompt-box">
-            <div className="sb-prompt-label">Costruisci la frase in cinese</div>
-            <div className="sb-prompt-it">{current.vocab.sentenceIt}</div>
-            <div className="sb-grammar-hint">
-              Parola chiave: {current.vocab.pinyin} ({current.vocab.hanzi}) — {current.vocab.meaning}
+          {current.kind === 'dictation' ? (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`h-11 w-11 rounded-xl text-white flex items-center justify-center shrink-0 ${
+                    isSpeaking ? 'bg-[var(--hsk-red)]' : 'bg-[var(--slate-teal)]'
+                  }`}
+                >
+                  <Headphones className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[var(--slate-teal-dark)]">
+                    <span>
+                      {isEn
+                        ? '2x Audio Dictation · Rebuild in order'
+                        : 'Dettato 2x · Ascolta e ricostruisci la frase'}
+                    </span>
+                    {listeningPhase && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[var(--hsk-red)] tabular-nums">
+                          {isEn ? 'Pass' : 'Passata'} {listeningPhase.pass}/{listeningPhase.totalPasses}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className="text-xs text-[var(--muted)] mt-0.5">
+                    {isEn
+                      ? 'Plays 2 passes automatically (Male → Female).'
+                      : 'Legge 2 volte in automatico (voce maschile → femminile).'}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    playExamListening2x(
+                      [{ role: 'm', text: current.dictation.hanzi }],
+                      0.94 * audioSpeed,
+                      2,
+                      setIsSpeaking,
+                      { onPhaseChange: setListeningPhase }
+                    )
+                  }
+                  className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer whitespace-nowrap ${
+                    isSpeaking
+                      ? 'bg-[var(--hsk-red)] hover:bg-[var(--hsk-red-dark)]'
+                      : 'bg-[var(--slate-teal)] hover:bg-[var(--slate-teal-dark)]'
+                  }`}
+                >
+                  <Volume2 className="h-4 w-4" />
+                  <span className="tabular-nums">
+                    {listeningPhase
+                      ? `${listeningPhase.pass}/${listeningPhase.totalPasses}`
+                      : isEn
+                      ? 'Listen 2x'
+                      : 'Ascolta 2x'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setListeningPhase(null);
+                    speakSingleText(current.dictation.hanzi, 0.68);
+                  }}
+                  className="min-h-[42px] rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer whitespace-nowrap"
+                >
+                  {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="sb-prompt-box">
+              <div className="sb-prompt-label">
+                {isEn ? 'Build the Chinese sentence' : 'Costruisci la frase in cinese'}
+              </div>
+              <div className="sb-prompt-it">{current.vocab.sentenceIt}</div>
+              <div className="sb-grammar-hint">
+                {isEn ? 'Keyword' : 'Parola chiave'}: {current.vocab.pinyin} ({current.vocab.hanzi}) —{' '}
+                {current.vocab.meaning}
+              </div>
+            </div>
+          )}
 
           <div
             className={`sb-answer-area ${
@@ -618,7 +1004,11 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
             }`}
           >
             {sbAnswer.length === 0 ? (
-              <span className="sb-placeholder">Clicca le tessere qui sotto nell’ordine giusto…</span>
+              <span className="sb-placeholder">
+                {isEn
+                  ? 'Tap the word tiles below in order…'
+                  : 'Clicca le tessere qui sotto nell’ordine giusto…'}
+              </span>
             ) : (
               sbAnswer.map((tile, ansIdx) => (
                 <button
@@ -635,7 +1025,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                   className="word-tile in-answer"
                 >
                   <span className="tile-hanzi">{tile.text}</span>
-                  {pinyinVisible && (
+                  {(current.kind === 'dictation' || pinyinVisible) && (
                     <span className="tile-py">
                       <PinyinText text={tile.py} toneColors={toneColors} />
                     </span>
@@ -653,17 +1043,21 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                 disabled={resolved || tile.used}
                 onClick={() => {
                   if (resolved || tile.used) return;
-                  setSbBank((prev) => prev.map((t, i) => (i === bankIdx ? { ...t, used: true } : t)));
+                  setSbBank((prev) =>
+                    prev.map((t, i) => (i === bankIdx ? { ...t, used: true } : t))
+                  );
                   setSbAnswer((prev) => [
                     ...prev,
                     { uid: tile.uid, text: tile.text, py: tile.py, bankIdx },
                   ]);
-                  if (autoAudio) speakSingleText(tile.text, 0.96);
+                  if (autoAudio && current.kind === 'sentence') {
+                    speakSingleText(tile.text, 0.96 * audioSpeed);
+                  }
                 }}
                 className={`word-tile ${tile.used ? 'used-ghost' : ''}`}
               >
                 <span className="tile-hanzi">{tile.text}</span>
-                {pinyinVisible && (
+                {(current.kind === 'dictation' || pinyinVisible) && (
                   <span className="tile-py">
                     <PinyinText text={tile.py} toneColors={toneColors} />
                   </span>
@@ -682,15 +1076,15 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
               }}
               className="btn-clear"
             >
-              ↺ Svuota
+              ↺ {isEn ? 'Clear' : 'Svuota'}
             </button>
             <button
               type="button"
               disabled={resolved || sbAnswer.length === 0}
-              onClick={handleSentenceVerify}
+              onClick={handleSentenceOrDictationVerify}
               className="btn-check"
             >
-              ✓ Verifica Frase
+              ✓ {current.kind === 'dictation' ? (isEn ? 'Check Dictation' : 'Verifica Dettato') : isEn ? 'Check Sentence' : 'Verifica Frase'}
             </button>
           </div>
         </div>
@@ -711,14 +1105,22 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
             <div className="example-zh">{feedback.zh}</div>
             <div className="example-it">{feedback.it}</div>
           </div>
-          {feedback.note && <div className="trap-note">💡 {feedback.note}</div>}
+          {feedback.note && <div className="trap-note">{feedback.note}</div>}
         </div>
       )}
 
       {resolved && (
         <div className="w-full flex justify-end pt-2">
           <button type="button" onClick={handleAdvance} className="btn-next">
-            <span>{stepIdx + 1 >= items.length ? 'Vedi Riepilogo Sfida' : 'Prossimo Esercizio'}</span>
+            <span>
+              {stepIdx + 1 >= items.length
+                ? isEn
+                  ? 'See Sprint Analysis'
+                  : 'Vedi Analisi & Punti Deboli'
+                : isEn
+                ? 'Next Exercise'
+                : 'Prossimo Esercizio'}
+            </span>
             <span>→</span>
           </button>
         </div>

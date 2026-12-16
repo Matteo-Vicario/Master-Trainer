@@ -15,6 +15,7 @@ export type TrainingMode =
   | 'flash'
   | 'pronunciation'
   | 'challenge'
+  | 'focused_review'
   | 'errors';
 export type DailyPlanMinutes = 5 | 10 | 20;
 export type ScreenView = 'dashboard' | 'training';
@@ -448,6 +449,141 @@ export interface ExamAnswerRecord {
   isCorrect: boolean;
 }
 
+export type DiagnosticTopic =
+  | 'directions_places'
+  | 'time_dates'
+  | 'numbers_classifiers'
+  | 'negation_modals'
+  | 'tones_pinyin'
+  | 'verbs_actions'
+  | 'daily_vocab';
+
+export type DiagnosticMistakeType =
+  | 'missing_single_word'
+  | 'missing_multiple_words'
+  | 'word_order'
+  | 'distractor_pick'
+  | 'tone_pinyin'
+  | 'comprehension';
+
+export type DiagnosticSource =
+  | 'dictation'
+  | 'challenge'
+  | 'listening_gym'
+  | 'traps'
+  | 'quiz'
+  | 'sentence'
+  | 'exam'
+  | 'focused_review';
+
+export interface DiagnosticEvent {
+  id: string;
+  ts: number;
+  level: HskLevel;
+  source: DiagnosticSource;
+  isCorrect: boolean;
+  topic: DiagnosticTopic;
+  mistakeType?: DiagnosticMistakeType;
+  missedWords?: string[];
+  wrongWords?: string[];
+  itemId?: string;
+  sampleZh?: string;
+}
+
+export interface TokenDiffResult {
+  isExact: boolean;
+  mistakeType?: DiagnosticMistakeType;
+  missedWords: string[];
+  extraWords: string[];
+  summaryIt: string;
+  summaryEn: string;
+}
+
+export interface DiagnosticStrength {
+  key: string;
+  labelIt: string;
+  labelEn: string;
+  accuracy: number;
+  count: number;
+}
+
+export interface DiagnosticWeakness {
+  key: string;
+  kind: 'pattern' | 'topic';
+  topic?: DiagnosticTopic;
+  mistakeType?: DiagnosticMistakeType;
+  labelIt: string;
+  labelEn: string;
+  detailIt: string;
+  detailEn: string;
+  errorCount: number;
+  sessionErrorCount: number;
+  accuracy?: number;
+  highlightedWords?: { zh: string; py: string; count: number }[];
+}
+
+export interface DiagnosticReport {
+  level: HskLevel;
+  totalTracked: number;
+  sessionCount: number;
+  sessionCorrect: number;
+  sessionAccuracy: number;
+  weekCount: number;
+  weekAccuracy: number;
+  strengths: DiagnosticStrength[];
+  weaknesses: DiagnosticWeakness[];
+  topMissedWords: { zh: string; py: string; count: number }[];
+  recommendedFocusIt: string;
+  recommendedFocusEn: string;
+}
+
+export type FocusedReviewItem =
+  | {
+      uid: string;
+      kind: 'dictation_tiles';
+      item: DictationItem;
+      focusReasonIt: string;
+      focusReasonEn: string;
+      highlightWord?: string;
+    }
+  | {
+      uid: string;
+      kind: 'dictation_pinyin';
+      item: DictationItem;
+      focusReasonIt: string;
+      focusReasonEn: string;
+    }
+  | {
+      uid: string;
+      kind: 'trap_quiz';
+      pair: TrapPairItem;
+      quizItem: TrapPairQuizItem;
+      focusReasonIt: string;
+      focusReasonEn: string;
+    }
+  | {
+      uid: string;
+      kind: 'exam_mcq';
+      question: ExamQuestion;
+      focusReasonIt: string;
+      focusReasonEn: string;
+    }
+  | {
+      uid: string;
+      kind: 'sentence';
+      vocab: VocabItem;
+      focusReasonIt: string;
+      focusReasonEn: string;
+      highlightWord?: string;
+    }
+  | {
+      uid: string;
+      kind: 'vocab_quiz';
+      vocab: VocabItem;
+      focusReasonIt: string;
+      focusReasonEn: string;
+    };
+
 export interface AppState {
   level: HskLevel;
   screen: ScreenView;
@@ -482,6 +618,7 @@ export interface AppState {
   dailyPlanMinutes?: DailyPlanMinutes;
   practicedChars?: string[];
   dailyActivityLog?: DailyActivityLog;
+  diagnosticEvents?: DiagnosticEvent[];
   subscription: SubscriptionState;
   language: AppLanguage;
 }

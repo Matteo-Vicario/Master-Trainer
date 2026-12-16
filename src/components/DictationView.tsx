@@ -7,13 +7,31 @@ import {
   EyeOff,
   Headphones,
   RotateCcw,
+  Target,
   Volume2,
   XCircle,
 } from 'lucide-react';
-import type { AppLanguage, AudioSpeed, DictationItem, HskLevel } from '../types';
+import type {
+  AppLanguage,
+  AudioSpeed,
+  DiagnosticEvent,
+  DictationItem,
+  HskLevel,
+  TokenDiffResult,
+} from '../types';
 import { getDictationByLevel } from '../data/dictationData';
 import { PinyinText } from '../utils/toneColor';
-import { speakSingleText, stopAudio } from '../utils/audioEngine';
+import {
+  playExamListening2x,
+  speakSingleText,
+  stopAudio,
+  type ListeningPhase,
+} from '../utils/audioEngine';
+import {
+  analyzeTokenDiff,
+  createDiagnosticEvent,
+  detectTopicFromText,
+} from '../utils/diagnosticEngine';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
 
 type DictationSubMode = 'tiles' | 'pinyin';
@@ -26,7 +44,8 @@ interface DictationViewProps {
   isMobileView: boolean;
   connectedEmail?: string | null;
   onBackToDashboard: () => void;
-  onRecordAnswer: (isCorrect: boolean) => void;
+  onRecordAnswer: (isCorrect: boolean, event?: DiagnosticEvent) => void;
+  onLaunchFocusedReview?: (sessionEvents?: DiagnosticEvent[]) => void;
   onSubscribed?: (email: string) => void;
 }
 
@@ -50,6 +69,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
   connectedEmail = null,
   onBackToDashboard,
   onRecordAnswer,
+  onLaunchFocusedReview,
   onSubscribed,
 }) => {
   const isEn = lang === 'en';
@@ -59,17 +79,25 @@ export const DictationView: React.FC<DictationViewProps> = ({
   const [sessionSeed, setSessionSeed] = useState(0);
   const [idx, setIdx] = useState(0);
 
+  // Audio 2x live state
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [listeningPhase, setListeningPhase] = useState<ListeningPhase | null>(null);
+
   // Tile reconstruction state
-  const [bankTiles, setBankTiles] = useState<{ uid: number; text: string; py: string; used: boolean }[]>([]);
+  const [bankTiles, setBankTiles] = useState<
+    { uid: number; text: string; py: string; used: boolean }[]
+  >([]);
   const [answerTiles, setAnswerTiles] = useState<{ uid: number; text: string; py: string }[]>([]);
+  const [tokenDiff, setTokenDiff] = useState<TokenDiffResult | null>(null);
 
   // Pinyin challenge state
   const [selectedPinyinIdx, setSelectedPinyinIdx] = useState<number | null>(null);
 
-  // Resolution + session stats
+  // Resolution + session stats + diagnostic events
   const [status, setStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [sessionCorrect, setSessionCorrect] = useState(0);
   const [sessionAnswered, setSessionAnswered] = useState(0);
+  const [sessionEvents, setSessionEvents] = useState<DiagnosticEvent[]>([]);
   const [finished, setFinished] = useState(false);
 
   const sessionItems: DictationItem[] = useMemo(() => {
@@ -80,10 +108,24 @@ export const DictationView: React.FC<DictationViewProps> = ({
 
   const current = sessionItems[Math.min(idx, Math.max(0, sessionItems.length - 1))];
 
-  // Reset per-question state and autoplay audio softly
+  const play2xExamStyle = (hanzi: string) => {
+    playExamListening2x(
+      [{ role: 'm', text: hanzi }],
+      0.94 * audioSpeed,
+      2,
+      setIsSpeaking,
+      { onPhaseChange: setListeningPhase }
+    );
+  };
+
+  // Reset per-question state and automatically play 2 alternating passes (Male -> Female)
   useEffect(() => {
-    stopAudio();
+    stopAudio(() => {
+      setIsSpeaking(false);
+      setListeningPhase(null);
+    });
     setStatus('idle');
+    setTokenDiff(null);
     setSelectedPinyinIdx(null);
     setAnswerTiles([]);
 
@@ -100,17 +142,33 @@ export const DictationView: React.FC<DictationViewProps> = ({
     );
 
     const timer = window.setTimeout(() => {
-      speakSingleText(current.hanzi, 0.9 * audioSpeed);
+      playExamListening2x(
+        [{ role: 'm', text: current.hanzi }],
+        0.94 * audioSpeed,
+        2,
+        setIsSpeaking,
+        { onPhaseChange: setListeningPhase }
+      );
     }, 180);
+
     return () => {
       window.clearTimeout(timer);
-      stopAudio();
+      stopAudio(() => {
+        setIsSpeaking(false);
+        setListeningPhase(null);
+      });
     };
   }, [current, subMode, finished, audioSpeed]);
 
   const playAudio = (slow = false) => {
     if (!current) return;
-    speakSingleText(current.hanzi, slow ? 0.68 : 0.92 * audioSpeed);
+    if (slow) {
+      setListeningPhase(null);
+      setIsSpeaking(false);
+      speakSingleText(current.hanzi, 0.68);
+    } else {
+      play2xExamStyle(current.hanzi);
+    }
   };
 
   const restartSession = (nextMode?: DictationSubMode) => {
@@ -119,8 +177,10 @@ export const DictationView: React.FC<DictationViewProps> = ({
     setIdx(0);
     setSessionCorrect(0);
     setSessionAnswered(0);
+    setSessionEvents([]);
     setFinished(false);
     setStatus('idle');
+    setTokenDiff(null);
   };
 
   const handleAddTile = (uid: number) => {
@@ -145,23 +205,64 @@ export const DictationView: React.FC<DictationViewProps> = ({
 
   const handleVerifyTiles = () => {
     if (!current || status !== 'idle' || answerTiles.length === 0) return;
-    const expected = current.tokens.join('');
-    const built = answerTiles.map((t) => t.text).join('');
-    const isOk = built === expected;
+    stopAudio(() => {
+      setIsSpeaking(false);
+      setListeningPhase(null);
+    });
+
+    const userTexts = answerTiles.map((t) => t.text);
+    const diff = analyzeTokenDiff(
+      current.tokens,
+      userTexts,
+      current.distractorTokens,
+      current.tokenPinyins
+    );
+    const isOk = diff.isExact;
+    setTokenDiff(diff);
     setStatus(isOk ? 'correct' : 'wrong');
     setSessionAnswered((n) => n + 1);
     if (isOk) setSessionCorrect((n) => n + 1);
-    onRecordAnswer(isOk);
+
+    const diagEvent = createDiagnosticEvent({
+      level,
+      source: 'dictation',
+      isCorrect: isOk,
+      topic: detectTopicFromText(
+        diff.missedWords.length > 0 ? diff.missedWords.join('') + current.hanzi : current.hanzi
+      ),
+      mistakeType: diff.mistakeType,
+      missedWords: diff.missedWords,
+      wrongWords: diff.extraWords,
+      itemId: current.id,
+      sampleZh: current.hanzi,
+    });
+    setSessionEvents((prev) => [...prev, diagEvent]);
+    onRecordAnswer(isOk, diagEvent);
   };
 
   const handleSelectPinyinChoice = (choiceIdx: number) => {
     if (!current || status !== 'idle') return;
+    stopAudio(() => {
+      setIsSpeaking(false);
+      setListeningPhase(null);
+    });
     const isOk = choiceIdx === current.correctPinyinIndex;
     setSelectedPinyinIdx(choiceIdx);
     setStatus(isOk ? 'correct' : 'wrong');
     setSessionAnswered((n) => n + 1);
     if (isOk) setSessionCorrect((n) => n + 1);
-    onRecordAnswer(isOk);
+
+    const diagEvent = createDiagnosticEvent({
+      level,
+      source: 'dictation',
+      isCorrect: isOk,
+      topic: 'tones_pinyin',
+      mistakeType: isOk ? undefined : 'tone_pinyin',
+      itemId: current.id,
+      sampleZh: current.hanzi,
+    });
+    setSessionEvents((prev) => [...prev, diagEvent]);
+    onRecordAnswer(isOk, diagEvent);
   };
 
   const handleNext = () => {
@@ -174,12 +275,17 @@ export const DictationView: React.FC<DictationViewProps> = ({
 
   if (finished) {
     const accuracy = sessionAnswered > 0 ? Math.round((sessionCorrect / sessionAnswered) * 100) : 0;
+    const missedWordsSummary = Array.from(
+      new Set(sessionEvents.flatMap((e) => e.missedWords || []))
+    ).slice(0, 6);
+    const hasMistakes = sessionEvents.some((e) => !e.isCorrect);
+
     return (
       <section className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-7 shadow-xs">
         <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--slate-teal-dark)]">
           <span>{level.toUpperCase()}</span>
           <span aria-hidden="true">·</span>
-          <span>{isEn ? 'Audio Dictation Complete' : 'Sessione Dettato Completata'}</span>
+          <span>{isEn ? '2x Audio Dictation Complete' : 'Sessione Dettato 2x Completata'}</span>
         </div>
         <h2 className="mt-1 text-2xl font-extrabold text-[var(--ink)]">
           {accuracy >= 80
@@ -217,11 +323,44 @@ export const DictationView: React.FC<DictationViewProps> = ({
           </div>
         </div>
 
+        {missedWordsSummary.length > 0 && (
+          <div className="mt-4 rounded-xl border border-[#F2C6C6] bg-[var(--hsk-red-light)]/55 p-4">
+            <div className="text-xs font-extrabold text-[var(--hsk-red-dark)]">
+              {isEn
+                ? 'Words you skipped in this session'
+                : 'Parole dimenticate in questa sessione'}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-3 text-sm font-extrabold text-[var(--ink)]">
+              {missedWordsSummary.map((w) => (
+                <span key={w} className="hanzi-text">
+                  「{w}」
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="mt-5 flex flex-wrap gap-2.5">
+          {hasMistakes && onLaunchFocusedReview && (
+            <button
+              type="button"
+              onClick={() => onLaunchFocusedReview(sessionEvents)}
+              className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+            >
+              <Target className="h-4 w-4" />
+              {isEn
+                ? 'Start Targeted Zero-Error Review'
+                : 'Avvia Ripasso Mirato (Zero Errori)'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => restartSession()}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+            className={`min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold transition cursor-pointer ${
+              hasMistakes && onLaunchFocusedReview
+                ? 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                : 'bg-[var(--hsk-red)] text-white hover:bg-[var(--hsk-red-dark)]'
+            }`}
           >
             <RotateCcw className="h-4 w-4" />
             {isEn ? 'New 10-Sentence Session' : 'Nuova Sessione (10 frasi)'}
@@ -261,6 +400,17 @@ export const DictationView: React.FC<DictationViewProps> = ({
 
   if (!current) return null;
 
+  const voiceTag =
+    listeningPhase?.role === 'm'
+      ? isEn
+        ? 'Male voice'
+        : 'Voce maschile · 男'
+      : listeningPhase?.role === 'f'
+      ? isEn
+        ? 'Female voice'
+        : 'Voce femminile · 女'
+      : '';
+
   return (
     <div className="flex flex-col gap-3.5">
       {/* Header & Mode Switcher */}
@@ -284,7 +434,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
               </span>
             </div>
             <h2 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)]">
-              {isEn ? 'Audio Dictation with Pinyin' : 'Dettato Audio con Pinyin'}
+              {isEn ? 'Audio Dictation with Pinyin (2x Exam Audio)' : 'Dettato Audio con Pinyin (2x Stile Esame)'}
             </h2>
           </div>
 
@@ -324,18 +474,33 @@ export const DictationView: React.FC<DictationViewProps> = ({
         {/* Audio Prompt Focal Box */}
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-xl bg-[var(--slate-teal)] text-white flex items-center justify-center shrink-0">
+            <div
+              className={`h-12 w-12 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors ${
+                isSpeaking ? 'bg-[var(--hsk-red)]' : 'bg-[var(--slate-teal)]'
+              }`}
+            >
               <Headphones className="h-6 w-6" />
             </div>
-            <div>
-              <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
-                {subMode === 'tiles'
-                  ? isEn
-                    ? 'Listen and rebuild the sentence in order'
-                    : 'Ascolta la frase e ricostruiscila cliccando le tessere'
-                  : isEn
-                  ? 'Listen and choose the exact Pinyin & tones'
-                  : 'Ascolta e scegli il Pinyin con i toni esatti'}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[var(--slate-teal-dark)]">
+                <span>
+                  {subMode === 'tiles'
+                    ? isEn
+                      ? '2x Exam Audio · Rebuild in order'
+                      : 'Audio 2x automatico · Ricostruisci la frase'
+                    : isEn
+                    ? '2x Exam Audio · Pick exact Pinyin & tones'
+                    : 'Audio 2x automatico · Scegli Pinyin e toni esatti'}
+                </span>
+                {listeningPhase && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[var(--hsk-red)] tabular-nums">
+                      {isEn ? 'Pass' : 'Passata'} {listeningPhase.pass}/{listeningPhase.totalPasses}
+                      {voiceTag ? ` (${voiceTag})` : ''}
+                    </span>
+                  </>
+                )}
               </div>
               <div className="text-xs text-[var(--muted)] mt-0.5">
                 {status !== 'idle' || (subMode === 'pinyin' && showHanziHintInPinyin)
@@ -343,8 +508,8 @@ export const DictationView: React.FC<DictationViewProps> = ({
                     ? current.meaningEn
                     : current.meaningIt
                   : isEn
-                  ? 'Meaning appears right after you check your answer.'
-                  : 'La traduzione compare subito dopo la verifica.'}
+                  ? 'Plays twice automatically (Male → Female). Meaning appears after checking.'
+                  : 'Riproduce 2 volte in automatico (voce maschile → femminile). Traduzione dopo la verifica.'}
               </div>
             </div>
           </div>
@@ -353,15 +518,25 @@ export const DictationView: React.FC<DictationViewProps> = ({
             <button
               type="button"
               onClick={() => playAudio(false)}
-              className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
+              className={`min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold text-white transition cursor-pointer whitespace-nowrap shrink-0 ${
+                isSpeaking
+                  ? 'bg-[var(--hsk-red)] hover:bg-[var(--hsk-red-dark)]'
+                  : 'bg-[var(--slate-teal)] hover:bg-[var(--slate-teal-dark)]'
+              }`}
             >
               <Volume2 className="h-4 w-4" />
-              {isEn ? 'Listen' : 'Ascolta'}
+              <span className="tabular-nums">
+                {listeningPhase
+                  ? `${isEn ? 'Playing' : 'Passata'} ${listeningPhase.pass}/${listeningPhase.totalPasses}`
+                  : isEn
+                  ? 'Listen 2x'
+                  : 'Ascolta 2x'}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => playAudio(true)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap shrink-0"
             >
               {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
             </button>
@@ -369,7 +544,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTilePinyin((v) => !v)}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   showTilePinyin
                     ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
                     : 'border-[var(--border)] bg-white text-[var(--muted)]'
@@ -382,7 +557,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowHanziHintInPinyin((v) => !v)}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   showHanziHintInPinyin
                     ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
                     : 'border-[var(--border)] bg-white text-[var(--muted)]'
@@ -537,7 +712,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
           </div>
         )}
 
-        {/* Instant Feedback & Solution Reveal */}
+        {/* Instant Feedback & Word-Level Diagnostic Reveal */}
         {status !== 'idle' && (
           <div
             className={`mt-5 rounded-2xl border p-4 sm:p-5 ${
@@ -558,6 +733,10 @@ export const DictationView: React.FC<DictationViewProps> = ({
                     ? isEn
                       ? 'Exact match!'
                       : 'Esatto! Ottimo ascolto.'
+                    : tokenDiff && !tokenDiff.isExact
+                    ? isEn
+                      ? tokenDiff.summaryEn
+                      : tokenDiff.summaryIt
                     : isEn
                     ? 'Almost! Here is the exact phrase:'
                     : 'Quasi! Ecco la frase esatta:'}

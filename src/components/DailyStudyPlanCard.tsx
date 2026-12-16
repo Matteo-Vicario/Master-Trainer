@@ -13,9 +13,11 @@ import type {
   AppLanguage,
   DailyActivityLog,
   DailyPlanMinutes,
+  DiagnosticReport,
   HskLevel,
 } from '../types';
 import { getLessonsByLevel } from '../data/hsk2LessonsBank';
+import { SprintDiagnosticCard } from './SprintDiagnosticCard';
 
 export interface DailyPlanStepAction {
   id: string;
@@ -37,6 +39,9 @@ interface DailyStudyPlanCardProps {
   errorCount: number;
   todayLog: DailyActivityLog;
   isMobileView: boolean;
+  toneColors: boolean;
+  diagnosticReport: DiagnosticReport;
+  focusedReviewCount: number;
   onChangeMinutes: (m: DailyPlanMinutes) => void;
   onLaunchNextLesson: (lessonId: string) => void;
   onLaunchListening: () => void;
@@ -44,6 +49,7 @@ interface DailyStudyPlanCardProps {
   onLaunchTraps: () => void;
   onLaunchWriting: () => void;
   onLaunchFlash: () => void;
+  onLaunchFocusedReview: () => void;
 }
 
 export const DailyStudyPlanCard: React.FC<DailyStudyPlanCardProps> = ({
@@ -55,6 +61,9 @@ export const DailyStudyPlanCard: React.FC<DailyStudyPlanCardProps> = ({
   errorCount,
   todayLog,
   isMobileView,
+  toneColors,
+  diagnosticReport,
+  focusedReviewCount,
   onChangeMinutes,
   onLaunchNextLesson,
   onLaunchListening,
@@ -62,6 +71,7 @@ export const DailyStudyPlanCard: React.FC<DailyStudyPlanCardProps> = ({
   onLaunchTraps,
   onLaunchWriting,
   onLaunchFlash,
+  onLaunchFocusedReview,
 }) => {
   const isEn = lang === 'en';
   const levelLessons = useMemo(() => getLessonsByLevel(level), [level]);
@@ -278,6 +288,21 @@ export const DailyStudyPlanCard: React.FC<DailyStudyPlanCardProps> = ({
           </button>
         ))}
       </div>
+
+      {/* Strengths & Weaknesses (Session + 7-Day Memory) + Zero-Error Final Focus */}
+      {(allDone || diagnosticReport.totalTracked >= 2) && (
+        <div className="mt-4 pt-4 border-t border-[var(--border)]">
+          <SprintDiagnosticCard
+            report={diagnosticReport}
+            lang={lang}
+            toneColors={toneColors}
+            reviewCount={focusedReviewCount}
+            variant="compact"
+            highlightReady={allDone}
+            onStartFocusedReview={onLaunchFocusedReview}
+          />
+        </div>
+      )}
     </section>
   );
 };

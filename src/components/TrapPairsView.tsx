@@ -9,10 +9,18 @@ import {
   Volume2,
   XCircle,
 } from 'lucide-react';
-import type { AppLanguage, AudioSpeed, HskLevel, TrapPairItem, TrapPairQuizItem } from '../types';
+import type {
+  AppLanguage,
+  AudioSpeed,
+  DiagnosticEvent,
+  HskLevel,
+  TrapPairItem,
+  TrapPairQuizItem,
+} from '../types';
 import { getTrapPairsByLevel } from '../data/trapPairsData';
 import { PinyinText } from '../utils/toneColor';
 import { speakSingleText, stopAudio } from '../utils/audioEngine';
+import { createDiagnosticEvent, detectTopicFromText } from '../utils/diagnosticEngine';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
 
 interface TrapPairsViewProps {
@@ -23,7 +31,7 @@ interface TrapPairsViewProps {
   isMobileView: boolean;
   connectedEmail?: string | null;
   onBackToDashboard: () => void;
-  onRecordAnswer: (isCorrect: boolean) => void;
+  onRecordAnswer: (isCorrect: boolean, event?: DiagnosticEvent) => void;
   onSubscribed?: (email: string) => void;
 }
 
@@ -122,7 +130,22 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
     setPickedSide(side);
     setQuizAnswered((n) => n + 1);
     if (isOk) setQuizCorrect((n) => n + 1);
-    onRecordAnswer(isOk);
+    const isToneTrap = /ton/i.test(currentQuiz.pair.categoryIt) || /ton/i.test(currentQuiz.pair.categoryEn);
+    const combinedZh = `${currentQuiz.pair.sideA.zh}${currentQuiz.pair.sideB.zh}${currentQuiz.item.audioZh}`;
+    const expectedSide = currentQuiz.item.correctSide === 'A' ? currentQuiz.pair.sideA : currentQuiz.pair.sideB;
+    const pickedObj = side === 'A' ? currentQuiz.pair.sideA : currentQuiz.pair.sideB;
+    const ev = createDiagnosticEvent({
+      level,
+      source: 'traps',
+      isCorrect: isOk,
+      topic: detectTopicFromText(combinedZh, undefined, isToneTrap),
+      mistakeType: isOk ? undefined : isToneTrap ? 'tone_pinyin' : 'distractor_pick',
+      missedWords: isOk ? undefined : [expectedSide.zh],
+      wrongWords: isOk ? undefined : [pickedObj.zh],
+      itemId: currentQuiz.item.id,
+      sampleZh: currentQuiz.item.audioZh,
+    });
+    onRecordAnswer(isOk, ev);
   };
 
   const handleNextQuiz = () => {

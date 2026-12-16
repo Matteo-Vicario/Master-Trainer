@@ -1,5 +1,6 @@
 import type {
   DailyChallengeState,
+  DictationItem,
   ExamAnswerRecord,
   ExamQuestion,
   SrsCardState,
@@ -9,6 +10,7 @@ import { isSrsDue } from './srsEngine';
 
 export type ChallengeItem =
   | { uid: string; kind: 'listen'; question: ExamQuestion }
+  | { uid: string; kind: 'dictation'; dictation: DictationItem }
   | { uid: string; kind: 'read'; question: ExamQuestion }
   | { uid: string; kind: 'quiz'; vocab: VocabItem }
   | { uid: string; kind: 'sentence'; vocab: VocabItem };
@@ -55,24 +57,36 @@ export function updateDailyStreak(
 }
 
 /**
- * Builds an adaptive 10-exercise 5-minute session:
- * - 3 Listening questions (prioritizing saved errors & weakest sub-parts)
- * - 3 Vocab quizzes (prioritizing overdue SRS cards & saved errors)
+ * Builds an adaptive 10-exercise 5-minute sprint session:
+ * - 2 Listening questions (prioritizing saved errors & unanswered)
+ * - 2 Audio Dictation 2x exercises (when dictationBank is provided)
+ * - 2 Vocab quizzes (prioritizing overdue SRS cards & saved errors)
  * - 2 Sentence Builder exercises (prioritizing errors & unmastered)
  * - 2 Reading questions (prioritizing errors & unanswered)
  */
 export function buildAdaptiveFiveMinuteChallenge(params: {
   examBank: ExamQuestion[];
   vocabList: VocabItem[];
+  dictationBank?: DictationItem[];
   errorIds: string[];
   masteredIds: string[];
   examAnswers: Record<string, ExamAnswerRecord>;
   srsCards: Record<string, SrsCardState>;
 }): ChallengeItem[] {
-  const { examBank, vocabList, errorIds, masteredIds, examAnswers, srsCards } = params;
+  const {
+    examBank,
+    vocabList,
+    dictationBank = [],
+    errorIds,
+    masteredIds,
+    examAnswers,
+    srsCards,
+  } = params;
   const now = Date.now();
   const errSet = new Set(errorIds);
   const masteredSet = new Set(masteredIds);
+
+  const hasDictation = dictationBank.length >= 2;
 
   const pickExam = (section: 'listen' | 'read', count: number): ExamQuestion[] => {
     const pool = examBank.filter((q) => q.section === section);
@@ -82,10 +96,13 @@ export function buildAdaptiveFiveMinuteChallenge(params: {
     return [...errors, ...unanswered, ...rest].slice(0, count);
   };
 
-  const listenPicked = pickExam('listen', 3);
+  const listenPicked = pickExam('listen', hasDictation ? 2 : 3);
   const readPicked = pickExam('read', 2);
 
-  // Pick 3 vocab quiz items prioritizing errors -> due SRS -> rest
+  const dictPicked = hasDictation ? shuffleArray(dictationBank).slice(0, 2) : [];
+
+  // Pick vocab quiz items prioritizing errors -> due SRS -> rest
+  const quizTarget = hasDictation ? 2 : 3;
   const vocabErrors = shuffleArray(vocabList.filter((v) => errSet.has(v.id)));
   const vocabDue = shuffleArray(
     vocabList.filter((v) => !errSet.has(v.id) && isSrsDue(srsCards[v.id], now))
@@ -93,7 +110,7 @@ export function buildAdaptiveFiveMinuteChallenge(params: {
   const vocabRest = shuffleArray(
     vocabList.filter((v) => !errSet.has(v.id) && !isSrsDue(srsCards[v.id], now))
   );
-  const quizPicked = [...vocabErrors, ...vocabDue, ...vocabRest].slice(0, 3);
+  const quizPicked = [...vocabErrors, ...vocabDue, ...vocabRest].slice(0, quizTarget);
   const quizIds = new Set(quizPicked.map((v) => v.id));
 
   // Pick 2 distinct sentence builder items
@@ -108,26 +125,44 @@ export function buildAdaptiveFiveMinuteChallenge(params: {
   const sentencePicked = [...sbErrors, ...sbUnmastered, ...sbRest].slice(0, 2);
 
   const combined: ChallengeItem[] = [
-    ...listenPicked.map((q, idx) => ({ uid: `ch_l_${idx}_${q.id}`, kind: 'listen' as const, question: q })),
-    ...quizPicked.map((v, idx) => ({ uid: `ch_q_${idx}_${v.id}`, kind: 'quiz' as const, vocab: v })),
+    ...listenPicked.map((q, idx) => ({
+      uid: `ch_l_${idx}_${q.id}`,
+      kind: 'listen' as const,
+      question: q,
+    })),
+    ...dictPicked.map((d, idx) => ({
+      uid: `ch_d_${idx}_${d.id}`,
+      kind: 'dictation' as const,
+      dictation: d,
+    })),
+    ...quizPicked.map((v, idx) => ({
+      uid: `ch_q_${idx}_${v.id}`,
+      kind: 'quiz' as const,
+      vocab: v,
+    })),
     ...sentencePicked.map((v, idx) => ({
       uid: `ch_s_${idx}_${v.id}`,
       kind: 'sentence' as const,
       vocab: v,
     })),
-    ...readPicked.map((q, idx) => ({ uid: `ch_r_${idx}_${q.id}`, kind: 'read' as const, question: q })),
+    ...readPicked.map((q, idx) => ({
+      uid: `ch_r_${idx}_${q.id}`,
+      kind: 'read' as const,
+      question: q,
+    })),
   ];
 
-  // Interleave nicely so the 5-min session feels dynamic (listen -> quiz -> read -> sentence...)
+  // Interleave smoothly (listen -> dictation -> quiz -> sentence -> read...)
   const interleaved: ChallengeItem[] = [];
   const buckets = [
     combined.filter((c) => c.kind === 'listen'),
+    combined.filter((c) => c.kind === 'dictation'),
     combined.filter((c) => c.kind === 'quiz'),
     combined.filter((c) => c.kind === 'sentence'),
     combined.filter((c) => c.kind === 'read'),
   ];
   let safety = 0;
-  while (interleaved.length < combined.length && safety < 20) {
+  while (interleaved.length < combined.length && safety < 24) {
     for (const b of buckets) {
       const next = b.shift();
       if (next) interleaved.push(next);

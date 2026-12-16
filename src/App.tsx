@@ -6,11 +6,13 @@ import type {
   BillingCycle,
   DailyActivityLog,
   DailyPlanMinutes,
+  DiagnosticEvent,
   ExamOption,
   ExamQuestion,
   ExamSectionKey,
   ExamSubPartKey,
   ExamTrackKey,
+  FocusedReviewItem,
   HskLevel,
   ListeningDifficulty,
   ListeningSubPartKey,
@@ -107,6 +109,17 @@ import { TrapPairsView } from './components/TrapPairsView';
 import { WritingStudioView } from './components/WritingStudioView';
 import { WritingQuickModal } from './components/WritingQuickModal';
 import { DailyStudyPlanCard } from './components/DailyStudyPlanCard';
+import { FocusedReviewView } from './components/FocusedReviewView';
+import { getDictationByLevel } from './data/dictationData';
+import { getTrapPairsByLevel } from './data/trapPairsData';
+import {
+  analyzeTokenDiff,
+  buildDiagnosticReport,
+  buildFocusedReviewRound,
+  createDiagnosticEvent,
+  detectTopicFromText,
+  pruneDiagnosticEvents,
+} from './utils/diagnosticEngine';
 import {
   getLessonModulesByLevel,
   getLessonsByLevel,
@@ -186,6 +199,7 @@ const DEFAULT_STATE: AppState = {
   dailyPlanMinutes: 10,
   practicedChars: [],
   dailyActivityLog: createEmptyDailyLog(getLocalDateKey()),
+  diagnosticEvents: [],
   subscription: {
     plan: 'free',
     billingCycle: 'yearly',
@@ -258,6 +272,7 @@ function loadInitialState(): AppState {
           ? parsed.practicedChars.filter((c): c is string => typeof c === 'string')
           : [],
         dailyActivityLog: ensureTodayLog(parsed.dailyActivityLog),
+        diagnosticEvents: pruneDiagnosticEvents(parsed.diagnosticEvents),
         subscription: mergedSub,
         language: safeLang,
         // Always start on the clear Home Dashboard so the learner chooses their activity
@@ -390,6 +405,8 @@ export default function App() {
   const [listeningSessionSize, setListeningSessionSize] = useState<ListeningSessionSize>(10);
   const [listeningSessionIds, setListeningSessionIds] = useState<string[]>([]);
   const [challengeItems, setChallengeItems] = useState<ChallengeItem[]>([]);
+  const [focusedReviewItems, setFocusedReviewItems] = useState<FocusedReviewItem[]>([]);
+  const [focusedReviewTitle, setFocusedReviewTitle] = useState('');
   const [resetConfirm, setResetConfirm] = useState(false);
   const resetTimerRef = useRef<number | null>(null);
 
@@ -1045,7 +1062,28 @@ export default function App() {
     });
   }, []);
 
-  const handleRecordDictationAnswer = useCallback((isCorrect: boolean) => {
+  const activeDictationBank = useMemo(() => getDictationByLevel(state.level), [state.level]);
+  const activeTrapPairs = useMemo(() => getTrapPairsByLevel(state.level), [state.level]);
+
+  const dashboardDiagnosticReport = useMemo(
+    () =>
+      buildDiagnosticReport({
+        level: state.level,
+        historyEvents: state.diagnosticEvents || [],
+      }),
+    [state.level, state.diagnosticEvents]
+  );
+
+  const dashboardFocusedReviewCount = dashboardDiagnosticReport.weaknesses.length >= 2 ? 4 : 3;
+
+  const handleRecordDiagnosticEvent = useCallback((event: DiagnosticEvent) => {
+    setState((prev) => ({
+      ...prev,
+      diagnosticEvents: pruneDiagnosticEvents([...(prev.diagnosticEvents || []), event]),
+    }));
+  }, []);
+
+  const handleRecordDictationAnswer = useCallback((isCorrect: boolean, event?: DiagnosticEvent) => {
     setState((prev) => {
       const todayLog = ensureTodayLog(prev.dailyActivityLog);
       return {
@@ -1057,11 +1095,14 @@ export default function App() {
           ...todayLog,
           dictationDone: todayLog.dictationDone + 1,
         },
+        diagnosticEvents: event
+          ? pruneDiagnosticEvents([...(prev.diagnosticEvents || []), event])
+          : prev.diagnosticEvents,
       };
     });
   }, []);
 
-  const handleRecordTrapAnswer = useCallback((isCorrect: boolean) => {
+  const handleRecordTrapAnswer = useCallback((isCorrect: boolean, event?: DiagnosticEvent) => {
     setState((prev) => {
       const todayLog = ensureTodayLog(prev.dailyActivityLog);
       return {
@@ -1073,6 +1114,9 @@ export default function App() {
           ...todayLog,
           trapsDone: todayLog.trapsDone + 1,
         },
+        diagnosticEvents: event
+          ? pruneDiagnosticEvents([...(prev.diagnosticEvents || []), event])
+          : prev.diagnosticEvents,
       };
     });
   }, []);
@@ -1092,6 +1136,7 @@ export default function App() {
     const batch = buildAdaptiveFiveMinuteChallenge({
       examBank: activeExamBank,
       vocabList: activeVocab,
+      dictationBank: activeDictationBank,
       errorIds: state.errorIds,
       masteredIds: state.masteredIds,
       examAnswers: state.examAnswers,
@@ -1101,11 +1146,52 @@ export default function App() {
   }, [
     activeExamBank,
     activeVocab,
+    activeDictationBank,
     state.errorIds,
     state.masteredIds,
     state.examAnswers,
     state.srsCards,
   ]);
+
+  const launchFocusedReview = useCallback(
+    (sessionEvents?: DiagnosticEvent[]) => {
+      stopAudio(() => setIsSpeaking2x(false));
+      const report = buildDiagnosticReport({
+        level: state.level,
+        sessionEvents: sessionEvents || [],
+        historyEvents: state.diagnosticEvents || [],
+      });
+      const built = buildFocusedReviewRound({
+        level: state.level,
+        report,
+        sessionEvents: sessionEvents || [],
+        historyEvents: state.diagnosticEvents || [],
+        dictationBank: activeDictationBank,
+        examBank: activeExamBank,
+        vocabList: activeVocab,
+        trapPairs: activeTrapPairs,
+        targetSize: report.weaknesses.length >= 2 ? 4 : 3,
+      });
+      setFocusedReviewItems(built);
+      setFocusedReviewTitle(
+        state.language === 'en' ? report.recommendedFocusEn : report.recommendedFocusIt
+      );
+      setState((prev) => ({
+        ...prev,
+        screen: 'training',
+        mode: 'focused_review',
+      }));
+    },
+    [
+      state.level,
+      state.diagnosticEvents,
+      state.language,
+      activeDictationBank,
+      activeExamBank,
+      activeVocab,
+      activeTrapPairs,
+    ]
+  );
 
   const launchActivity = useCallback(
     (
@@ -1391,6 +1477,19 @@ export default function App() {
         : '';
 
       updateProgressStats(currentItem.id, chosen.isCorrect, 'exam');
+      const isGymItem = currentItem.id.startsWith('lg1_') || currentItem.id.startsWith('lg2_');
+      const examText = `${currentItem.scriptZh || ''}${currentItem.passageZh || ''}${currentItem.questionZh || ''}`;
+      handleRecordDiagnosticEvent(
+        createDiagnosticEvent({
+          level: state.level,
+          source: isGymItem ? 'listening_gym' : 'exam',
+          isCorrect: chosen.isCorrect,
+          topic: detectTopicFromText(examText),
+          mistakeType: chosen.isCorrect ? undefined : 'comprehension',
+          itemId: currentItem.id,
+          sampleZh: currentItem.scriptZh || currentItem.passageZh,
+        })
+      );
 
       const zhDisplay =
         currentItem.section === 'listen'
@@ -1420,7 +1519,16 @@ export default function App() {
         note: currentItem.note,
       });
     },
-    [isResolved, currentItem, examOpts, levelSpec.label, state.language, updateProgressStats]
+    [
+      isResolved,
+      currentItem,
+      examOpts,
+      levelSpec.label,
+      state.language,
+      state.level,
+      updateProgressStats,
+      handleRecordDiagnosticEvent,
+    ]
   );
 
   const resolveQuiz = useCallback(
@@ -1430,6 +1538,18 @@ export default function App() {
       setSelectedQuizId(selected.id);
       const ok = selected.id === currentItem.id;
       updateProgressStats(currentItem.id, ok, 'quiz');
+      handleRecordDiagnosticEvent(
+        createDiagnosticEvent({
+          level: state.level,
+          source: 'quiz',
+          isCorrect: ok,
+          topic: detectTopicFromText(`${currentItem.hanzi}${currentItem.exampleHanzi}`, currentItem.category),
+          mistakeType: ok ? undefined : 'comprehension',
+          missedWords: ok ? undefined : [currentItem.hanzi],
+          itemId: currentItem.id,
+          sampleZh: currentItem.hanzi,
+        })
+      );
 
       setFeedback({
         isOk: ok,
@@ -1445,7 +1565,15 @@ export default function App() {
         speakSingleText(currentItem.hanzi, 0.94 * state.audioSpeed);
       }
     },
-    [isResolved, currentItem, state.autoAudio, state.audioSpeed, updateProgressStats]
+    [
+      isResolved,
+      currentItem,
+      state.autoAudio,
+      state.audioSpeed,
+      state.level,
+      updateProgressStats,
+      handleRecordDiagnosticEvent,
+    ]
   );
 
   const verifySentenceBuilder = useCallback(() => {
@@ -1511,11 +1639,38 @@ export default function App() {
 
     setSbValidation(isCorrect ? 'ok' : 'err');
     const fullTargetZh = currentItem.sentenceTokens.join('');
+    const sbDiff = analyzeTokenDiff(
+      currentItem.sentenceTokens,
+      userClean,
+      currentItem.distractors || []
+    );
     updateProgressStats(currentItem.id, isCorrect, 'sentence');
+    handleRecordDiagnosticEvent(
+      createDiagnosticEvent({
+        level: state.level,
+        source: 'sentence',
+        isCorrect,
+        topic: detectTopicFromText(
+          sbDiff.missedWords.length > 0
+            ? sbDiff.missedWords.join('') + fullTargetZh
+            : fullTargetZh,
+          currentItem.category
+        ),
+        mistakeType: isCorrect ? undefined : sbDiff.mistakeType,
+        missedWords: isCorrect ? undefined : sbDiff.missedWords,
+        wrongWords: isCorrect ? undefined : sbDiff.extraWords,
+        itemId: currentItem.id,
+        sampleZh: fullTargetZh,
+      })
+    );
 
     setFeedback({
       isOk: isCorrect,
-      title: isCorrect ? 'Frase perfetta!' : 'Ordine o parola non corretta',
+      title: isCorrect
+        ? 'Frase perfetta!'
+        : state.language === 'en'
+        ? sbDiff.summaryEn
+        : sbDiff.summaryIt,
       subtitle: isCorrect
         ? `Hai costruito: ${fullTargetZh}`
         : `La frase corretta è: ${fullTargetZh}`,
@@ -1534,7 +1689,10 @@ export default function App() {
     sbAnswerTiles,
     state.autoAudio,
     state.audioSpeed,
+    state.level,
+    state.language,
     updateProgressStats,
+    handleRecordDiagnosticEvent,
   ]);
 
   const handleFlashReveal = useCallback(() => {
@@ -3063,6 +3221,9 @@ export default function App() {
               errorCount={levelErrorIds.length}
               todayLog={ensureTodayLog(state.dailyActivityLog)}
               isMobileView={isMobileView}
+              toneColors={state.toneColors}
+              diagnosticReport={dashboardDiagnosticReport}
+              focusedReviewCount={dashboardFocusedReviewCount}
               onChangeMinutes={handleChangeDailyPlanMinutes}
               onLaunchNextLesson={(lessonId) => openLessonsSection('lesson', lessonId)}
               onLaunchListening={() => launchActivity('listening_gym')}
@@ -3070,6 +3231,7 @@ export default function App() {
               onLaunchTraps={() => launchActivity('traps')}
               onLaunchWriting={() => launchActivity('writing')}
               onLaunchFlash={() => launchActivity('flash')}
+              onLaunchFocusedReview={() => launchFocusedReview()}
             />
 
             {/* DEDICATED LESSONS SECTION (FULL 15-LESSON COURSE FOR BOTH HSK 1 & HSK 2) */}
@@ -3912,7 +4074,22 @@ export default function App() {
             connectedEmail={cloudUser?.email ?? null}
             onBackToDashboard={openDashboard}
             onRecordAnswer={handleRecordDictationAnswer}
+            onLaunchFocusedReview={(evs) => launchFocusedReview(evs)}
             onSubscribed={setWaitlistEmail}
+          />
+        ) : state.mode === 'focused_review' ? (
+          <FocusedReviewView
+            level={state.level}
+            lang={lang}
+            items={focusedReviewItems}
+            allVocab={activeVocab}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            showPinyin={state.showPinyin}
+            focusTitle={focusedReviewTitle}
+            onRecordEvent={handleRecordDiagnosticEvent}
+            onBackDashboard={openDashboard}
+            onStartNewSprint={() => launchActivity('challenge')}
           />
         ) : state.mode === 'traps' ? (
           <TrapPairsView
@@ -4736,8 +4913,14 @@ export default function App() {
               {state.mode === 'challenge' ? (
                 <div className="workspace-body">
                   <FiveMinuteChallengeView
+                    level={state.level}
                     items={challengeItems}
                     allVocab={activeVocab}
+                    dictationBank={activeDictationBank}
+                    examBank={activeExamBank}
+                    trapPairs={activeTrapPairs}
+                    diagnosticHistory={state.diagnosticEvents || []}
+                    audioSpeed={state.audioSpeed}
                     autoAudio={state.autoAudio}
                     blindMode={state.blindMode}
                     showPinyin={state.showPinyin}
@@ -4747,6 +4930,7 @@ export default function App() {
                     connectedEmail={cloudUser?.email ?? null}
                     onSubscribed={setWaitlistEmail}
                     onRecordResult={updateProgressStats}
+                    onRecordDiagnosticEvent={handleRecordDiagnosticEvent}
                     onCompleteChallenge={(okCnt) => handleCompleteChallenge(okCnt)}
                     onRestartChallenge={startAdaptiveChallenge}
                     onReviewErrors={() => launchActivity('errors', { errorTrackFilter: 'all' })}
