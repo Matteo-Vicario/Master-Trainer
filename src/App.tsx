@@ -30,7 +30,9 @@ import {
 import {
   LISTENING_DIFFICULTY_LIST,
   LISTENING_DIFFICULTY_MAP,
+  type ListeningSessionSize,
   getListeningGymByLevel,
+  pickListeningSessionIds,
 } from './data/listeningGymBank';
 import { CATEGORIES, RAW_VOCAB, getTokenPinyin } from './data/vocabData';
 import { HSK2_VOCAB } from './data/hsk2VocabData';
@@ -339,6 +341,8 @@ export default function App() {
   const [legalTab, setLegalTab] = useState<LegalTab>('privacy');
   const [placementModalOpen, setPlacementModalOpen] = useState(false);
   const [listeningGymSummaryOpen, setListeningGymSummaryOpen] = useState(false);
+  const [listeningSessionSize, setListeningSessionSize] = useState<ListeningSessionSize>(10);
+  const [listeningSessionIds, setListeningSessionIds] = useState<string[]>([]);
   const [challengeItems, setChallengeItems] = useState<ChallengeItem[]>([]);
   const [resetConfirm, setResetConfirm] = useState(false);
   const resetTimerRef = useRef<number | null>(null);
@@ -608,16 +612,57 @@ export default function App() {
     [vocabPinyinMap]
   );
 
+  const activeListeningFilteredPool = useMemo(() => {
+    let list = activeListeningGym.filter((q) => q.difficulty === state.listeningDifficulty);
+    if (state.listeningSubPart !== 'all') {
+      list = list.filter((q) => q.subPart === state.listeningSubPart);
+    }
+    return list;
+  }, [activeListeningGym, state.listeningDifficulty, state.listeningSubPart]);
+
+  useEffect(() => {
+    const nextIds = pickListeningSessionIds(
+      activeListeningFilteredPool,
+      listeningSessionSize,
+      stateRef.current.listeningGymAnswers
+    );
+    setListeningSessionIds(nextIds);
+  }, [activeListeningFilteredPool, listeningSessionSize]);
+
+  const startFreshListeningSession = useCallback(
+    (nextSize: ListeningSessionSize = listeningSessionSize, excludeCurrent = true) => {
+      const exclude = excludeCurrent ? new Set(listeningSessionIds) : new Set<string>();
+      const nextIds = pickListeningSessionIds(
+        activeListeningFilteredPool,
+        nextSize,
+        stateRef.current.listeningGymAnswers,
+        exclude
+      );
+      setListeningSessionSize(nextSize);
+      setListeningSessionIds(nextIds);
+      setCurrentIndex(0);
+      setListeningGymSummaryOpen(false);
+    },
+    [activeListeningFilteredPool, listeningSessionIds, listeningSessionSize]
+  );
+
+  const activeListeningSessionQuestions = useMemo(() => {
+    const byId = new Map(activeListeningFilteredPool.map((q) => [q.id, q]));
+    const resolved = listeningSessionIds
+      .map((id) => byId.get(id))
+      .filter((q): q is (typeof activeListeningFilteredPool)[number] => Boolean(q));
+    if (resolved.length > 0) return resolved;
+    return listeningSessionSize === 'all'
+      ? activeListeningFilteredPool
+      : activeListeningFilteredPool.slice(0, listeningSessionSize);
+  }, [activeListeningFilteredPool, listeningSessionIds, listeningSessionSize]);
+
   // Build active pool
   const currentPool: PoolItem[] = useMemo(() => {
     if (state.mode === 'challenge' || state.mode === 'lessons') return [];
 
     if (state.mode === 'listening_gym') {
-      let list = activeListeningGym.filter((q) => q.difficulty === state.listeningDifficulty);
-      if (state.listeningSubPart !== 'all') {
-        list = list.filter((q) => q.subPart === state.listeningSubPart);
-      }
-      return list.map((q) => ({ ...q, _kind: 'exam' as const }));
+      return activeListeningSessionQuestions.map((q) => ({ ...q, _kind: 'exam' as const }));
     }
 
     if (state.mode === 'exam') {
@@ -1818,7 +1863,7 @@ export default function App() {
       answeredInSet > 0 ? Math.round((correctInSet / answeredInSet) * 100) : 0;
 
     const perSubPart = (['L1', 'L2', 'L3', 'L4'] as const).map((sp) => {
-      const items = activeSetQuestions.filter((q) => q.subPart === sp);
+      const items = activeListeningSessionQuestions.filter((q) => q.subPart === sp);
       const done = items.filter((q) => Boolean(state.listeningGymAnswers[q.id])).length;
       const ok = items.filter((q) => state.listeningGymAnswers[q.id]?.isCorrect).length;
       return {
@@ -1830,6 +1875,23 @@ export default function App() {
       };
     });
 
+    const tierSubPartCounts = {
+      all: activeSetQuestions.length,
+      L1: activeSetQuestions.filter((q) => q.subPart === 'L1').length,
+      L2: activeSetQuestions.filter((q) => q.subPart === 'L2').length,
+      L3: activeSetQuestions.filter((q) => q.subPart === 'L3').length,
+      L4: activeSetQuestions.filter((q) => q.subPart === 'L4').length,
+    };
+
+    const answeredInSession = activeListeningSessionQuestions.filter((q) =>
+      Boolean(state.listeningGymAnswers[q.id])
+    ).length;
+    const correctInSession = activeListeningSessionQuestions.filter(
+      (q) => state.listeningGymAnswers[q.id]?.isCorrect
+    ).length;
+    const accuracyInSession =
+      answeredInSession > 0 ? Math.round((correctInSession / answeredInSession) * 100) : 0;
+
     const totalAnsweredAll = activeListeningGym.filter((q) =>
       Boolean(state.listeningGymAnswers[q.id])
     ).length;
@@ -1840,11 +1902,21 @@ export default function App() {
       answeredInSet,
       correctInSet,
       accuracyInSet,
+      sessionQuestions: activeListeningSessionQuestions,
+      answeredInSession,
+      correctInSession,
+      accuracyInSession,
       perSubPart,
+      tierSubPartCounts,
       totalAnsweredAll,
       totalPossibleAll: activeListeningGym.length,
     };
-  }, [activeListeningGym, state.listeningDifficulty, state.listeningGymAnswers]);
+  }, [
+    activeListeningGym,
+    activeListeningSessionQuestions,
+    state.listeningDifficulty,
+    state.listeningGymAnswers,
+  ]);
 
   const readinessStats = useMemo(() => {
     const masteredSet = new Set(state.masteredIds);
@@ -3041,8 +3113,8 @@ export default function App() {
                   </h3>
                   <p className="mt-1 text-xs text-[var(--muted)]">
                     {lang === 'en'
-                      ? '60 brand-new listening drills per HSK level across all 4 official exam formats (3 images, short phrases, 5-image dialogues & questions).'
-                      : '60 esercizi di ascolto inediti per livello, in tutti e 4 i formati ufficiali dell’esame (3 immagini, frasi brevi, dialoghi 5 immagini e domande).'}
+                      ? `${listeningGymStats.totalPossibleAll} listening drills per HSK level (90 Easy, 50 Medium, 25 Hard) across all 4 official exam formats (L1–L4), playable in 10, 20, or full-set sessions.`
+                      : `${listeningGymStats.totalPossibleAll} esercizi di ascolto per livello (90 Facili, 50 Medi, 25 Difficili) in tutti e 4 i formati d’esame (L1–L4), in sessioni da 10, 20 o set completo.`}
                   </p>
                 </div>
                 <span className="text-xs font-extrabold text-[var(--slate-teal-dark)] tabular-nums">
@@ -3725,7 +3797,7 @@ export default function App() {
                       </div>
                       <div className="text-[11px] font-bold text-[var(--muted)] tabular-nums">
                         {state.mode === 'listening_gym'
-                          ? `${listeningGymStats.answeredInSet}/20 · ${listeningGymStats.accuracyInSet}%`
+                          ? `${listeningGymStats.answeredInSession}/${listeningGymStats.sessionQuestions.length} · ${listeningGymStats.accuracyInSession}%`
                           : state.mode === 'exam'
                           ? `${trackScoreboard.answeredInTrack}/${levelSpec.totalQuestions} · ${trackScoreboard.totalPts}/200 pt`
                           : `${currentPool.length} ${lang === 'en' ? 'items' : 'elementi'}`}
@@ -3781,7 +3853,7 @@ export default function App() {
                           type="button"
                           onClick={() => {
                             const setIds = new Set(
-                              listeningGymStats.activeSetQuestions.map((q) => q.id)
+                              listeningGymStats.sessionQuestions.map((q) => q.id)
                             );
                             setCurrentIndex(0);
                             setListeningGymSummaryOpen(false);
@@ -3793,7 +3865,7 @@ export default function App() {
                           }}
                           className="reset-link"
                         >
-                          {lang === 'en' ? 'Reset set' : 'Azzera questo set'}
+                          {lang === 'en' ? 'Reset session' : 'Azzera sessione'}
                         </button>
                       </div>
                     </div>
@@ -3844,9 +3916,56 @@ export default function App() {
                     >
                       <span>
                         {lang === 'en'
-                          ? 'Filter by Official Exam Listening Format'
-                          : 'Filtra per Formato d’Esame (L1–L4)'}
+                          ? 'Session Length & Official Exam Format (L1–L4)'
+                          : 'Sessione di Allenamento e Formato d’Esame (L1–L4)'}
                       </span>
+                      {listeningSessionSize !== 'all' &&
+                        activeListeningFilteredPool.length > listeningSessionSize && (
+                          <button
+                            type="button"
+                            onClick={() => startFreshListeningSession(listeningSessionSize, true)}
+                            className="toggle-btn"
+                            style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                          >
+                            <span>↻</span>
+                            <span>
+                              {lang === 'en' ? 'New Session' : 'Nuova Sessione'}
+                            </span>
+                          </button>
+                        )}
+                    </div>
+
+                    <div className="pill-row mb-2">
+                      {(
+                        [
+                          {
+                            size: 10 as ListeningSessionSize,
+                            labelIt: '10 domande',
+                            labelEn: '10 drills',
+                          },
+                          {
+                            size: 20 as ListeningSessionSize,
+                            labelIt: '20 domande',
+                            labelEn: '20 drills',
+                          },
+                          {
+                            size: 'all' as ListeningSessionSize,
+                            labelIt: `Tutte (${activeListeningFilteredPool.length})`,
+                            labelEn: `Full set (${activeListeningFilteredPool.length})`,
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={String(opt.size)}
+                          type="button"
+                          onClick={() => startFreshListeningSession(opt.size, false)}
+                          className={`filter-pill ${
+                            listeningSessionSize === opt.size ? 'active-teal' : ''
+                          }`}
+                        >
+                          {lang === 'en' ? opt.labelEn : opt.labelIt}
+                        </button>
+                      ))}
                     </div>
 
                     <div className="pill-row mb-2">
@@ -3854,28 +3973,28 @@ export default function App() {
                         [
                           {
                             key: 'all' as ListeningSubPartKey,
-                            labelIt: 'Tutti i formati (20)',
-                            labelEn: 'All formats (20)',
+                            labelIt: `Tutti i formati (${listeningGymStats.tierSubPartCounts.all})`,
+                            labelEn: `All formats (${listeningGymStats.tierSubPartCounts.all})`,
                           },
                           {
                             key: 'L1' as ListeningSubPartKey,
-                            labelIt: 'L1 · 3 Immagini (5)',
-                            labelEn: 'L1 · 3 Images (5)',
+                            labelIt: `L1 · 3 Immagini (${listeningGymStats.tierSubPartCounts.L1})`,
+                            labelEn: `L1 · 3 Images (${listeningGymStats.tierSubPartCounts.L1})`,
                           },
                           {
                             key: 'L2' as ListeningSubPartKey,
-                            labelIt: 'L2 · Frase → A/B/C (5)',
-                            labelEn: 'L2 · Phrase → A/B/C (5)',
+                            labelIt: `L2 · Frase → A/B/C (${listeningGymStats.tierSubPartCounts.L2})`,
+                            labelEn: `L2 · Phrase → A/B/C (${listeningGymStats.tierSubPartCounts.L2})`,
                           },
                           {
                             key: 'L3' as ListeningSubPartKey,
-                            labelIt: 'L3 · Dialogo → 5 Immagini (5)',
-                            labelEn: 'L3 · Dialogue → 5 Images (5)',
+                            labelIt: `L3 · Dialogo → 5 Immagini (${listeningGymStats.tierSubPartCounts.L3})`,
+                            labelEn: `L3 · Dialogue → 5 Images (${listeningGymStats.tierSubPartCounts.L3})`,
                           },
                           {
                             key: 'L4' as ListeningSubPartKey,
-                            labelIt: 'L4 · Dialogo + Domanda (5)',
-                            labelEn: 'L4 · Dialogue + Question (5)',
+                            labelIt: `L4 · Dialogo + Domanda (${listeningGymStats.tierSubPartCounts.L4})`,
+                            labelEn: `L4 · Dialogue + Question (${listeningGymStats.tierSubPartCounts.L4})`,
                           },
                         ] as const
                       ).map((fp) => (
@@ -3896,26 +4015,33 @@ export default function App() {
                       ))}
                     </div>
 
-                    {/* 20-CELL LISTENING GYM NAVIGATOR */}
+                    {/* DYNAMIC LISTENING GYM NAVIGATOR */}
                     <div className="exam-dashboard">
                       <div className="score-summary-bar">
                         <div className="score-chips">
                           <span className="s-chip">
-                            🎧 {lang === 'en' ? 'Answered' : 'Svolti'}:{' '}
-                            {listeningGymStats.answeredInSet} / 20
+                            🎧 {lang === 'en' ? 'Session' : 'Sessione'}:{' '}
+                            {listeningGymStats.answeredInSession} /{' '}
+                            {listeningGymStats.sessionQuestions.length}
                           </span>
                           <span
                             className={`s-chip ${
-                              listeningGymStats.answeredInSet > 0
-                                ? listeningGymStats.accuracyInSet >= 60
+                              listeningGymStats.answeredInSession > 0
+                                ? listeningGymStats.accuracyInSession >= 60
                                   ? 'pass'
                                   : 'fail'
                                 : ''
                             }`}
                           >
                             ✓ {lang === 'en' ? 'Accuracy' : 'Precisione'}:{' '}
-                            {listeningGymStats.correctInSet}/{listeningGymStats.answeredInSet} (
-                            {listeningGymStats.accuracyInSet}%)
+                            {listeningGymStats.correctInSession}/
+                            {listeningGymStats.answeredInSession} (
+                            {listeningGymStats.accuracyInSession}%)
+                          </span>
+                          <span className="s-chip">
+                            📚 {lang === 'en' ? 'Tier total' : 'Totale fascia'}:{' '}
+                            {listeningGymStats.answeredInSet}/
+                            {listeningGymStats.activeSetQuestions.length}
                           </span>
                         </div>
                         <span className="text-[11px] font-bold text-[var(--muted)]">
@@ -3923,8 +4049,14 @@ export default function App() {
                         </span>
                       </div>
 
-                      <div className="q-grid-40">
-                        {listeningGymStats.activeSetQuestions.map((q) => {
+                      <div
+                        className={`q-grid-40 ${
+                          listeningGymStats.sessionQuestions.length > 20
+                            ? 'max-h-[132px] overflow-y-auto pr-1'
+                            : ''
+                        }`}
+                      >
+                        {listeningGymStats.sessionQuestions.map((q, idxInSession) => {
                           const ans = state.listeningGymAnswers[q.id];
                           const isCurrent = !listeningGymSummaryOpen && currentItem?.id === q.id;
                           const cellClass = [
@@ -3939,22 +4071,13 @@ export default function App() {
                               key={q.id}
                               type="button"
                               className={cellClass}
-                              title={`Q${q.num} (${q.subPart})`}
+                              title={`#${idxInSession + 1} · Q${q.num} (${q.subPart})`}
                               onClick={() => {
                                 setListeningGymSummaryOpen(false);
-                                const idx = currentPool.findIndex((it) => it.id === q.id);
-                                if (idx !== -1) {
-                                  setCurrentIndex(idx);
-                                } else {
-                                  setState((prev) => ({ ...prev, listeningSubPart: 'all' }));
-                                  const fullIdx = listeningGymStats.activeSetQuestions.findIndex(
-                                    (item) => item.id === q.id
-                                  );
-                                  if (fullIdx !== -1) setCurrentIndex(fullIdx);
-                                }
+                                setCurrentIndex(idxInSession);
                               }}
                             >
-                              {q.num}
+                              {idxInSession + 1}
                             </button>
                           );
                         })}
@@ -4355,18 +4478,19 @@ export default function App() {
                       </h2>
                       <p className="mt-1 text-xs sm:text-sm text-[var(--muted)]">
                         {lang === 'en'
-                          ? 'Breakdown of your listening performance across all 4 official exam formats.'
-                          : 'Riepilogo della tua precisione sui 4 formati ufficiali di ascolto.'}
+                          ? `Session results across L1–L4 · Overall progress in this tier: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} completed (${listeningGymStats.accuracyInSet}%).`
+                          : `Risultati di questa sessione sui formati L1–L4 · Progresso totale nella fascia: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} svolti (${listeningGymStats.accuracyInSet}%).`}
                       </p>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5">
                       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-center">
                         <div className="text-[11px] font-bold uppercase text-[var(--muted)]">
-                          {lang === 'en' ? 'Completed' : 'Svolti'}
+                          {lang === 'en' ? 'Session Done' : 'Svolti Sessione'}
                         </div>
                         <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--ink)]">
-                          {listeningGymStats.answeredInSet}/20
+                          {listeningGymStats.answeredInSession}/
+                          {listeningGymStats.sessionQuestions.length}
                         </div>
                       </div>
                       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-center">
@@ -4374,7 +4498,8 @@ export default function App() {
                           {lang === 'en' ? 'Correct' : 'Corrette'}
                         </div>
                         <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--forest-green)]">
-                          {listeningGymStats.correctInSet}/{listeningGymStats.answeredInSet}
+                          {listeningGymStats.correctInSession}/
+                          {listeningGymStats.answeredInSession}
                         </div>
                       </div>
                       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-center">
@@ -4382,47 +4507,49 @@ export default function App() {
                           {lang === 'en' ? 'Accuracy' : 'Precisione'}
                         </div>
                         <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--slate-teal-dark)]">
-                          {listeningGymStats.accuracyInSet}%
+                          {listeningGymStats.accuracyInSession}%
                         </div>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {listeningGymStats.perSubPart.map((sp) => (
-                        <button
-                          key={sp.subPart}
-                          type="button"
-                          onClick={() => {
-                            setListeningGymSummaryOpen(false);
-                            setCurrentIndex(0);
-                            setState((prev) => ({ ...prev, listeningSubPart: sp.subPart }));
-                          }}
-                          className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-left hover:border-[var(--slate-teal)] transition cursor-pointer"
-                        >
-                          <div className="flex items-center justify-between text-xs font-extrabold">
-                            <span className="text-[var(--ink)]">
-                              {sp.subPart} · {getSubPartDesc(lang, sp.subPart, state.level)}
-                            </span>
-                            <span className="tabular-nums text-[var(--slate-teal-dark)]">
-                              {sp.ok}/{sp.total}
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 w-full rounded-full bg-[#DDD5C7] overflow-hidden">
-                            <div
-                              className="h-full transition-all"
-                              style={{
-                                width: `${sp.pct}%`,
-                                backgroundColor:
-                                  sp.done === 0
-                                    ? '#CBD5E1'
-                                    : sp.pct >= 60
-                                    ? 'var(--forest-green)'
-                                    : 'var(--hsk-red)',
-                              }}
-                            />
-                          </div>
-                        </button>
-                      ))}
+                      {listeningGymStats.perSubPart
+                        .filter((sp) => sp.total > 0)
+                        .map((sp) => (
+                          <button
+                            key={sp.subPart}
+                            type="button"
+                            onClick={() => {
+                              setListeningGymSummaryOpen(false);
+                              setCurrentIndex(0);
+                              setState((prev) => ({ ...prev, listeningSubPart: sp.subPart }));
+                            }}
+                            className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-left hover:border-[var(--slate-teal)] transition cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between text-xs font-extrabold">
+                              <span className="text-[var(--ink)]">
+                                {sp.subPart} · {getSubPartDesc(lang, sp.subPart, state.level)}
+                              </span>
+                              <span className="tabular-nums text-[var(--slate-teal-dark)]">
+                                {sp.ok}/{sp.total}
+                              </span>
+                            </div>
+                            <div className="mt-2 h-2 w-full rounded-full bg-[#DDD5C7] overflow-hidden">
+                              <div
+                                className="h-full transition-all"
+                                style={{
+                                  width: `${sp.pct}%`,
+                                  backgroundColor:
+                                    sp.done === 0
+                                      ? '#CBD5E1'
+                                      : sp.pct >= 60
+                                      ? 'var(--forest-green)'
+                                      : 'var(--hsk-red)',
+                                }}
+                              />
+                            </div>
+                          </button>
+                        ))}
                     </div>
 
                     <div className="flex flex-wrap justify-center gap-2 pt-1">
@@ -4433,6 +4560,19 @@ export default function App() {
                       >
                         {lang === 'en' ? '← Back to Questions' : '← Torna alle Domande'}
                       </button>
+                      {listeningSessionSize !== 'all' &&
+                        activeListeningFilteredPool.length > listeningSessionSize && (
+                          <button
+                            type="button"
+                            onClick={() => startFreshListeningSession(listeningSessionSize, true)}
+                            className="rounded-xl bg-[var(--slate-teal)] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[var(--slate-teal-dark)] cursor-pointer"
+                          >
+                            ↻{' '}
+                            {lang === 'en'
+                              ? `Next ${listeningSessionSize} Drills`
+                              : `Prossime ${listeningSessionSize} Domande`}
+                          </button>
+                        )}
                       {state.listeningDifficulty !== 'hard' && (
                         <button
                           type="button"
@@ -5205,7 +5345,8 @@ export default function App() {
                     <div className="nav-btns">
                       {state.mode === 'listening_gym' &&
                         (safeIndex === currentPool.length - 1 ||
-                          listeningGymStats.answeredInSet >= 20) &&
+                          listeningGymStats.answeredInSession >=
+                            listeningGymStats.sessionQuestions.length) &&
                         isResolved && (
                           <button
                             type="button"
