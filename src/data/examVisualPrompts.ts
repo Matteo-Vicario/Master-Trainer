@@ -102,7 +102,7 @@ export const SCENE_META: Record<ExamSceneId, SceneMeta> = {
 };
 
 const HSK1_SCENE_META: Partial<Record<ExamSceneId, SceneMeta>> = {
-  cooking_dinner: { zh: '做菜', py: 'zuò cài', it: 'Cucinare', en: 'Cooking dishes' },
+  cooking_dinner: { zh: '做饭', py: 'zuò fàn', it: 'Cucinare', en: 'Cooking a meal' },
   wooden_chair: { zh: '椅子', py: 'yǐzi', it: 'Una sedia', en: 'A chair' },
   five_chairs: { zh: '五个椅子', py: 'wǔ gè yǐzi', it: 'Cinque sedie', en: 'Five chairs' },
   library_reading: { zh: '看书', py: 'kànshū', it: 'Leggere un libro', en: 'Reading a book' },
@@ -110,12 +110,12 @@ const HSK1_SCENE_META: Partial<Record<ExamSceneId, SceneMeta>> = {
   hot_sun: { zh: '天气很热', py: 'tiānqì hěn rè', it: 'Fa molto caldo', en: 'Very hot weather' },
   rain_umbrella: { zh: '下雨了', py: 'xiàyǔ le', it: 'Piove', en: 'It is raining' },
   polite_bow: { zh: '谢谢 / 不客气', py: 'xièxie / bú kèqi', it: 'Grazie / Prego', en: 'Thank you / You are welcome' },
-  doctor_patient: { zh: '医生', py: 'yīshēng', it: 'Medico', en: 'Doctor' },
-  train_station: { zh: '火车站', py: 'huǒchēzhàn', it: 'Stazione ferroviaria', en: 'Train station' },
+  doctor_patient: { zh: '看病', py: 'kànbìng', it: 'Andare dal medico', en: 'Seeing a doctor' },
+  train_station: { zh: '坐火车', py: 'zuò huǒchē', it: 'Prendere il treno', en: 'Taking the train' },
   black_car: { zh: '开车', py: 'kāichē', it: 'Guidare l’auto', en: 'Driving a car' },
-  supermarket: { zh: '在商店买东西', py: 'zài shāngdiàn mǎi dōngxi', it: 'Comprare in negozio', en: 'Shopping at a store' },
-  restaurant_table: { zh: '在饭馆吃饭', py: 'zài fànguǎn chīfàn', it: 'Mangiare al ristorante', en: 'Eating at a restaurant' },
-  classroom_exam: { zh: '在学校学习', py: 'zài xuéxiào xuéxí', it: 'Studiare a scuola', en: 'Studying at school' },
+  supermarket: { zh: '在超市买东西', py: 'zài chāoshì mǎi dōngxi', it: 'Comprare al supermercato', en: 'Shopping at a supermarket' },
+  restaurant_table: { zh: '在饭店吃饭', py: 'zài fàndiàn chīfàn', it: 'Mangiare al ristorante', en: 'Eating at a restaurant' },
+  classroom_exam: { zh: '在学校上课', py: 'zài xuéxiào shàngkè', it: 'Fare lezione a scuola', en: 'Attending class at school' },
   family_photo: { zh: '爸爸、妈妈和我', py: 'bàba, māma hé wǒ', it: 'Papà, mamma e io', en: 'Dad, mom and me' },
   writing_desk: { zh: '写字', py: 'xiězì', it: 'Scrivere caratteri', en: 'Writing characters' },
   single_cup: { zh: '杯子', py: 'bēizi', it: 'Un bicchiere', en: 'A cup' },

@@ -108,14 +108,41 @@ export const GYM_SCENE_META: Record<ExamSceneId, SceneMeta> = {
   reception_form: { zh: '写名字', py: 'xiě míngzi', it: 'Compilare un modulo', en: 'Filling a form' },
 };
 
+/**
+ * Strictly official HSK 3.0 (2025) 300-word HSK 1 scene caption overrides.
+ */
+export const HSK1_GYM_SCENE_META: Partial<Record<ExamSceneId, SceneMeta>> = {
+  wooden_chair: { zh: '一个椅子', py: 'yí gè yǐzi', it: 'Una sedia', en: 'A chair' },
+  five_chairs: { zh: '五个椅子', py: 'wǔ gè yǐzi', it: 'Cinque sedie', en: 'Five chairs' },
+  library_reading: { zh: '看书', py: 'kànshū', it: 'Leggere un libro', en: 'Reading a book' },
+  headphones_music: { zh: '听歌', py: 'tīng gē', it: 'Ascoltare canzoni', en: 'Listening to songs' },
+  white_dog: { zh: '小狗', py: 'xiǎo gǒu', it: 'Cagnolino', en: 'Little dog' },
+  black_cat: { zh: '小猫', py: 'xiǎo māo', it: 'Gattino', en: 'Little cat' },
+  doctor_patient: { zh: '看病', py: 'kànbìng', it: 'Andare dal medico', en: 'Seeing a doctor' },
+  train_station: { zh: '坐火车', py: 'zuò huǒchē', it: 'Prendere il treno', en: 'Taking the train' },
+  supermarket: { zh: '在超市买东西', py: 'zài chāoshì mǎi dōngxi', it: 'Fare la spesa al supermercato', en: 'Shopping at the supermarket' },
+  restaurant_table: { zh: '在饭店吃饭', py: 'zài fàndiàn chīfàn', it: 'Mangiare al ristorante', en: 'Eating at a restaurant' },
+  classroom_exam: { zh: '在学校上课', py: 'zài xuéxiào shàngkè', it: 'Fare lezione a scuola', en: 'Attending class at school' },
+  laptop_night: { zh: '晚上看电脑', py: 'wǎnshang kàn diànnǎo', it: 'Guardare il computer di sera', en: 'Using a laptop at night' },
+  two_matching_cups: { zh: '两个杯子', py: 'liǎng gè bēizi', it: 'Due bicchieri', en: 'Two cups' },
+  cat_sofa: { zh: '小猫睡觉', py: 'xiǎo māo shuìjiào', it: 'Gattino che dorme', en: 'Kitten sleeping' },
+  student_computer: { zh: '看电脑学习', py: 'kàn diànnǎo xuéxí', it: 'Studiare al computer', en: 'Studying on a computer' },
+  two_blue_cups: { zh: '两个杯子', py: 'liǎng gè bēizi', it: 'Due bicchieri', en: 'Two cups' },
+  office_phone_call: { zh: '在公司打电话', py: 'zài gōngsī dǎ diànhuà', it: 'Telefonare in azienda', en: 'Phone call at the company' },
+  noodles_water: { zh: '面条儿和水', py: 'miàntiáor hé shuǐ', it: 'Noodles e acqua', en: 'Noodles and water' },
+  hotel_room: { zh: '房间', py: 'fángjiān', it: 'Camera / Stanza', en: 'Room' },
+  overcoat: { zh: '大衣服', py: 'dà yīfu', it: 'Vestito pesante', en: 'Warm coat' },
+  lecture_hall: { zh: '听老师上课', py: 'tīng lǎoshī shàngkè', it: 'Seguire la lezione', en: 'Listening to the teacher in class' },
+};
+
 const DIFF_LABEL: Record<ListeningDifficulty, { label: string; speed: number }> = {
   easy: { label: 'Palestra Ascolto · Facile', speed: 0.9 },
   medium: { label: 'Palestra Ascolto · Medio', speed: 1.0 },
   hard: { label: 'Palestra Ascolto · Difficile', speed: 1.05 },
 };
 
-function sceneChoice(sceneId: ExamSceneId, isCorrect: boolean): ExamImageChoice {
-  const m = GYM_SCENE_META[sceneId];
+function hsk1SceneChoice(sceneId: ExamSceneId, isCorrect: boolean): ExamImageChoice {
+  const m = HSK1_GYM_SCENE_META[sceneId] || GYM_SCENE_META[sceneId];
   return {
     sceneId,
     captionZh: m.zh,
@@ -128,8 +155,8 @@ function sceneChoice(sceneId: ExamSceneId, isCorrect: boolean): ExamImageChoice 
 
 function makeL1(
   id: string,
-  difficulty: ListeningDifficulty,
   num: number,
+  difficulty: ListeningDifficulty,
   segments: SpeechSegment[],
   scriptZh: string,
   scriptPinyin: string,
@@ -138,7 +165,7 @@ function makeL1(
   correctIdx: 0 | 1 | 2,
   note: string
 ): ListeningGymQuestion {
-  const choices = scenes.map((s, idx) => sceneChoice(s, idx === correctIdx));
+  const choices = scenes.map((s, idx) => hsk1SceneChoice(s, idx === correctIdx));
   const options = choices.map((c) => ({
     zh: c.captionZh,
     py: c.captionPy,
@@ -170,8 +197,8 @@ function makeL1(
 
 function makeL2(
   id: string,
-  difficulty: ListeningDifficulty,
   num: number,
+  difficulty: ListeningDifficulty,
   segments: SpeechSegment[],
   scriptZh: string,
   scriptPinyin: string,
@@ -202,8 +229,8 @@ function makeL2(
 
 function makeL3(
   id: string,
-  difficulty: ListeningDifficulty,
   num: number,
+  difficulty: ListeningDifficulty,
   segments: SpeechSegment[],
   scriptZh: string,
   scriptPinyin: string,
@@ -212,31 +239,13 @@ function makeL3(
   correctSceneIdx: 0 | 1 | 2 | 3 | 4,
   note: string
 ): ListeningGymQuestion {
-  const choices = scenes.map((s, idx) => sceneChoice(s, idx === correctSceneIdx));
+  const choices = scenes.map((s, idx) => hsk1SceneChoice(s, idx === correctSceneIdx));
   const correctChoice = choices[correctSceneIdx];
   const distractors = choices.filter((_, i) => i !== correctSceneIdx).slice(0, 2);
   const options: [ExamOption, ExamOption, ExamOption] = [
-    {
-      zh: correctChoice.captionZh,
-      py: correctChoice.captionPy,
-      it: correctChoice.captionIt,
-      en: correctChoice.captionEn,
-      sceneId: correctChoice.sceneId,
-    },
-    {
-      zh: distractors[0].captionZh,
-      py: distractors[0].captionPy,
-      it: distractors[0].captionIt,
-      en: distractors[0].captionEn,
-      sceneId: distractors[0].sceneId,
-    },
-    {
-      zh: distractors[1].captionZh,
-      py: distractors[1].captionPy,
-      it: distractors[1].captionIt,
-      en: distractors[1].captionEn,
-      sceneId: distractors[1].sceneId,
-    },
+    { zh: correctChoice.captionZh, py: correctChoice.captionPy, it: correctChoice.captionIt, en: correctChoice.captionEn, sceneId: correctChoice.sceneId },
+    { zh: distractors[0].captionZh, py: distractors[0].captionPy, it: distractors[0].captionIt, en: distractors[0].captionEn, sceneId: distractors[0].sceneId },
+    { zh: distractors[1].captionZh, py: distractors[1].captionPy, it: distractors[1].captionIt, en: distractors[1].captionEn, sceneId: distractors[1].sceneId },
   ];
 
   return {
@@ -262,8 +271,8 @@ function makeL3(
 
 function makeL4(
   id: string,
-  difficulty: ListeningDifficulty,
   num: number,
+  difficulty: ListeningDifficulty,
   segments: SpeechSegment[],
   scriptZh: string,
   scriptPinyin: string,
@@ -296,1009 +305,755 @@ function makeL4(
   };
 }
 
+/**
+ * HSK 1 Listening Gym — Base 60 Drills (20 Easy · 20 Medium · 20 Hard)
+ * 100% aligned with the official HSK 3.0 (2025) 300-word HSK 1 syllabus.
+ */
 export const HSK1_LISTENING_GYM: ListeningGymQuestion[] = [
-  // =========================================================================
-  // HSK 1 — FACILE (20 esercizi: Q1-5 L1, Q6-10 L2, Q11-15 L3, Q16-20 L4)
-  // =========================================================================
+  // ===================== FACILE (20) =====================
+  // L1 (1–5)
   makeL1(
-    'lg1_e01',
-    'easy',
-    1,
-    [{ role: 'f', text: '我喜欢喝茶。' }],
-    '我喜欢喝茶。',
-    'Wǒ xǐhuan hē chá.',
-    'Mi piace bere il tè.',
-    ['tea_cup', 'rice_veggies', 'sleeping_bed'],
-    0,
-    '喝茶 (hē chá) = bere il tè.'
+    'lg1_e01', 1, 'easy',
+    [{ role: 'f', text: '我早上喝牛奶。' }],
+    '我早上喝牛奶。',
+    'Wǒ zǎoshang hē niúnǎi.',
+    'La mattina bevo il latte.',
+    ['milk_drink', 'tea_cup', 'rice_veggies'], 0,
+    '喝牛奶 (hē niúnǎi) = bere latte; 早上 (zǎoshang) = mattina.'
   ),
   makeL1(
-    'lg1_e02',
-    'easy',
-    2,
-    [{ role: 'm', text: '桌子上有一本书，不是，有两本书。' }],
-    '桌子上有一本书，不是，有两本书。',
-    'Zhuōzi shàng yǒu yì běn shū, bú shì, yǒu liǎng běn shū.',
-    'Sul tavolo c’è un libro... no, ci sono due libri.',
-    ['single_cup', 'two_books', 'wooden_chair'],
-    1,
-    '两本书 (liǎng běn shū) = due libri.'
+    'lg1_e02', 2, 'easy',
+    [{ role: 'm', text: '桌子上有两本书。' }],
+    '桌子上有两本书。',
+    'Zhuōzi shàng yǒu liǎng běn shū.',
+    'Sul tavolo ci sono due libri.',
+    ['wooden_chair', 'two_books', 'single_cup'], 1,
+    '两本书 (liǎng běn shū) = due libri; 本 è il classificatore dei libri.'
   ),
   makeL1(
-    'lg1_e03',
-    'easy',
-    3,
-    [{ role: 'f', text: '外面下雨了。' }],
-    '外面下雨了。',
-    'Wàimiàn xià yǔ le.',
-    'Fuori ha iniziato a piovere.',
-    ['hot_sun', 'snowfall', 'rain_umbrella'],
-    2,
-    '下雨了 (xià yǔ le) = sta piovendo.'
+    'lg1_e03', 3, 'easy',
+    [{ role: 'f', text: '今天天气很冷，下雪了。' }],
+    '今天天气很冷，下雪了。',
+    'Jīntiān tiānqì hěn lěng, xiàxuě le.',
+    'Oggi fa molto freddo, nevica.',
+    ['hot_sun', 'rain_umbrella', 'snowfall'], 2,
+    '下雪了 (xiàxuě le) = nevica; 很冷 = fa molto freddo.'
   ),
   makeL1(
-    'lg1_e04',
-    'easy',
-    4,
-    [{ role: 'm', text: '他在医院看医生。' }],
-    '他在医院看医生。',
-    'Tā zài yīyuàn kàn yīshēng.',
-    'Lui è in ospedale dal medico.',
-    ['doctor_patient', 'cinema_screen', 'clothes_shop'],
-    0,
-    '医院 (yīyuàn) = ospedale; 看医生 (kàn yīshēng) = andare dal medico.'
+    'lg1_e04', 4, 'easy',
+    [{ role: 'm', text: '爸爸在医院看病呢。' }],
+    '爸爸在医院看病呢。',
+    'Bàba zài yīyuàn kànbìng ne.',
+    'Papà è dal medico in ospedale.',
+    ['doctor_patient', 'cinema_screen', 'clothes_shop'], 0,
+    '看病 (kànbìng) = andare dal medico; 医院 = ospedale.'
   ),
   makeL1(
-    'lg1_e05',
-    'easy',
-    5,
-    [{ role: 'f', text: '我有一个苹果和很多水果。' }],
-    '我有一个苹果和很多水果。',
-    'Wǒ yǒu yí ge píngguǒ hé hěn duō shuǐguǒ.',
-    'Ho una mela e molta frutta.',
-    ['cooking_dinner', 'fruit_basket', 'dumplings_plate'],
-    1,
-    '水果 (shuǐguǒ) = frutta; 苹果 (píngguǒ) = mela.'
+    'lg1_e05', 5, 'easy',
+    [{ role: 'f', text: '下午我想去电影院看电影。' }],
+    '下午我想去电影院看电影。',
+    'Xiàwǔ wǒ xiǎng qù diànyǐngyuàn kàn diànyǐng.',
+    'Nel pomeriggio voglio andare al cinema a vedere un film.',
+    ['sleeping_bed', 'cinema_screen', 'cooking_dinner'], 1,
+    '电影院 (diànyǐngyuàn) = cinema; 看电影 = guardare un film.'
   ),
 
-  // Easy L2 (Q6-10)
+  // L2 (6–10)
   makeL2(
-    'lg1_e06',
-    'easy',
-    6,
-    [{ role: 'f', text: '你好，你叫什么名字？' }],
-    '你好，你叫什么名字？',
-    'Nǐ hǎo, nǐ jiào shénme míngzi?',
-    'Ciao, come ti chiami?',
+    'lg1_e06', 6, 'easy',
+    [{ role: 'f', text: '你好！请问，你叫什么名字？' }],
+    '你好！请问，你叫什么名字？',
+    'Nǐ hǎo! Qǐngwèn, nǐ jiào shénme míngzi?',
+    'Ciao! Scusa, come ti chiami?',
     [
-      { zh: '我叫王明', py: 'Wǒ jiào Wáng Míng', it: 'Mi chiamo Wang Ming' },
-      { zh: '我二十岁', py: 'Wǒ èrshí suì', it: 'Ho vent’anni' },
-      { zh: '我在北京', py: 'Wǒ zài Běijīng', it: 'Sono a Pechino' },
-    ],
-    0,
-    'Alla domanda 你叫什么名字？ si risponde con 我叫 + nome.'
+      { zh: '我叫李明。', py: 'Wǒ jiào Lǐ Míng.', it: 'Mi chiamo Li Ming.', en: 'My name is Li Ming.' },
+      { zh: '我二十岁。', py: 'Wǒ èrshí suì.', it: 'Ho vent’anni.', en: 'I am twenty years old.' },
+      { zh: '我很好，谢谢。', py: 'Wǒ hěn hǎo, xièxie.', it: 'Sto bene, grazie.', en: 'I am fine, thanks.' },
+    ], 0,
+    '你叫什么名字？ chiede il nome → 我叫李明。'
   ),
   makeL2(
-    'lg1_e07',
-    'easy',
-    7,
-    [{ role: 'm', text: '谢谢你！' }],
-    '谢谢你！',
-    'Xièxie nǐ!',
-    'Grazie mille!',
+    'lg1_e07', 7, 'easy',
+    [{ role: 'm', text: '这个苹果多少钱？' }],
+    '这个苹果多少钱？',
+    'Zhège píngguǒ duōshao qián?',
+    'Quanto costa questa mela?',
     [
-      { zh: '对不起', py: 'Duìbuqǐ', it: 'Mi dispiace' },
-      { zh: '不客气', py: 'Bú kèqi', it: 'Prego / Di niente' },
-      { zh: '再见', py: 'Zàijiàn', it: 'Arrivederci' },
-    ],
-    1,
-    '不客气 (bú kèqi) è la risposta standard a 谢谢 (xièxie).'
+      { zh: '明天上午。', py: 'Míngtiān shàngwǔ.', it: 'Domani mattina.', en: 'Tomorrow morning.' },
+      { zh: '五块钱。', py: 'Wǔ kuài qián.', it: 'Cinque yuan.', en: 'Five yuan.' },
+      { zh: '在桌子上。', py: 'Zài zhuōzi shàng.', it: 'Sul tavolo.', en: 'On the table.' },
+    ], 1,
+    '多少钱？ (duōshao qián) chiede il prezzo → 五块钱。'
   ),
   makeL2(
-    'lg1_e08',
-    'easy',
-    8,
-    [{ role: 'f', text: '今天是星期三。' }],
-    '今天是星期三。',
-    'Jīntiān shì xīngqīsān.',
-    'Oggi è mercoledì.',
+    'lg1_e08', 8, 'easy',
+    [{ role: 'f', text: '现在几点了？' }],
+    '现在几点了？',
+    'Xiànzài jǐ diǎn le?',
+    'Che ore sono adesso?',
     [
-      { zh: '星期一', py: 'xīngqīyī', it: 'Lunedì' },
-      { zh: '星期二', py: 'xīngqī’èr', it: 'Martedì' },
-      { zh: '星期三', py: 'xīngqīsān', it: 'Mercoledì' },
-    ],
-    2,
-    '星期三 (xīngqīsān) = mercoledì (giorno numero 3 della settimana).'
+      { zh: '今天星期三。', py: 'Jīntiān xīngqīsān.', it: 'Oggi è mercoledì.', en: 'Today is Wednesday.' },
+      { zh: '五月八号。', py: 'Wǔ yuè bā hào.', it: 'L’8 maggio.', en: 'May 8th.' },
+      { zh: '现在九点半。', py: 'Xiànzài jiǔ diǎn bàn.', it: 'Sono le nove e mezza.', en: 'It is 9:30 now.' },
+    ], 2,
+    '几点 (jǐ diǎn) chiede l’orario → 九点半 (le 9:30).'
   ),
   makeL2(
-    'lg1_e09',
-    'easy',
-    9,
-    [{ role: 'm', text: '这本书十块钱。' }],
-    '这本书十块钱。',
-    'Zhè běn shū shí kuài qián.',
-    'Questo libro costa dieci yuan.',
+    'lg1_e09', 9, 'easy',
+    [{ role: 'm', text: '谢谢你的水果！' }],
+    '谢谢你的水果！',
+    'Xièxie nǐ de shuǐguǒ!',
+    'Grazie per la tua frutta!',
     [
-      { zh: '十块', py: 'shí kuài', it: '10 yuan' },
-      { zh: '四块', py: 'sì kuài', it: '4 yuan' },
-      { zh: '七块', py: 'qī kuài', it: '7 yuan' },
-    ],
-    0,
-    '十块钱 (shí kuài qián) = 10 yuan. Attenzione a non confondere 十 (shí) con 四 (sì).'
+      { zh: '不客气！', py: 'Bú kèqi!', it: 'Prego!', en: 'You’re welcome!' },
+      { zh: '对不起。', py: 'Duìbuqǐ.', it: 'Scusa.', en: 'Sorry.' },
+      { zh: '再见！', py: 'Zàijiàn!', it: 'Arrivederci!', en: 'Goodbye!' },
+    ], 0,
+    'A 谢谢 (grazie) si risponde sempre 不客气 (prego).'
   ),
   makeL2(
-    'lg1_e10',
-    'easy',
-    10,
-    [{ role: 'f', text: '我是中国人，你是哪国人？' }],
-    '我是中国人，你是哪国人？',
-    'Wǒ shì Zhōngguórén, nǐ shì nǎ guó rén?',
-    'Sono cinese, tu di che nazionalità sei?',
+    'lg1_e10', 10, 'easy',
+    [{ role: 'f', text: '你是哪国人？' }],
+    '你是哪国人？',
+    'Nǐ shì nǎ guó rén?',
+    'Di che nazionalità sei?',
     [
-      { zh: '我很好', py: 'Wǒ hěn hǎo', it: 'Sto molto bene' },
-      { zh: '我是意大利人', py: 'Wǒ shì Yìdàlìrén', it: 'Sono italiano/a' },
-      { zh: '我喜欢学习', py: 'Wǒ xǐhuan xuéxí', it: 'Mi piace studiare' },
-    ],
-    1,
-    '哪国人 (nǎ guó rén) chiede la nazionalità.'
+      { zh: '我是大学生。', py: 'Wǒ shì dàxuéshēng.', it: 'Sono uno studente universitario.', en: 'I am a university student.' },
+      { zh: '我是意大利人。', py: 'Wǒ shì Yìdàlì rén.', it: 'Sono italiano.', en: 'I am Italian.' },
+      { zh: '我住在北京。', py: 'Wǒ zhù zài Běijīng.', it: 'Vivo a Pechino.', en: 'I live in Beijing.' },
+    ], 1,
+    '哪国人 chieda la nazionalità → 意大利人.'
   ),
 
-  // Easy L3 (Q11-15)
+  // L3 (11–15)
   makeL3(
-    'lg1_e11',
-    'easy',
-    11,
-    [
-      { role: 'f', text: '你去哪儿？' },
-      { role: 'm', text: '我去商店买水果。' },
-    ],
-    '女：你去哪儿？\n男：我去商店买水果。',
-    'Nǚ: Nǐ qù nǎr? / Nán: Wǒ qù shāngdiàn mǎi shuǐguǒ.',
-    'D: Dove vai? / U: Vado al negozio a comprare frutta.',
-    ['hospital', 'supermarket', 'train_station', 'cinema_screen', 'park_walk'],
-    1,
-    '商店 (shāngdiàn) = negozio / supermercato.'
+    'lg1_e11', 11, 'easy',
+    [{ role: 'f', text: '明天上午你怎么去北京？' }, { role: 'm', text: '我坐火车去。' }],
+    '女：明天上午你怎么去北京？\n男：我坐火车去。',
+    'Nǚ: Míngtiān shàngwǔ nǐ zěnme qù Běijīng? Nán: Wǒ zuò huǒchē qù.',
+    'Donna: Come vai a Pechino domani mattina? Uomo: Ci vado in treno.',
+    ['airplane', 'train_station', 'taxi_station', 'black_car', 'hospital'], 1,
+    '坐火车 (zuò huǒchē) = prendere il treno.'
   ),
   makeL3(
-    'lg1_e12',
-    'easy',
-    12,
-    [
-      { role: 'm', text: '妈妈在做什么呢？' },
-      { role: 'f', text: '妈妈在厨房做饭呢。' },
-    ],
-    '男：妈妈在做什么呢？\n女：妈妈在厨房做饭呢。',
-    'Nán: Māma zài zuò shénme ne? / Nǚ: Māma zài chúfáng zuò fàn ne.',
-    'U: Cosa sta facendo la mamma? / D: Sta cucinando.',
-    ['sleeping_bed', 'library_reading', 'cooking_dinner', 'smartphone', 'writing_desk'],
-    2,
-    '做饭 (zuò fàn) = cucinare.'
+    'lg1_e12', 12, 'easy',
+    [{ role: 'm', text: '妈妈在做什么呢？' }, { role: 'f', text: '妈妈在做晚饭呢。' }],
+    '男：妈妈在做什么呢？\n女：妈妈在做晚饭呢。',
+    'Nán: Māma zài zuò shénme ne? Nǚ: Māma zài zuò wǎnfàn ne.',
+    'Uomo: Cosa sta facendo la mamma? Donna: Sta cucinando la cena.',
+    ['sleeping_bed', 'library_reading', 'cooking_dinner', 'tea_cup', 'cinema_screen'], 2,
+    '做晚饭 (zuò wǎnfàn) = cucinare la cena.'
   ),
   makeL3(
-    'lg1_e13',
-    'easy',
-    13,
-    [
-      { role: 'f', text: '这是你的小猫吗？' },
-      { role: 'm', text: '不是，这是我的白色小狗。' },
-    ],
-    '女：这是你的小猫吗？\n男：不是，这是我的白色小狗。',
-    'Nǚ: Zhè shì nǐ de xiǎo māo ma? / Nán: Bú shì, zhè shì wǒ de báisè xiǎo gǒu.',
-    'D: Questo è il tuo gattino? / U: No, è il mio cagnolino bianco.',
-    ['white_dog', 'black_cat', 'cat_sofa', 'family_photo', 'birthday_cake'],
-    0,
-    'La donna nomina 小猫 (gatto), ma l’uomo corregge: 小狗 (cane).'
+    'lg1_e13', 13, 'easy',
+    [{ role: 'f', text: '你看见我的小猫了吗？' }, { role: 'm', text: '看见了，小猫在睡觉呢。' }],
+    '女：你看见我的小猫了吗？\n男：看见了，小猫在睡觉呢。',
+    'Nǚ: Nǐ kànjiàn wǒ de xiǎo māo le ma? Nán: Kànjiàn le, xiǎo māo zài shuìjiào ne.',
+    'Donna: Hai visto il mio gattino? Uomo: Sì, il gattino sta dormendo.',
+    ['white_dog', 'cat_sofa', 'fruit_basket', 'single_cup', 'two_books'], 1,
+    '小猫在睡觉呢 = il gattino sta dormendo.'
   ),
   makeL3(
-    'lg1_e14',
-    'easy',
-    14,
-    [
-      { role: 'm', text: '你怎么去北京？' },
-      { role: 'f', text: '我坐飞机去。' },
-    ],
-    '男：你怎么去北京？\n女：我坐飞机去。',
-    'Nán: Nǐ zěnme qù Běijīng? / Nǚ: Wǒ zuò fēijī qù.',
-    'U: Come vai a Pechino? / D: Ci vado in aereo.',
-    ['bicycle', 'black_car', 'train_station', 'airplane', 'taxi_station'],
-    3,
-    '坐飞机 (zuò fēijī) = prendere l’aereo.'
+    'lg1_e14', 14, 'easy',
+    [{ role: 'm', text: '哥哥今天怎么去公司？' }, { role: 'f', text: '他开车去公司。' }],
+    '男：哥哥今天怎么去公司？\n女：他开车去公司。',
+    'Nán: Gēge jīntiān zěnme qù gōngsī? Nǚ: Tā kāichē qù gōngsī.',
+    'Uomo: Come va in azienda il fratello maggiore oggi? Donna: Va in macchina.',
+    ['black_car', 'airplane', 'train_station', 'hospital', 'supermarket'], 0,
+    '开车 (kāichē) = guidare l’auto.'
   ),
   makeL3(
-    'lg1_e15',
-    'easy',
-    15,
-    [
-      { role: 'f', text: '现在几点了？' },
-      { role: 'm', text: '晚上十点了，我要睡觉了。' },
-    ],
-    '女：现在几点了？\n男：晚上十点了，我要睡觉了。',
-    'Nǚ: Xiànzài jǐ diǎn le? / Nán: Wǎnshang shí diǎn le, wǒ yào shuìjiào le.',
-    'D: Che ore sono? / U: Sono le dieci di sera, vado a dormire.',
-    ['breakfast_table', 'morning_jog', 'cinema_screen', 'clothes_shop', 'sleeping_bed'],
-    4,
-    '睡觉 (shuìjiào) = andare a dormire.'
+    'lg1_e15', 15, 'easy',
+    [{ role: 'f', text: '姐姐，早饭吃什么？' }, { role: 'm', text: '吃鸡蛋，喝牛奶。' }],
+    '女：姐姐，早饭吃什么？\n男：吃鸡蛋，喝牛奶。',
+    'Nǚ: Jiějie, zǎofàn chī shénme? Nán: Chī jīdàn, hē niúnǎi.',
+    'Donna: Sorella, cosa mangiamo a colazione? Uomo: Mangiamo uova e beviamo latte.',
+    ['dumplings_plate', 'steamed_buns', 'rice_veggies', 'eggs_milk', 'noodles_water'], 3,
+    '鸡蛋和牛奶 = uova e latte.'
   ),
 
-  // Easy L4 (Q16-20)
+  // L4 (16–20)
   makeL4(
-    'lg1_e16',
-    'easy',
-    16,
+    'lg1_e16', 16, 'easy',
     [
-      { role: 'm', text: '你认识李老师吗？' },
-      { role: 'f', text: '认识，她是我的汉语老师。' },
-      { role: 'n', text: '李老师是谁？' },
+      { role: 'f', text: '我星期六去商店买衣服。' },
+      { role: 'n', text: '她星期六去做什么？' },
     ],
-    '男：你认识李老师吗？\n女：认识，她是我的汉语老师。\n问：李老师是谁？',
-    'Nán: Nǐ rènshi Lǐ lǎoshī ma? / Nǚ: Rènshi, tā shì wǒ de Hànyǔ lǎoshī. / Wèn: Lǐ lǎoshī shì shéi?',
-    'U: Conosci la prof.ssa Li? / D: Sì, è la mia insegnante di cinese. / Domanda: Chi è la prof.ssa Li?',
-    '李老师是谁？',
-    'Lǐ lǎoshī shì shéi?',
+    '女：我星期六去商店买衣服。\n问：她星期六去做什么？',
+    'Nǚ: Wǒ xīngqīliù qù shāngdiàn mǎi yīfu. Wèn: Tā xīngqīliù qù zuò shénme?',
+    'Donna: Sabato vado in negozio a comprare vestiti. Domanda: Cosa va a fare sabato?',
+    '她星期六去做什么？', 'Tā xīngqīliù qù zuò shénme?',
     [
-      { zh: '汉语老师', py: 'Hànyǔ lǎoshī', it: 'Insegnante di cinese' },
-      { zh: '医生', py: 'yīshēng', it: 'Medico' },
-      { zh: '学生', py: 'xuésheng', it: 'Studente' },
-    ],
-    0,
-    '汉语老师 (Hànyǔ lǎoshī) = insegnante di lingua cinese.'
-  ),
-  makeL4(
-    'lg1_e17',
-    'easy',
-    17,
-    [
-      { role: 'f', text: '你想吃米饭还是面条？' },
-      { role: 'm', text: '我想吃米饭，谢谢。' },
-      { role: 'n', text: '男的想吃什么？' },
-    ],
-    '女：你想吃米饭还是面条？\n男：我想吃米饭，谢谢。\n问：男的想吃什么？',
-    'Nǚ: Nǐ xiǎng chī mǐfàn háishi miàntiáo? / Nán: Wǒ xiǎng chī mǐfàn, xièxie. / Wèn: Nán de xiǎng chī shénme?',
-    'D: Vuoi mangiare riso o noodles? / U: Voglio mangiare riso, grazie. / Domanda: Cosa vuole mangiare l’uomo?',
-    '男的想吃什么？',
-    'Nán de xiǎng chī shénme?',
-    [
-      { zh: '苹果', py: 'píngguǒ', it: 'Mela' },
-      { zh: '米饭', py: 'mǐfàn', it: 'Riso' },
-      { zh: '水果', py: 'shuǐguǒ', it: 'Frutta' },
-    ],
-    1,
-    'L’uomo sceglie 米饭 (mǐfàn, riso).'
-  ),
-  makeL4(
-    'lg1_e18',
-    'easy',
-    18,
-    [
-      { role: 'm', text: '你家有几口人？' },
-      { role: 'f', text: '我家有三口人：爸爸、妈妈和我。' },
-      { role: 'n', text: '女的家有几口人？' },
-    ],
-    '男：你家有几口人？\n女：我家有三口人：爸爸、妈妈和我。\n问：女的家有几口人？',
-    'Nán: Nǐ jiā yǒu jǐ kǒu rén? / Nǚ: Wǒ jiā yǒu sān kǒu rén: bàba, māma hé wǒ. / Wèn: Nǚ de jiā yǒu jǐ kǒu rén?',
-    'U: Quante persone ci sono nella tua famiglia? / D: Tre: papà, mamma e io. / Domanda: Quante persone ci sono nella famiglia della donna?',
-    '女的家有几口人？',
-    'Nǚ de jiā yǒu jǐ kǒu rén?',
-    [
-      { zh: '两口人', py: 'liǎng kǒu rén', it: '2 persone' },
-      { zh: '四口人', py: 'sì kǒu rén', it: '4 persone' },
-      { zh: '三口人', py: 'sān kǒu rén', it: '3 persone' },
-    ],
-    2,
-    '三口人 (sān kǒu rén) = tre membri in famiglia (口 è il classificatore per i familiari).'
-  ),
-  makeL4(
-    'lg1_e19',
-    'easy',
-    19,
-    [
-      { role: 'f', text: '王先生在学校吗？' },
-      { role: 'm', text: '不在，他在家看书呢。' },
-      { role: 'n', text: '王先生现在在哪儿？' },
-    ],
-    '女：王先生在学校吗？\n男：不在，他在家看书呢。\n问：王先生现在在哪儿？',
-    'Nǚ: Wáng xiānsheng zài xuéxiào ma? / Nán: Bú zài, tā zài jiā kàn shū ne. / Wèn: Wáng xiānsheng xiànzài zài nǎr?',
-    'D: Il signor Wang è a scuola? / U: No, è a casa a leggere. / Domanda: Dov’è il signor Wang adesso?',
-    '王先生现在在哪儿？',
-    'Wáng xiānsheng xiànzài zài nǎr?',
-    [
-      { zh: '在家', py: 'zài jiā', it: 'A casa' },
-      { zh: '在学校', py: 'zài xuéxiào', it: 'A scuola' },
-      { zh: '在医院', py: 'zài yīyuàn', it: 'In ospedale' },
-    ],
-    0,
-    '不在 (bú zài) esclude 学校; la posizione corretta è 在家 (a casa).'
-  ),
-  makeL4(
-    'lg1_e20',
-    'easy',
-    20,
-    [
-      { role: 'm', text: '你会说汉语吗？' },
-      { role: 'f', text: '我会说一点儿汉语。' },
-      { role: 'n', text: '女的会做什么？' },
-    ],
-    '男：你会说汉语吗？\n女：我会说一点儿汉语。\n问：女的会做什么？',
-    'Nán: Nǐ huì shuō Hànyǔ ma? / Nǚ: Wǒ huì shuō yìdiǎnr Hànyǔ. / Wèn: Nǚ de huì zuò shénme?',
-    'U: Sai parlare cinese? / D: So parlare un po’ di cinese. / Domanda: Cosa sa fare la donna?',
-    '女的会做什么？',
-    'Nǚ de huì zuò shénme?',
-    [
-      { zh: '做饭', py: 'zuò fàn', it: 'Cucinare' },
-      { zh: '说汉语', py: 'shuō Hànyǔ', it: 'Parlare cinese' },
-      { zh: '开车', py: 'kāi chē', it: 'Guidare l’auto' },
-    ],
-    1,
-    '会说一点儿汉语 = sa parlare un po’ di cinese.'
-  ),
-
-  // =========================================================================
-  // HSK 1 — MEDIO (20 esercizi: Q1-5 L1, Q6-10 L2, Q11-15 L3, Q16-20 L4)
-  // =========================================================================
-  makeL1(
-    'lg1_m01',
-    'medium',
-    1,
-    [{ role: 'm', text: '我每天早上七点吃早饭，然后去学校。' }],
-    '我每天早上七点吃早饭，然后去学校。',
-    'Wǒ měitiān zǎoshang qī diǎn chī zǎofàn, ránhòu qù xuéxiào.',
-    'Ogni mattina alle sette faccio colazione, poi vado a scuola.',
-    ['breakfast_table', 'hotpot_dinner', 'sleeping_bed'],
-    0,
-    '早上七点吃早饭 (fare colazione alle 7 di mattina) corrisponde alla scena della colazione.'
-  ),
-  makeL1(
-    'lg1_m02',
-    'medium',
-    2,
-    [{ role: 'f', text: '今天天气太冷了，外面下雪了。' }],
-    '今天天气太冷了，外面下雪了。',
-    'Jīntiān tiānqì tài lěng le, wàimiàn xià xuě le.',
-    'Oggi fa davvero freddo, fuori nevica.',
-    ['rain_umbrella', 'snowfall', 'sunglasses_sun'],
-    1,
-    '下雪了 (xià xuě le) = nevica (non 下雨 pioggia).'
-  ),
-  makeL1(
-    'lg1_m03',
-    'medium',
-    3,
-    [{ role: 'm', text: '下午我想和朋友去电影院看电影。' }],
-    '下午我想和朋友去电影院看电影。',
-    'Xiàwǔ wǒ xiǎng hé péngyou qù diànyǐngyuàn kàn diànyǐng.',
-    'Nel pomeriggio voglio andare al cinema con gli amici.',
-    ['library_reading', 'restaurant_table', 'cinema_screen'],
-    2,
-    '电影院看电影 = guardare un film al cinema.'
-  ),
-  makeL1(
-    'lg1_m04',
-    'medium',
-    4,
-    [{ role: 'f', text: '爸爸开车送我去了火车站。' }],
-    '爸爸开车送我去了火车站。',
-    'Bàba kāi chē sòng wǒ qù le huǒchēzhàn.',
-    'Papà mi ha accompagnato in macchina alla stazione dei treni.',
-    ['train_station', 'airport_gate', 'hospital'],
-    0,
-    'La destinazione è 火车站 (stazione ferroviaria).'
-  ),
-  makeL1(
-    'lg1_m05',
-    'medium',
-    5,
-    [{ role: 'm', text: '这个商店的衣服很漂亮，我想买一件。' }],
-    '这个商店的衣服很漂亮，我想买一件。',
-    'Zhège shāngdiàn de yīfu hěn piàoliang, wǒ xiǎng mǎi yí jiàn.',
-    'I vestiti di questo negozio sono molto belli, voglio comprarne uno.',
-    ['fruit_basket', 'clothes_shop', 'two_books'],
-    1,
+      { zh: '买衣服', py: 'mǎi yīfu', it: 'Comprare vestiti', en: 'Buy clothes' },
+      { zh: '看电影', py: 'kàn diànyǐng', it: 'Vedere un film', en: 'Watch a movie' },
+      { zh: '看医生', py: 'kàn yīshēng', it: 'Andare dal medico', en: 'See a doctor' },
+    ], 0,
     '买衣服 (mǎi yīfu) = comprare vestiti.'
   ),
-
-  // Medium L2 (Q6-10)
-  makeL2(
-    'lg1_m06',
-    'medium',
-    6,
-    [{ role: 'f', text: '请问，你去过中国吗？' }],
-    '请问，你去过中国吗？',
-    'Qǐngwèn, nǐ qùguo Zhōngguó ma?',
-    'Scusi, sei mai stato in Cina?',
+  makeL4(
+    'lg1_e17', 17, 'easy',
     [
-      { zh: '我明年想去北京学习', py: 'Wǒ míngnián xiǎng qù Běijīng xuéxí', it: 'L’anno prossimo voglio andare a studiare a Pechino' },
-      { zh: '今天天气很热', py: 'Jīntiān tiānqì hěn rè', it: 'Oggi fa molto caldo' },
-      { zh: '这个杯子十块钱', py: 'Zhège bēizi shí kuài qián', it: 'Questa tazza costa 10 yuan' },
+      { role: 'm', text: '大卫在大学学习汉语，他会写很多汉字。' },
+      { role: 'n', text: '大卫在学习什么？' },
     ],
-    0,
-    'Solo la prima opzione risponde in modo coerente a una domanda sul viaggio in Cina.'
+    '男：大卫在大学学习汉语，他会写很多汉字。\n问：大卫在学习什么？',
+    'Nán: Dàwèi zài dàxué xuéxí Hànyǔ, tā huì xiě hěn duō Hànzì. Wèn: Dàwèi zài xuéxí shénme?',
+    'Uomo: David studia cinese all’università e sa scrivere molti caratteri. Domanda: Cosa studia David?',
+    '大卫在学习什么？', 'Dàwèi zài xuéxí shénme?',
+    [
+      { zh: '做饭', py: 'zuò fàn', it: 'Cucinare', en: 'Cooking' },
+      { zh: '汉语', py: 'Hànyǔ', it: 'Cinese', en: 'Chinese' },
+      { zh: '开车', py: 'kāichē', it: 'Guidare', en: 'Driving' },
+    ], 1,
+    '学习汉语 = studiare la lingua cinese.'
   ),
-  makeL2(
-    'lg1_m07',
-    'medium',
-    7,
-    [{ role: 'm', text: '我昨天晚上十一点才回家，今天很累。' }],
-    '我昨天晚上十一点才回家，今天很累。',
-    'Wǒ zuótiān wǎnshang shíyī diǎn cái huí jiā, jīntiān hěn lèi.',
-    'Ieri sera sono tornato a casa solo alle undici, oggi sono molto stanco.',
+  makeL4(
+    'lg1_e18', 18, 'easy',
     [
-      { zh: '上午十一点', py: 'shàngwǔ shíyī diǎn', it: 'Alle 11 di mattina' },
-      { zh: '昨天晚上十一点', py: 'zuótiān wǎnshang shíyī diǎn', it: 'Ieri sera alle 11' },
-      { zh: '今天中午十二点', py: 'jīntiān zhōngwǔ shí’èr diǎn', it: 'Oggi a mezzogiorno' },
+      { role: 'f', text: '我女儿今年八岁，是小学生。' },
+      { role: 'n', text: '她女儿今年几岁？' },
     ],
-    1,
-    '昨天晚上十一点 = ieri sera alle 23:00.'
+    '女：我女儿今年八岁，是小学生。\n问：她女儿今年几岁？',
+    'Nǚ: Wǒ nǚ’ér jīnnián bā suì, shì xiǎoxuéshēng. Wèn: Tā nǚ’ér jīnnián jǐ suì?',
+    'Donna: Mia figlia ha otto anni quest’anno ed è una scolara delle elementari. Domanda: Quanti anni ha sua figlia?',
+    '她女儿今年几岁？', 'Tā nǚ’ér jīnnián jǐ suì?',
+    [
+      { zh: '六岁', py: 'liù suì', it: 'Sei anni', en: 'Six years old' },
+      { zh: '七岁', py: 'qī suì', it: 'Sette anni', en: 'Seven years old' },
+      { zh: '八岁', py: 'bā suì', it: 'Otto anni', en: 'Eight years old' },
+    ], 2,
+    '今年八岁 (bā suì) = otto anni quest’anno.'
   ),
-  makeL2(
-    'lg1_m08',
-    'medium',
-    8,
-    [{ role: 'f', text: '桌子上放着三个苹果和两个杯子。' }],
-    '桌子上放着三个苹果和两个杯子。',
-    'Zhuōzi shàng fàngzhe sān ge píngguǒ hé liǎng ge bēizi.',
-    'Sul tavolo ci sono tre mele e due bicchieri.',
+  makeL4(
+    'lg1_e19', 19, 'easy',
     [
-      { zh: '两个苹果', py: 'liǎng ge píngguǒ', it: 'Due mele' },
-      { zh: '三个杯子', py: 'sān ge bēizi', it: 'Tre bicchieri' },
-      { zh: '两个杯子', py: 'liǎng ge bēizi', it: 'Due bicchieri' },
+      { role: 'm', text: '中午我和朋友在饭店吃饺子。' },
+      { role: 'n', text: '他们中午吃什么？' },
     ],
-    2,
-    'Attenzione allo scambio di quantità: 3 mele (三个苹果) e 2 bicchieri (两个杯子).'
+    '男：中午我和朋友在饭店吃饺子。\n问：他们中午吃什么？',
+    'Nán: Zhōngwǔ wǒ hé péngyou zài fàndiàn chī jiǎozi. Wèn: Tāmen zhōngwǔ chī shénme?',
+    'Uomo: A mezzogiorno mangio ravioli al ristorante con un amico. Domanda: Cosa mangiano a pranzo?',
+    '他们中午吃什么？', 'Tāmen zhōngwǔ chī shénme?',
+    [
+      { zh: '饺子', py: 'jiǎozi', it: 'Ravioli', en: 'Dumplings' },
+      { zh: '面包', py: 'miànbāo', it: 'Pane', en: 'Bread' },
+      { zh: '水果', py: 'shuǐguǒ', it: 'Frutta', en: 'Fruit' },
+    ], 0,
+    '吃饺子 (chī jiǎozi) = mangiare ravioli.'
   ),
-  makeL2(
-    'lg1_m09',
-    'medium',
-    9,
-    [{ role: 'm', text: '王小姐在饭馆里工作，不是在学校。' }],
-    '王小姐在饭馆里工作，不是在学校。',
-    'Wáng xiǎojiě zài fànguǎn lǐ gōngzuò, bú shì zài xuéxiào.',
-    'La signorina Wang lavora in un ristorante, non a scuola.',
+  makeL4(
+    'lg1_e20', 20, 'easy',
     [
-      { zh: '饭馆', py: 'fànguǎn', it: 'Ristorante' },
-      { zh: '学校', py: 'xuéxiào', it: 'Scuola' },
-      { zh: '医院', py: 'yīyuàn', it: 'Ospedale' },
+      { role: 'f', text: '外边下雨了，我们回家吧。' },
+      { role: 'n', text: '外边天气怎么样？' },
     ],
-    0,
-    '不是在学校 esclude la scuola; lavora al 饭馆 (ristorante).'
-  ),
-  makeL2(
-    'lg1_m10',
-    'medium',
-    10,
-    [{ role: 'f', text: '他不会写这个汉字，可是他会读。' }],
-    '他不会写这个汉字，可是他会读。',
-    'Tā bú huì xiě zhège Hànzì, kěshì tā huì dú.',
-    'Non sa scrivere questo carattere cinese, ma sa leggerlo.',
+    '女：外边下雨了，我们回家吧。\n问：外边天气怎么样？',
+    'Nǚ: Wàibian xiàyǔ le, wǒmen huí jiā ba. Wèn: Wàibian tiānqì zěnmeyàng?',
+    'Donna: Fuori piove, torniamo a casa. Domanda: Com’è il tempo fuori?',
+    '外边天气怎么样？', 'Wàibian tiānqì zěnmeyàng?',
     [
-      { zh: '他会写汉字', py: 'Tā huì xiě Hànzì', it: 'Sa scrivere il carattere' },
-      { zh: '他会读这个汉字', py: 'Tā huì dú zhège Hànzì', it: 'Sa leggere questo carattere' },
-      { zh: '他不会读也不会写', py: 'Tā bú huì dú yě bú huì xiě', it: 'Non sa né leggere né scrivere' },
-    ],
-    1,
-    '不会写 (non sa scrivere) vs 会读 (sa leggere).'
+      { zh: '很热', py: 'hěn rè', it: 'Molto caldo', en: 'Very hot' },
+      { zh: '下雨了', py: 'xiàyǔ le', it: 'Piove', en: 'It is raining' },
+      { zh: '下雪了', py: 'xiàxuě le', it: 'Nevica', en: 'It is snowing' },
+    ], 1,
+    '外边下雨了 = fuori sta piovendo.'
   ),
 
-  // Medium L3 (Q11-15)
-  makeL3(
-    'lg1_m11',
-    'medium',
-    11,
-    [
-      { role: 'f', text: '喂，张明，你在哪儿呢？' },
-      { role: 'm', text: '我在出租车上呢，十分钟就到饭馆。' },
-    ],
-    '女：喂，张明，你在哪儿呢？\n男：我在出租车上呢，十分钟就到饭馆。',
-    'Nǚ: Wèi, Zhāng Míng, nǐ zài nǎr ne? / Nán: Wǒ zài chūzūchē shàng ne, shí fēnzhōng jiù dào fànguǎn.',
-    'D: Pronto Zhang Ming, dove sei? / U: Sono in taxi, tra 10 minuti arrivo al ristorante.',
-    ['taxi_station', 'train_station', 'airplane', 'bicycle', 'subway_home'],
-    0,
-    '在出租车上 (zài chūzūchē shàng) = in taxi.'
-  ),
-  makeL3(
-    'lg1_m12',
-    'medium',
-    12,
-    [
-      { role: 'm', text: '你看见我的椅子了吗？教室里不够坐。' },
-      { role: 'f', text: '那边有五把椅子，你搬两把过来吧。' },
-    ],
-    '男：你看见我的椅子了吗？教室里不够坐。\n女：那边有五把椅子，你搬两把过来吧。',
-    'Nán: Nǐ kànjiàn wǒ de yǐzi le ma? Jiàoshì lǐ bú gòu zuò. / Nǚ: Nàbiān yǒu wǔ bǎ yǐzi, nǐ bān liǎng bǎ guòlái ba.',
-    'U: Hai visto le mie sedie? In aula non bastano. / D: Là ci sono cinque sedie, portane due qui.',
-    ['wooden_chair', 'five_chairs', 'writing_desk', 'two_books', 'single_cup'],
-    1,
-    '五把椅子 (wǔ bǎ yǐzi) = cinque sedie (non una sola!).'
-  ),
-  makeL3(
-    'lg1_m13',
-    'medium',
-    13,
-    [
-      { role: 'f', text: '明天是妹妹的生日，我们买什么？' },
-      { role: 'm', text: '我们买一个大蛋糕，她一定很高兴。' },
-    ],
-    '女：明天是妹妹的生日，我们买什么？\n男：我们买一个大蛋糕，她一定很高兴。',
-    'Nǚ: Míngtiān shì mèimei de shēngrì, wǒmen mǎi shénme? / Nán: Wǒmen mǎi yí ge dà dàngāo, tā yídìng hěn gāoxìng.',
-    'D: Domani è il compleanno della sorellina, cosa compriamo? / U: Compriamo una grande torta, sarà felicissima.',
-    ['fruit_basket', 'clothes_shop', 'birthday_cake', 'rice_veggies', 'tea_cup'],
-    2,
-    '生日 (compleanno) + 蛋糕 (torta) = torta di compleanno.'
-  ),
-  makeL3(
-    'lg1_m14',
-    'medium',
-    14,
-    [
-      { role: 'm', text: '小李，你现在有时间吗？' },
-      { role: 'f', text: '对不起，我在用电脑学习汉语呢，下午给你打电话。' },
-    ],
-    '男：小李，你现在有时间吗？\n女：对不起，我在用电脑学习汉语呢，下午给你打电话。',
-    'Nán: Xiǎo Lǐ, nǐ xiànzài yǒu shíjiān ma? / Nǚ: Duìbuqǐ, wǒ zài yòng diànnǎo xuéxí Hànyǔ ne, xiàwǔ gěi nǐ dǎ diànhuà.',
-    'U: Xiao Li, hai tempo adesso? / D: Scusa, sto studiando cinese al computer, ti chiamo nel pomeriggio.',
-    ['smartphone', 'cooking_dinner', 'park_walk', 'student_computer', 'cinema_screen'],
-    3,
-    '在用电脑学习汉语 = sta studiando cinese al computer (la telefonata è nel pomeriggio).'
-  ),
-  makeL3(
-    'lg1_m15',
-    'medium',
-    15,
-    [
-      { role: 'f', text: '周末你喜欢做什么？' },
-      { role: 'm', text: '我喜欢在公园里看书或者走一走。' },
-    ],
-    '女：周末你喜欢做什么？\n男：我喜欢在公园里看书或者走一走。',
-    'Nǚ: Zhōumò nǐ xǐhuan zuò shénme? / Nán: Wǒ xǐhuan zài gōngyuán lǐ kàn shū huòzhě zǒu yi zǒu.',
-    'D: Cosa ti piace fare nel weekend? / U: Mi piace leggere o fare una passeggiata al parco.',
-    ['hospital', 'supermarket', 'classroom_exam', 'restaurant_table', 'park_walk'],
-    4,
-    '在公园里走一走 = passeggiare al parco.'
-  ),
-
-  // Medium L4 (Q16-20)
-  makeL4(
-    'lg1_m16',
-    'medium',
-    16,
-    [
-      { role: 'f', text: '你是什么时候来北京的？' },
-      { role: 'm', text: '我是去年九月来的，已经一年了。' },
-      { role: 'n', text: '男的什么时候来北京的？' },
-    ],
-    '女：你是什么时候来北京的？\n男：我是去年九月来的，已经一年了。\n问：男的什么时候来北京的？',
-    'Nǚ: Nǐ shì shénme shíhou lái Běijīng de? / Nán: Wǒ shì qùnián jiǔyuè lái de, yǐjīng yì nián le. / Wèn: Nán de shénme shíhou lái Běijīng de?',
-    'D: Quando sei venuto a Pechino? / U: Sono venuto a settembre dell’anno scorso, è già un anno. / Domanda: Quando è arrivato a Pechino l’uomo?',
-    '男的什么时候来北京的？',
-    'Nán de shénme shíhou lái Běijīng de?',
-    [
-      { zh: '去年九月', py: 'qùnián jiǔyuè', it: 'Settembre dell’anno scorso' },
-      { zh: '今年九月', py: 'jīnnián jiǔyuè', it: 'Settembre di quest’anno' },
-      { zh: '去年七月', py: 'qùnián qīyuè', it: 'Luglio dell’anno scorso' },
-    ],
-    0,
-    '去年九月 (qùnián jiǔyuè) = settembre dell’anno scorso.'
-  ),
-  makeL4(
-    'lg1_m17',
-    'medium',
-    17,
-    [
-      { role: 'm', text: '这件衣服多少钱？' },
-      { role: 'f', text: '八十五块。您买两件的话，一百六十块。' },
-      { role: 'n', text: '买一件衣服多少钱？' },
-    ],
-    '男：这件衣服多少钱？\n女：八十五块。您买两件的话，一百六十块。\n问：买一件衣服多少钱？',
-    'Nán: Zhè jiàn yīfu duōshao qián? / Nǚ: Bāshíwǔ kuài. Nín mǎi liǎng jiàn de huà, yìbǎi liùshí kuài. / Wèn: Mǎi yí jiàn yīfu duōshao qián?',
-    'U: Quanto costa questo vestito? / D: 85 yuan. Se ne prende due, 160 yuan. / Domanda: Quanto costa un solo vestito?',
-    '买一件衣服多少钱？',
-    'Mǎi yí jiàn yīfu duōshao qián?',
-    [
-      { zh: '八十块', py: 'bāshí kuài', it: '80 yuan' },
-      { zh: '八十五块', py: 'bāshíwǔ kuài', it: '85 yuan' },
-      { zh: '一百六十块', py: 'yìbǎi liùshí kuài', it: '160 yuan' },
-    ],
-    1,
-    'La domanda chiede il prezzo di 一件 (un solo capo): 八十五块 (85 yuan).'
-  ),
-  makeL4(
-    'lg1_m18',
-    'medium',
-    18,
-    [
-      { role: 'f', text: '明天上午九点我们有汉语课，别忘了。' },
-      { role: 'm', text: '好的，我八点半到教室。' },
-      { role: 'n', text: '汉语课几点开始？' },
-    ],
-    '女：明天上午九点我们有汉语课，别忘了。\n男：好的，我八点半到教室。\n问：汉语课几点开始？',
-    'Nǚ: Míngtiān shàngwǔ jiǔ diǎn wǒmen yǒu Hànyǔ kè, bié wàng le. / Nán: Hǎo de, wǒ bā diǎn bàn dào jiàoshì. / Wèn: Hànyǔ kè jǐ diǎn kāishǐ?',
-    'D: Domani mattina alle 9 abbiamo lezione di cinese, non dimenticarlo. / U: Ok, arrivo in aula alle 8:30. / Domanda: A che ora inizia la lezione di cinese?',
-    '汉语课几点开始？',
-    'Hànyǔ kè jǐ diǎn kāishǐ?',
-    [
-      { zh: '八点', py: 'bā diǎn', it: 'Alle 8:00' },
-      { zh: '八点半', py: 'bā diǎn bàn', it: 'Alle 8:30' },
-      { zh: '九点', py: 'jiǔ diǎn', it: 'Alle 9:00' },
-    ],
-    2,
-    'Alle 8:30 l’uomo arriva in aula, ma la lezione inizia alle 九点 (9:00).'
-  ),
-  makeL4(
-    'lg1_m19',
-    'medium',
-    19,
-    [
-      { role: 'm', text: '你女儿今年多大了？上小学了吗？' },
-      { role: 'f', text: '她今年七岁，已经上小学一年级了。' },
-      { role: 'n', text: '女的的女儿几岁了？' },
-    ],
-    '男：你女儿今年多大了？上小学了吗？\n女：她今年七岁，已经上小学一年级了。\n问：女的的女儿几岁了？',
-    'Nán: Nǐ nǚ’ér jīnnián duō dà le? Shàng xiǎoxué le ma? / Nǚ: Tā jīnnián qī suì, yǐjīng shàng xiǎoxué yī niánjí le. / Wèn: Nǚ de de nǚ’ér jǐ suì le?',
-    'U: Quanti anni ha tua figlia quest’anno? Va già alle elementari? / D: Ha 7 anni ed è già in prima elementare. / Domanda: Quanti anni ha la figlia?',
-    '女的的女儿几岁了？',
-    'Nǚ de de nǚ’ér jǐ suì le?',
-    [
-      { zh: '七岁', py: 'qī suì', it: '7 anni' },
-      { zh: '一岁', py: 'yí suì', it: '1 anno' },
-      { zh: '九岁', py: 'jiǔ suì', it: '9 anni' },
-    ],
-    0,
-    '七岁 (qī suì) = 7 anni; 一年级 è la prima classe elementare.'
-  ),
-  makeL4(
-    'lg1_m20',
-    'medium',
-    20,
-    [
-      { role: 'f', text: '我的手机呢？我刚才放在桌子上了。' },
-      { role: 'm', text: '你看，在椅子下面呢。' },
-      { role: 'n', text: '手机现在在哪儿？' },
-    ],
-    '女：我的手机呢？我刚才放在桌子上了。\n男：你看，在椅子下面呢。\n问：手机现在在哪儿？',
-    'Nǚ: Wǒ de shǒujī ne? Wǒ gāngcái fàng zài zhuōzi shàng le. / Nán: Nǐ kàn, zài yǐzi xiàmiàn ne. / Wèn: Shǒujī xiànzài zài nǎr?',
-    'D: Dov’è il mio cellulare? Poco fa l’avevo messo sul tavolo. / U: Guarda, è sotto la sedia. / Domanda: Dov’è adesso il cellulare?',
-    '手机现在在哪儿？',
-    'Shǒujī xiànzài zài nǎr?',
-    [
-      { zh: '桌子上', py: 'zhuōzi shàng', it: 'Sopra il tavolo' },
-      { zh: '椅子下面', py: 'yǐzi xiàmiàn', it: 'Sotto la sedia' },
-      { zh: '商店里', py: 'shāngdiàn lǐ', it: 'Nel negozio' },
-    ],
-    1,
-    'Trappola di posizione: lei pensava fosse sul tavolo (桌子上), ma è sotto la sedia (椅子下面).'
-  ),
-
-  // =========================================================================
-  // HSK 1 — DIFFICILE (20 esercizi: trappole d'esame HSK 1, numeri, negazioni)
-  // =========================================================================
+  // ===================== MEDIO (20) =====================
+  // L1 (1–5)
   makeL1(
-    'lg1_h01',
-    'hard',
-    1,
-    [{ role: 'f', text: '我本来想喝茶，可是天气太冷了，我就喝了一杯热牛奶。' }],
-    '我本来想喝茶，可是天气太冷了，我就喝了一杯热牛奶。',
-    'Wǒ běnlái xiǎng hē chá, kěshì tiānqì tài lěng le, wǒ jiù hē le yì bēi rè niúnǎi.',
-    'All’inizio volevo bere il tè, ma faceva troppo freddo, così ho bevuto un bicchiere di latte caldo.',
-    ['tea_cup', 'milk_drink', 'coffee_two_books'],
-    1,
-    'Trappola classica: nomina prima 喝茶 (tè), ma la scelta finale dopo 可是 (ma) è 热牛奶 (latte caldo).'
+    'lg1_m01', 1, 'medium',
+    [{ role: 'm', text: '妹妹早上七点起床，吃包子和鸡蛋。' }],
+    '妹妹早上七点起床，吃包子和鸡蛋。',
+    'Mèimei zǎoshang qī diǎn qǐchuáng, chī bāozi hé jīdàn.',
+    'La sorellina si alza alle 7 di mattina e mangia baozi e uova.',
+    ['steamed_buns', 'sleeping_bed', 'laptop_night'], 0,
+    '吃包子 (chī bāozi) = mangiare panini al vapore.'
   ),
   makeL1(
-    'lg1_h02',
-    'hard',
-    2,
-    [{ role: 'm', text: '桌子上没有书，只有两个蓝色杯子。' }],
-    '桌子上没有书，只有两个蓝色杯子。',
-    'Zhuōzi shàng méiyǒu shū, zhǐ yǒu liǎng ge lánsè bēizi.',
-    'Sul tavolo non ci sono libri, ci sono solo due tazze blu.',
-    ['coffee_two_books', 'single_cup', 'two_blue_cups'],
-    2,
-    '没有书 (non ci sono libri) esclude la prima immagine; 两个蓝色杯子 indica due tazze blu.'
+    'lg1_m02', 2, 'medium',
+    [{ role: 'f', text: '今天天气太热了，我想喝一点儿冷茶。' }],
+    '今天天气太热了，我想喝一点儿冷茶。',
+    'Jīntiān tiānqì tài rè le, wǒ xiǎng hē yìdiǎnr lěng chá.',
+    'Oggi fa troppo caldo, vorrei bere un po’ di tè freddo.',
+    ['cold_winter', 'hot_sun', 'snowfall'], 1,
+    '天气太热了 = il tempo è troppo caldo.'
   ),
   makeL1(
-    'lg1_h03',
-    'hard',
-    3,
-    [{ role: 'f', text: '今天不是晴天，没有太阳，而且一直在下雨，出去要带伞。' }],
-    '今天不是晴天，没有太阳，而且一直在下雨，出去要带伞。',
-    'Jīntiān bú shì qíngtiān, méiyǒu tàiyáng, érqiě yìzhí zài xià yǔ, chūqù yào dài sǎn.',
-    'Oggi non è sereno, non c’è sole, e continua a piovere; uscendo bisogna portare l’ombrello.',
-    ['rain_umbrella', 'hot_sun', 'snowfall'],
-    0,
-    'Attenzione alle doppie negazioni 不是晴天 e 没有太阳: la condizione reale è 在下雨 (sta piovendo).'
+    'lg1_m03', 3, 'medium',
+    [{ role: 'm', text: '这家饭店的菜非常好吃，也不贵。' }],
+    '这家饭店的菜非常好吃，也不贵。',
+    'Zhè jiā fàndiàn de cài fēicháng hǎochī, yě bú guì.',
+    'I piatti di questo ristorante sono squisiti e neanche cari.',
+    ['hospital', 'clothes_shop', 'restaurant_table'], 2,
+    '这家饭店 (fàndiàn) = questo ristorante.'
   ),
   makeL1(
-    'lg1_h04',
-    'hard',
-    4,
-    [{ role: 'm', text: '我妈妈不在家做饭，我们今天中午去饭馆吃米饭和菜。' }],
-    '我妈妈不在家做饭，我们今天中午去饭馆吃米饭和菜。',
-    'Wǒ māma bú zài jiā zuò fàn, wǒmen jīntiān zhōngwǔ qù fànguǎn chī mǐfàn hé cài.',
-    'Mia mamma non cucina a casa, oggi a pranzo andiamo al ristorante a mangiare riso e piatti caldi.',
-    ['cooking_dinner', 'restaurant_table', 'dumplings_plate'],
-    1,
-    '不在家做饭 esclude il cucinare a casa; vanno al 饭馆 (ristorante).'
+    'lg1_m04', 4, 'medium',
+    [{ role: 'f', text: '李先生明天上午十点坐飞机去上海。' }],
+    '李先生明天上午十点坐飞机去上海。',
+    'Lǐ xiānsheng míngtiān shàngwǔ shí diǎn zuò fēijī qù Shànghǎi.',
+    'Il signor Li domani mattina alle 10 prende l’aereo per Shanghai.',
+    ['airplane', 'taxi_station', 'train_station'], 0,
+    '坐飞机去上海 = andare a Shanghai in aereo.'
   ),
   makeL1(
-    'lg1_h05',
-    'hard',
-    5,
-    [{ role: 'f', text: '门没有关，开着呢，请进吧！' }],
-    '门没有关，开着呢，请进吧！',
-    'Mén méiyǒu guān, kāizhe ne, qǐng jìn ba!',
-    'La porta non è chiusa, è aperta, entra pure!',
-    ['locked_door', 'classroom_light', 'open_door'],
-    2,
-    '没有关 (non è chiusa) + 开着呢 (è aperta) = porta aperta.'
+    'lg1_m05', 5, 'medium',
+    [{ role: 'm', text: '弟弟正在房间里看电脑学习中文呢。' }],
+    '弟弟正在房间里看电脑学习中文呢。',
+    'Dìdi zhèngzài fángjiān lǐ kàn diànnǎo xuéxí Zhōngwén ne.',
+    'Il fratellino sta studiando cinese al computer in camera.',
+    ['cooking_dinner', 'student_computer', 'white_dog'], 1,
+    '正在...看电脑学习 = sta studiando al computer.'
   ),
 
-  // Hard L2 (Q6-10)
+  // L2 (6–10)
   makeL2(
-    'lg1_h06',
-    'hard',
-    6,
-    [{ role: 'm', text: '星期一到星期三我都在北京，星期四上午回上海。' }],
-    '星期一到星期三我都在北京，星期四上午回上海。',
-    'Xīngqīyī dào xīngqīsān wǒ dōu zài Běijīng, xīngqīsì shàngwǔ huí Shànghǎi.',
-    'Da lunedì a mercoledì sono a Pechino, giovedì mattina torno a Shanghai.',
+    'lg1_m06', 6, 'medium',
+    [{ role: 'f', text: '请问，书店在学校前面还是后面？' }],
+    '请问，书店在学校前面还是后面？',
+    'Qǐngwèn, shūdiàn zài xuéxiào qiánmiàn háishì hòumiàn?',
+    'Scusi, la libreria è davanti o dietro la scuola?',
     [
-      { zh: '星期三去北京', py: 'Xīngqīsān qù Běijīng', it: 'Mercoledì va a Pechino' },
-      { zh: '星期四上午回上海', py: 'Xīngqīsì shàngwǔ huí Shànghǎi', it: 'Giovedì mattina torna a Shanghai' },
-      { zh: '星期一在上海', py: 'Xīngqīyī zài Shànghǎi', it: 'Lunedì è a Shanghai' },
-    ],
-    1,
-    'Trappola su giorni e città: lun–mer è a Pechino, giovedì mattina (星期四上午) rientra a Shanghai.'
+      { zh: '在学校前面。', py: 'Zài xuéxiào qiánmiàn.', it: 'È davanti alla scuola.', en: 'In front of the school.' },
+      { zh: '这本书二十元。', py: 'Zhè běn shū èrshí yuán.', it: 'Questo libro costa 20 yuan.', en: 'This book is 20 yuan.' },
+      { zh: '我喜欢看书。', py: 'Wǒ xǐhuan kànshū.', it: 'Mi piace leggere.', en: 'I like reading.' },
+    ], 0,
+    'La domanda chiede la posizione della libreria → 在学校前面.'
   ),
   makeL2(
-    'lg1_h07',
-    'hard',
-    7,
-    [{ role: 'f', text: '苹果四块钱一斤，我买了三斤，一共十二块钱。' }],
-    '苹果四块钱一斤，我买了三斤，一共十二块钱。',
-    'Píngguǒ sì kuài qián yì jīn, wǒ mǎi le sān jīn, yígòng shí’èr kuài qián.',
-    'Le mele costano 4 yuan al mezzo chilo, ne ho comprati 3 mezzi chili, in totale 12 yuan.',
+    'lg1_m07', 7, 'medium',
+    [{ role: 'm', text: '你明天有时间吗？我们一起去超市吧。' }],
+    '你明天有时间吗？我们一起去超市吧。',
+    'Nǐ míngtiān yǒu shíjiān ma? Wǒmen yìqǐ qù chāoshì ba.',
+    'Hai tempo domani? Andiamo al supermercato insieme.',
     [
-      { zh: '一共十二块', py: 'yígòng shí’èr kuài', it: 'In totale 12 yuan' },
-      { zh: '一共四块', py: 'yígòng sì kuài', it: 'In totale 4 yuan' },
-      { zh: '一共十四块', py: 'yígòng shísì kuài', it: 'In totale 14 yuan' },
-    ],
-    0,
-    '4 × 3 = 12 yuan (十二块). Non confondere 十二 (12) con 十四 (14).'
+      { zh: '超市卖水果。', py: 'Chāoshì mài shuǐguǒ.', it: 'Il supermercato vende frutta.', en: 'The supermarket sells fruit.' },
+      { zh: '好吧，明天上午十点见。', py: 'Hǎo ba, míngtiān shàngwǔ shí diǎn jiàn.', it: 'Va bene, ci vediamo domani alle 10.', en: 'Sure, see you tomorrow at 10 AM.' },
+      { zh: '昨天我去了超市。', py: 'Zuótiān wǒ qù le chāoshì.', it: 'Ieri sono andato al supermercato.', en: 'I went yesterday.' },
+    ], 1,
+    'Proposta con 吧 → risposta coerente di accordo con orario.'
   ),
   makeL2(
-    'lg1_h08',
-    'hard',
-    8,
-    [{ role: 'm', text: '王老师不是我的英语老师，他是教我们汉语的老师。' }],
-    '王老师不是我的英语老师，他是教我们汉语的老师。',
-    'Wáng lǎoshī bú shì wǒ de Yīngyǔ lǎoshī, tā shì jiāo wǒmen Hànyǔ de lǎoshī.',
-    'Il professor Wang non è il mio insegnante di inglese, è l’insegnante che ci insegna cinese.',
+    'lg1_m08', 8, 'medium',
+    [{ role: 'f', text: '对不起，我来晚了！' }],
+    '对不起，我来晚了！',
+    'Duìbuqǐ, wǒ lái wǎn le!',
+    'Scusa, sono arrivata tardi!',
     [
-      { zh: '英语老师', py: 'Yīngyǔ lǎoshī', it: 'Insegnante di inglese' },
-      { zh: '医院的医生', py: 'yīyuàn de yīshēng', it: 'Medico dell’ospedale' },
-      { zh: '汉语老师', py: 'Hànyǔ lǎoshī', it: 'Insegnante di cinese' },
-    ],
-    2,
-    '不是英语老师 nega l’inglese; il verbo 教 (insegnare) conferma 汉语老师.'
+      { zh: '不客气。', py: 'Bú kèqi.', it: 'Prego.', en: 'You’re welcome.' },
+      { zh: '你好。', py: 'Nǐ hǎo.', it: 'Ciao.', en: 'Hello.' },
+      { zh: '没关系，我也现在到。', py: 'Méi guānxi, wǒ yě xiànzài dào.', it: 'Non fa niente, arrivo anch’io ora.', en: 'No problem, I just arrived too.' },
+    ], 2,
+    'A 对不起 (scusa) si risponde 没关系 (non fa niente).'
   ),
   makeL2(
-    'lg1_h09',
-    'hard',
-    9,
-    [{ role: 'f', text: '火车九点二十开，现在九点零五分，我们还有十五分钟。' }],
-    '火车九点二十开，现在九点零五分，我们还有十五分钟。',
-    'Huǒchē jiǔ diǎn èrshí kāi, xiànzài jiǔ diǎn líng wǔ fēn, wǒmen hái yǒu shíwǔ fēnzhōng.',
-    'Il treno parte alle 9:20, adesso sono le 9:05, abbiamo ancora 15 minuti.',
+    'lg1_m09', 9, 'medium',
+    [{ role: 'm', text: '王女士在哪儿工作？' }],
+    '王女士在哪儿工作？',
+    'Wáng nǚshì zài nǎr gōngzuò?',
+    'Dove lavora la signora Wang?',
     [
-      { zh: '九点零五分开', py: 'jiǔ diǎn líng wǔ fēn kāi', it: 'Parte alle 9:05' },
-      { zh: '九点二十分开', py: 'jiǔ diǎn èrshí fēn kāi', it: 'Parte alle 9:20' },
-      { zh: '九点十五分开', py: 'jiǔ diǎn shíwǔ fēn kāi', it: 'Parte alle 9:15' },
-    ],
-    1,
-    'Distingui l’ora attuale (9:05), i minuti rimanenti (15) e la partenza effettiva (9:20).'
+      { zh: '她在一家大公司工作。', py: 'Tā zài yì jiā dà gōngsī gōngzuò.', it: 'Lavora in una grande azienda.', en: 'She works at a big company.' },
+      { zh: '她工作很忙。', py: 'Tā gōngzuò hěn máng.', it: 'È molto impegnata al lavoro.', en: 'She is busy at work.' },
+      { zh: '她是王老师。', py: 'Tā shì Wáng lǎoshī.', it: 'È la professoressa Wang.', en: 'She is Teacher Wang.' },
+    ], 0,
+    '在哪儿工作 chiede il luogo di lavoro → 在一家大公司工作.'
   ),
   makeL2(
-    'lg1_h10',
-    'hard',
-    10,
-    [{ role: 'm', text: '我不喜欢看电视，我每天晚上都喜欢听音乐或者看书。' }],
-    '我不喜欢看电视，我每天晚上都喜欢听音乐或者看书。',
-    'Wǒ bù xǐhuan kàn diànshì, wǒ měitiān wǎnshang dōu xǐhuan tīng yīnyuè huòzhě kàn shū.',
-    'Non mi piace guardare la TV, ogni sera preferisco ascoltare musica o leggere.',
+    'lg1_m10', 10, 'medium',
+    [{ role: 'f', text: '你觉得这个电影怎么样？' }],
+    '你觉得这个电影怎么样？',
+    'Nǐ juéde zhège diànyǐng zěnmeyàng?',
+    'Come trovi questo film?',
     [
-      { zh: '他喜欢看书和听音乐', py: 'Tā xǐhuan kàn shū hé tīng yīnyuè', it: 'Gli piace leggere e ascoltare musica' },
-      { zh: '他每天看电视', py: 'Tā měitiān kàn diànshì', it: 'Guarda la TV ogni giorno' },
-      { zh: '他晚上去商店', py: 'Tā wǎnshang qù shāngdiàn', it: 'La sera va al negozio' },
-    ],
-    0,
-    '不喜欢看电视 esclude la TV; le attività preferite sono 听音乐 (musica) e 看书 (leggere).'
+      { zh: '下午三点。', py: 'Xiàwǔ sān diǎn.', it: 'Alle tre del pomeriggio.', en: '3 PM.' },
+      { zh: '非常好看！', py: 'Fēicháng hǎokàn!', it: 'Bellissimo!', en: 'Very good to watch!' },
+      { zh: '去电影院。', py: 'Qù diànyǐngyuàn.', it: 'Andare al cinema.', en: 'Go to the cinema.' },
+    ], 1,
+    '怎么样 chiede un giudizio → 非常好看 (molto bello da vedere).'
   ),
 
-  // Hard L3 (Q11-15)
+  // L3 (11–15)
   makeL3(
-    'lg1_h11',
-    'hard',
-    11,
-    [
-      { role: 'f', text: '我们今天去电影院看电影吧？' },
-      { role: 'm', text: '今天我头疼，不想去电影院，我想去医院看医生。' },
-    ],
-    '女：我们今天去电影院看电影吧？\n男：今天我头疼，不想去电影院，我想去医院看医生。',
-    'Nǚ: Wǒmen jīntiān qù diànyǐngyuàn kàn diànyǐng ba? / Nán: Jīntiān wǒ tóuténg, bù xiǎng qù diànyǐngyuàn, wǒ xiǎng qù yīyuàn kàn yīshēng.',
-    'D: Oggi andiamo al cinema? / U: Oggi ho mal di testa, non voglio andare al cinema, voglio andare in ospedale dal medico.',
-    ['cinema_screen', 'hospital', 'restaurant_table', 'park_walk', 'supermarket'],
-    1,
-    'La donna propone il cinema, ma l’uomo rifiuta (不想去) e sceglie 医院 (ospedale).'
+    'lg1_m11', 11, 'medium',
+    [{ role: 'f', text: '喂，你在哪儿呢？' }, { role: 'm', text: '我在公司给朋友打电话呢。' }],
+    '女：喂，你在哪儿呢？\n男：我在公司给朋友打电话呢。',
+    'Nǚ: Wèi, nǐ zài nǎr ne? Nán: Wǒ zài gōngsī gěi péngyou dǎ diànhuà ne.',
+    'Donna: Pronto, dove sei? Uomo: Sono in azienda che telefono a un amico.',
+    ['office_phone_call', 'restaurant_table', 'sleeping_bed', 'supermarket', 'train_station'], 0,
+    '在公司打电话 = telefonare in azienda.'
   ),
   makeL3(
-    'lg1_h12',
-    'hard',
-    12,
-    [
-      { role: 'm', text: '你的猫在椅子下面吗？' },
-      { role: 'f', text: '不在椅子下面，你看，它在沙发上睡觉呢。' },
-    ],
-    '男：你的猫在椅子下面吗？\n女：不在椅子下面，你看，它在沙发上睡觉呢。',
-    'Nán: Nǐ de māo zài yǐzi xiàmiàn ma? / Nǚ: Bú zài yǐzi xiàmiàn, nǐ kàn, tā zài shāfā shàng shuìjiào ne.',
-    'U: Il tuo gatto è sotto la sedia? / D: Non è sotto la sedia, guarda, sta dormendo sul divano.',
-    ['white_dog', 'wooden_chair', 'cat_sofa', 'keys_chair', 'sleeping_bed'],
-    2,
-    '在沙发上 (sul divano) esclude la sedia e il letto.'
+    'lg1_m12', 12, 'medium',
+    [{ role: 'm', text: '林老师，明天上午九点二十分上课吗？' }, { role: 'f', text: '对，九点二十分上课。' }],
+    '男：林老师，明天上午九点二十分上课吗？\n女：对，九点二十分上课。',
+    'Nán: Lín lǎoshī, míngtiān shàngwǔ jiǔ diǎn èrshí fēn shàngkè ma? Nǚ: Duì, jiǔ diǎn èrshí fēn shàngkè.',
+    'Uomo: Professoressa Lin, domani mattina la lezione è alle 9:20? Donna: Esatto, alle 9:20.',
+    ['clock_608', 'clock_920', 'two_books', 'writing_desk', 'hospital'], 1,
+    '九点二十分 = 9:20.'
   ),
   makeL3(
-    'lg1_h13',
-    'hard',
-    13,
-    [
-      { role: 'f', text: '明天早上你坐公共汽车去机场吗？' },
-      { role: 'm', text: '公共汽车太慢了，我坐出租车去，半小时就到。' },
-    ],
-    '女：明天早上你坐公共汽车去机场吗？\n男：公共汽车太慢了，我坐出租车去，半小时就到。',
-    'Nǚ: Míngtiān zǎoshang nǐ zuò gōnggòng qìchē qù jīchǎng ma? / Nán: Gōnggòng qìchē tài màn le, wǒ zuò chūzūchē qù, bàn xiǎoshí jiù dào.',
-    'D: Domani mattina prendi l’autobus per andare in aeroporto? / U: L’autobus è troppo lento, prendo il taxi, arrivo in mezz’ora.',
-    ['city_bus', 'airplane', 'bicycle', 'taxi_station', 'train_station'],
-    3,
-    'Trappola sui mezzi di trasporto: scarta l’autobus (太慢了) e sceglie 出租车 (taxi).'
+    'lg1_m13', 13, 'medium',
+    [{ role: 'f', text: '今天中午我们吃面条儿还是米饭？' }, { role: 'm', text: '我想吃面条儿，喝一点儿水。' }],
+    '女：今天中午我们吃面条儿还是米饭？\n男：我想吃面条儿，喝一点儿水。',
+    'Nǚ: Jīntiān zhōngwǔ wǒmen chī miàntiáor háishì mǐfàn? Nán: Wǒ xiǎng chī miàntiáor, hē yìdiǎnr shuǐ.',
+    'Donna: A pranzo mangiamo noodles o riso? Uomo: Vorrei mangiare noodles e bere un po’ d’acqua.',
+    ['rice_veggies', 'steamed_buns', 'noodles_water', 'dumplings_plate', 'fruit_basket'], 2,
+    '吃面条儿，喝水 = noodles e acqua.'
   ),
   makeL3(
-    'lg1_h14',
-    'hard',
-    14,
-    [
-      { role: 'm', text: '你刚才给妈妈打电话了吗？' },
-      { role: 'f', text: '打了，可是她没接，我想她现在在做晚饭呢。' },
-    ],
-    '男：你刚才给妈妈打电话了吗？\n女：打了，可是她没接，我想她现在在做晚饭呢。',
-    'Nán: Nǐ gāngcái gěi māma dǎ diànhuà le ma? / Nǚ: Dǎ le, kěshì tā méi jiē, wǒ xiǎng tā xiànzài zài zuò wǎnfàn ne.',
-    'U: Hai chiamato la mamma poco fa? / D: Sì, ma non ha risposto, penso stia preparando la cena adesso.',
-    ['cooking_dinner', 'smartphone', 'library_reading', 'clothes_shop', 'sleeping_bed'],
-    0,
-    'La mamma non ha risposto perché probabilmente sta preparando la cena (在做晚饭).'
+    'lg1_m14', 14, 'medium',
+    [{ role: 'm', text: '这是你的家人吗？' }, { role: 'f', text: '对，这是我爸爸、妈妈和弟弟。' }],
+    '男：这是你的家人吗？\n女：对，这是我爸爸、妈妈和弟弟。',
+    'Nán: Zhè shì nǐ de jiārén ma? Nǚ: Duì, zhè shì wǒ bàba, māma hé dìdi.',
+    'Uomo: Questa è la tua famiglia? Donna: Sì, sono mio papà, mia mamma e mio fratello minore.',
+    ['white_dog', 'black_cat', 'clothes_shop', 'family_photo', 'classroom_exam'], 3,
+    '一家人 / 家人 = la famiglia.'
   ),
   makeL3(
-    'lg1_h15',
-    'hard',
-    15,
-    [
-      { role: 'f', text: '你上午九点去哪儿了？教室里没有人。' },
-      { role: 'm', text: '上午没课，我去图书馆看书了。' },
-    ],
-    '女：你上午九点去哪儿了？教室里没有人。\n男：上午没课，我去图书馆看书了。',
-    'Nǚ: Nǐ shàngwǔ jiǔ diǎn qù nǎr le? Jiàoshì lǐ méiyǒu rén. / Nán: Shàngwǔ méi kè, wǒ qù túshūguǎn kàn shū le.',
-    'D: Dove sei andato stamattina alle 9? Non c’era nessuno in aula. / U: Stamattina non c’era lezione, sono andato in biblioteca a leggere.',
-    ['classroom_exam', 'lecture_hall', 'writing_desk', 'student_computer', 'library_reading'],
-    4,
-    '上午没课 (niente lezione) esclude l’aula; era in biblioteca a leggere (图书馆看书).'
+    'lg1_m15', 15, 'medium',
+    [{ role: 'f', text: '哥哥今天怎么没来上班？' }, { role: 'm', text: '他生病了，在家休息呢。' }],
+    '女：哥哥今天怎么没来上班？\n男：他生病了，在家休息呢。',
+    'Nǚ: Gēge jīntiān zěnme méi lái shàngbān? Nán: Tā shēngbìng le, zài jiā xiūxi ne.',
+    'Donna: Come mai il fratello maggiore non è venuto al lavoro oggi? Uomo: È malato e riposa a casa.',
+    ['office_files', 'cinema_screen', 'supermarket', 'taxi_station', 'sick_bed'], 4,
+    '生病休息 = malato a riposo a casa.'
   ),
 
-  // Hard L4 (Q16-20)
+  // L4 (16–20)
   makeL4(
-    'lg1_h16',
-    'hard',
-    16,
+    'lg1_m16', 16, 'medium',
     [
-      { role: 'f', text: '请问，张先生在吗？' },
-      { role: 'm', text: '他上午在公司，现在中午十二点，他出去吃饭了，一点半回来。' },
-      { role: 'n', text: '张先生几点回公司？' },
+      { role: 'f', text: '姐姐上午十点去书店买了三本中文书，下午两点回家。' },
+      { role: 'n', text: '姐姐买了多少本书？' },
     ],
-    '女：请问，张先生在吗？\n男：他上午在公司，现在中午十二点，他出去吃饭了，一点半回来。\n问：张先生几点回公司？',
-    'Nǚ: Qǐngwèn, Zhāng xiānsheng zài ma? / Nán: Tā shàngwǔ zài gōngsī, xiànzài zhōngwǔ shí’èr diǎn, tā chūqù chīfàn le, yì diǎn bàn huílái. / Wèn: Zhāng xiānsheng jǐ diǎn huí gōngsī?',
-    'D: Scusi, c’è il signor Zhang? / U: Stamattina era in azienda, ora è mezzogiorno ed è uscito a pranzo, torna all’una e mezza. / Domanda: A che ora torna in azienda il signor Zhang?',
-    '张先生几点回公司？',
-    'Zhāng xiānsheng jǐ diǎn huí gōngsī?',
+    '女：姐姐上午十点去书店买了三本中文书，下午两点回家。\n问：姐姐买了多少本书？',
+    'Nǚ: Jiějie shàngwǔ shí diǎn qù shūdiàn mǎi le sān běn Zhōngwén shū, xiàwǔ liǎng diǎn huí jiā. Wèn: Jiějie mǎi le duōshao běn shū?',
+    'Donna: Alle 10 di mattina la sorella è andata in libreria e ha comprato 3 libri di cinese; alle 14 torna a casa. Domanda: Quanti libri ha comprato?',
+    '姐姐买了多少本书？', 'Jiějie mǎi le duōshao běn shū?',
     [
-      { zh: '十二点', py: 'shí’èr diǎn', it: 'Alle 12:00' },
-      { zh: '一点半', py: 'yì diǎn bàn', it: 'Alle 13:30' },
-      { zh: '两点', py: 'liǎng diǎn', it: 'Alle 14:00' },
-    ],
-    1,
-    '十二点 è l’ora attuale; il rientro è 一点半 (13:30).'
+      { zh: '两本', py: 'liǎng běn', it: 'Due libri', en: 'Two books' },
+      { zh: '三本', py: 'sān běn', it: 'Tre libri', en: 'Three books' },
+      { zh: '十本', py: 'shí běn', it: 'Dieci libri', en: 'Ten books' },
+    ], 1,
+    '买了三本中文书 = ha comprato tre libri (10 e 2 sono gli orari!).'
   ),
   makeL4(
-    'lg1_h17',
-    'hard',
-    17,
+    'lg1_m17', 17, 'medium',
     [
-      { role: 'm', text: '你买了几个杯子？' },
-      { role: 'f', text: '商店里大的十五块，小的十块。我买了两个小的，没买大的。' },
-      { role: 'n', text: '女的一共花了多少钱？' },
+      { role: 'm', text: '这个手机一千块，那个手机八百块，我想买便宜一点儿的。' },
+      { role: 'n', text: '他想买多少钱的手机？' },
     ],
-    '男：你买了几个杯子？\n女：商店里大的十五块，小的十块。我买了两个小的，没买大的。\n问：女的一共花了多少钱？',
-    'Nán: Nǐ mǎi le jǐ ge bēizi? / Nǚ: Shāngdiàn lǐ dà de shíwǔ kuài, xiǎo de shí kuài. Wǒ mǎi le liǎng ge xiǎo de, méi mǎi dà de. / Wèn: Nǚ de yígòng huā le duōshao qián?',
-    'U: Quante tazze hai comprato? / D: Al negozio le grandi costano 15 yuan e le piccole 10. Ho comprato due piccole, non ho comprato le grandi. / Domanda: Quanto ha speso in totale la donna?',
-    '女的一共花了多少钱？',
-    'Nǚ de yígòng huā le duōshao qián?',
+    '男：这个手机一千块，那个手机八百块，我想买便宜一点儿的。\n问：他想买多少钱的手机？',
+    'Nán: Zhège shǒujī yìqiān kuài, nàge shǒujī bābǎi kuài, wǒ xiǎng mǎi piányi yìdiǎnr de. Wèn: Tā xiǎng mǎi duōshao qián de shǒujī?',
+    'Uomo: Questo telefono costa 1000 yuan, quello 800 yuan, voglio comprare quello un po’ più economico. Domanda: Quale prezzo sceglie?',
+    '他想买多少钱的手机？', 'Tā xiǎng mǎi duōshao qián de shǒujī?',
     [
-      { zh: '二十块', py: 'èrshí kuài', it: '20 yuan' },
-      { zh: '十五块', py: 'shíwǔ kuài', it: '15 yuan' },
-      { zh: '二十五块', py: 'èrshíwǔ kuài', it: '25 yuan' },
-    ],
-    0,
-    'Calcolo rapido d’esame: 2 tazze piccole × 10 yuan = 20 yuan (二十块). Le grandi (15 yuan) non le ha comprate!'
+      { zh: '八百块', py: 'bābǎi kuài', it: '800 yuan', en: '800 yuan' },
+      { zh: '一千块', py: 'yìqiān kuài', it: '1000 yuan', en: '1000 yuan' },
+      { zh: '一百块', py: 'yìbǎi kuài', it: '100 yuan', en: '100 yuan' },
+    ], 0,
+    '便宜一点儿的 = il più economico → 八百块 (800 yuan).'
   ),
   makeL4(
-    'lg1_h18',
-    'hard',
-    18,
+    'lg1_m18', 18, 'medium',
     [
-      { role: 'f', text: '李明不是北京人吗？他的汉语说得真好！' },
-      { role: 'm', text: '他住在北京，可是他老家在上海，他爸爸妈妈都在上海工作。' },
-      { role: 'n', text: '李明的爸爸妈妈在哪儿工作？' },
+      { role: 'f', text: '安娜是中学生，她早上七点半上学，下午五点下课。' },
+      { role: 'n', text: '安娜下午几点下课？' },
     ],
-    '女：李明不是北京人吗？他的汉语说得真好！\n男：他住在北京，可是他老家在上海，他爸爸妈妈都在上海工作。\n问：李明的爸爸妈妈在哪儿工作？',
-    'Nǚ: Lǐ Míng bú shì Běijīngrén ma? Tā de Hànyǔ shuō de zhēn hǎo! / Nán: Tā zhù zài Běijīng, kěshì tā lǎojiā zài Shànghǎi, tā bàba māma dōu zài Shànghǎi gōngzuò. / Wèn: Lǐ Míng de bàba māma zài nǎr gōngzuò?',
-    'D: Li Ming non è di Pechino? Parla cinese benissimo! / U: Vive a Pechino, ma è originario di Shanghai e i suoi genitori lavorano entrambi a Shanghai. / Domanda: Dove lavorano i genitori di Li Ming?',
-    '李明的爸爸妈妈在哪儿工作？',
-    'Lǐ Míng de bàba māma zài nǎr gōngzuò?',
+    '女：安娜是中学生，她早上七点半上学，下午五点下课。\n问：安娜下午几点下课？',
+    'Nǚ: Ānnà shì zhōngxuéshēng, tā zǎoshang qī diǎn bàn shàngxué, xiàwǔ wǔ diǎn xiàkè. Wèn: Ānnà xiàwǔ jǐ diǎn xiàkè?',
+    'Donna: Anna è una studentessa delle medie/superiori, va a scuola alle 7:30 e finisce le lezioni alle 17:00. Domanda: A che ora finisce le lezioni?',
+    '安娜下午几点下课？', 'Ānnà xiàwǔ jǐ diǎn xiàkè?',
     [
-      { zh: '北京', py: 'Běijīng', it: 'Pechino' },
-      { zh: '学校', py: 'xuéxiào', it: 'Scuola' },
-      { zh: '上海', py: 'Shànghǎi', it: 'Shanghai' },
-    ],
-    2,
-    'Li Ming vive a Pechino, ma la domanda chiede dei genitori (爸爸妈妈): lavorano a 上海 (Shanghai).'
+      { zh: '七点半', py: 'qī diǎn bàn', it: 'Alle 7:30', en: 'At 7:30' },
+      { zh: '下午四点', py: 'xiàwǔ sì diǎn', it: 'Alle 16:00', en: 'At 4:00 PM' },
+      { zh: '下午五点', py: 'xiàwǔ wǔ diǎn', it: 'Alle 17:00', en: 'At 5:00 PM' },
+    ], 2,
+    '下午五点下课 = finisce le lezioni alle 17:00.'
   ),
   makeL4(
-    'lg1_h19',
-    'hard',
-    19,
+    'lg1_m19', 19, 'medium',
     [
-      { role: 'm', text: '我们明天下午去公园玩儿吧，怎么样？' },
-      { role: 'f', text: '天气预报说明天下雨，明天不去公园了，我们星期天再去吧。' },
-      { role: 'n', text: '他们什么时候去公园？' },
+      { role: 'm', text: '我爸爸是医生，妈妈是老师，哥哥在公司工作。' },
+      { role: 'n', text: '他的妈妈做什么工作？' },
     ],
-    '男：我们明天下午去公园玩儿吧，怎么样？\n女：天气预报说明天下雨，明天不去公园了，我们星期天再去吧。\n问：他们什么时候去公园？',
-    'Nán: Wǒmen míngtiān xiàwǔ qù gōngyuán wánr ba, zěnmeyàng? / Nǚ: Tiānqì yùbào shuō míngtiān xià yǔ, míngtiān bú qù gōngyuán le, wǒmen xīngqītiān zài qù ba. / Wèn: Tāmen shénme shíhou qù gōngyuán?',
-    'U: Domani pomeriggio andiamo al parco, che ne dici? / D: Le previsioni dicono che domani piove, non andiamo domani, andiamo domenica. / Domanda: Quando vanno al parco?',
-    '他们什么时候去公园？',
-    'Tāmen shénme shíhou qù gōngyuán?',
+    '男：我爸爸是医生，妈妈是老师，哥哥在公司工作。\n问：他的妈妈做什么工作？',
+    'Nán: Wǒ bàba shì yīshēng, māma shì lǎoshī, gēge zài gōngsī gōngzuò. Wèn: Tā de māma zuò shénme gōngzuò?',
+    'Uomo: Mio padre è medico, mia madre è insegnante, mio fratello maggiore lavora in azienda. Domanda: Che lavoro fa sua madre?',
+    '他的妈妈做什么工作？', 'Tā de māma zuò shénme gōngzuò?',
     [
-      { zh: '星期天', py: 'xīngqītiān', it: 'Domenica' },
-      { zh: '明天下午', py: 'míngtiān xiàwǔ', it: 'Domani pomeriggio' },
-      { zh: '今天下午', py: 'jīntiān xiàwǔ', it: 'Oggi pomeriggio' },
-    ],
-    0,
-    'Cambio di programma: scartano 明天 (piove) e spostano l’uscita a 星期天 (domenica).'
+      { zh: '医生', py: 'yīshēng', it: 'Medico', en: 'Doctor' },
+      { zh: '老师', py: 'lǎoshī', it: 'Insegnante', en: 'Teacher' },
+      { zh: '大学生', py: 'dàxuéshēng', it: 'Universitaria', en: 'College student' },
+    ], 1,
+    'Attenzione ai tre familiari: 爸爸=医生, 妈妈=老师.'
   ),
   makeL4(
-    'lg1_h20',
-    'hard',
-    20,
+    'lg1_m20', 20, 'medium',
     [
-      { role: 'f', text: '桌子上这三本书都是你的吗？' },
-      { role: 'm', text: '只有那本汉语书是我的，另外两本是我同学王小明的。' },
-      { role: 'n', text: '桌子上有几本书是男的的？' },
+      { role: 'f', text: '昨天我没去超市，我今天下午去买水果和牛奶。' },
+      { role: 'n', text: '她什么时候去超市？' },
     ],
-    '女：桌子上这三本书都是你的吗？\n男：只有那本汉语书是我的，另外两本是我同学王小明的。\n问：桌子上有几本书是男的的？',
-    'Nán / Nǚ: Zhuōzi shàng zhè sān běn shū dōu shì nǐ de ma? / Nán: Zhǐ yǒu nà běn Hànyǔ shū shì wǒ de, lìngwài liǎng běn shì wǒ tóngxué Wáng Xiǎomíng de. / Wèn: Zhuōzi shàng yǒu jǐ běn shū shì nán de de?',
-    'D: Questi tre libri sul tavolo sono tutti tuoi? / U: Solo quel libro di cinese è mio, gli altri due sono del mio compagno Wang Xiaoming. / Domanda: Quanti libri sul tavolo sono dell’uomo?',
-    '桌子上有几本书是男的的？',
-    'Zhuōzi shàng yǒu jǐ běn shū shì nán de de?',
+    '女：昨天我没去超市，我今天下午去买水果和牛奶。\n问：她什么时候去超市？',
+    'Nǚ: Zuótiān wǒ méi qù chāoshì, wǒ jīntiān xiàwǔ qù mǎi shuǐguǒ hé niúnǎi. Wèn: Tā shénme shíhou qù chāoshì?',
+    'Donna: Ieri non sono andata al supermercato, ci vado oggi pomeriggio a comprare frutta e latte. Domanda: Quando va al supermercato?',
+    '她什么时候去超市？', 'Tā shénme shíhou qù chāoshì?',
     [
-      { zh: '两本', py: 'liǎng běn', it: 'Due libri' },
-      { zh: '一本', py: 'yì běn', it: 'Un libro' },
-      { zh: '三本', py: 'sān běn', it: 'Tre libri' },
+      { zh: '今天下午', py: 'jīntiān xiàwǔ', it: 'Oggi pomeriggio', en: 'This afternoon' },
+      { zh: '昨天', py: 'zuótiān', it: 'Ieri', en: 'Yesterday' },
+      { zh: '明天上午', py: 'míngtiān shàngwǔ', it: 'Domani mattina', en: 'Tomorrow morning' },
+    ], 0,
+    '昨天没去 esclude ieri; 今天下午去 conferma oggi pomeriggio.'
+  ),
+
+  // ===================== DIFFICILE (20) =====================
+  // L1 (1–5)
+  makeL1(
+    'lg1_h01', 1, 'hard',
+    [{ role: 'f', text: '我上午不想喝茶，我想喝一杯热牛奶。' }],
+    '我上午不想喝茶，我想喝一杯热牛奶。',
+    'Wǒ shàngwǔ bù xiǎng hē chá, wǒ xiǎng hē yì bēi rè niúnǎi.',
+    'Stamattina non voglio bere tè, voglio bere una tazza di latte caldo.',
+    ['tea_cup', 'milk_drink', 'rice_veggies'], 1,
+    'Trappola negazione: 不想喝茶 esclude il tè; sceglie 热牛奶 (latte caldo).'
+  ),
+  makeL1(
+    'lg1_h02', 2, 'hard',
+    [{ role: 'm', text: '桌子上没有书，有一个手机和两个杯子。' }],
+    '桌子上没有书，有一个手机和两个杯子。',
+    'Zhuōzi shàng méiyǒu shū, yǒu yí gè shǒujī hé liǎng gè bēizi.',
+    'Sul tavolo non ci sono libri, ci sono un cellulare e due bicchieri.',
+    ['two_books', 'single_cup', 'phone_two_cups'], 2,
+    '没有书 esclude i libri; 一个手机和两个杯子 = telefono e due tazze.'
+  ),
+  makeL1(
+    'lg1_h03', 3, 'hard',
+    [{ role: 'f', text: '昨天很热，今天不热，天气很冷，还下雨了。' }],
+    '昨天很热，今天不热，天气很冷，还下雨了。',
+    'Zuótiān hěn rè, jīntiān bú rè, tiānqì hěn lěng, hái xiàyǔ le.',
+    'Ieri faceva caldo, oggi non fa caldo: fa freddo e in più piove.',
+    ['rain_umbrella', 'hot_sun', 'snowfall'], 0,
+    '昨天很热 è passato; oggi 不热 + 下雨了 (piove).'
+  ),
+  makeL1(
+    'lg1_h04', 4, 'hard',
+    [{ role: 'm', text: '妈妈今天太忙了，不在家做饭，我们去饭店吃晚饭吧。' }],
+    '妈妈今天太忙了，不在家做饭，我们去饭店吃晚饭吧。',
+    'Māma jīntiān tài máng le, bú zài jiā zuò fàn, wǒmen qù fàndiàn chī wǎnfàn ba.',
+    'Oggi mamma è troppo occupata e non cucina a casa, andiamo al ristorante a cena.',
+    ['cooking_dinner', 'restaurant_table', 'sleeping_bed'], 1,
+    '不在家做饭 esclude cucinare a casa → 去饭店吃晚饭.'
+  ),
+  makeL1(
+    'lg1_h05', 5, 'hard',
+    [{ role: 'f', text: '我不要买水果，我想买一件新衣服。' }],
+    '我不要买水果，我想买一件新衣服。',
+    'Wǒ búyào mǎi shuǐguǒ, wǒ xiǎng mǎi yí jiàn xīn yīfu.',
+    'Non voglio comprare frutta, voglio comprare un vestito nuovo.',
+    ['fruit_basket', 'two_books', 'clothes_shop'], 2,
+    '不要买水果 esclude la frutta; 一件新衣服 = un vestito nuovo.'
+  ),
+
+  // L2 (6–10)
+  makeL2(
+    'lg1_h06', 6, 'hard',
+    [{ role: 'm', text: '请问，这儿到医院坐出租车要多少时间？' }],
+    '请问，这儿到医院坐出租车要多少时间？',
+    'Qǐngwèn, zhèr dào yīyuàn zuò chūzūchē yào duōshao shíjiān?',
+    'Scusi, da qui all’ospedale in taxi quanto tempo ci vuole?',
+    [
+      { zh: '要二十分钟。', py: 'Yào èrshí fēnzhōng.', it: 'Ci vogliono venti minuti.', en: 'It takes twenty minutes.' },
+      { zh: '要二十块钱。', py: 'Yào èrshí kuài qián.', it: 'Costa venti yuan.', en: 'It costs twenty yuan.' },
+      { zh: '医院在那边。', py: 'Yīyuàn zài nàbiān.', it: 'L’ospedale è da quella parte.', en: 'The hospital is over there.' },
+    ], 0,
+    '多少时间 chiede la durata (分钟 = minuti), non il prezzo (块钱)!'
+  ),
+  makeL2(
+    'lg1_h07', 7, 'hard',
+    [{ role: 'f', text: '两个苹果十块，四个苹果多少钱？' }],
+    '两个苹果十块，四个苹果多少钱？',
+    'Liǎng gè píngguǒ shí kuài, sì gè píngguǒ duōshao qián?',
+    'Due mele costano dieci yuan, quanto costano quattro mele?',
+    [
+      { zh: '十四块钱。', py: 'Shísì kuài qián.', it: 'Quattordici yuan.', en: 'Fourteen yuan.' },
+      { zh: '二十块钱。', py: 'Èrshí kuài qián.', it: 'Venti yuan.', en: 'Twenty yuan.' },
+      { zh: '四十块钱。', py: 'Sìshí kuài qián.', it: 'Quaranta yuan.', en: 'Forty yuan.' },
+    ], 1,
+    'Trappola calcolo + suoni simili: 2 mele = 10 → 4 mele = 20 (二十, non 十四 o 四十!).'
+  ),
+  makeL2(
+    'lg1_h08', 8, 'hard',
+    [{ role: 'm', text: '王老师，我可以问您一个问题吗？' }],
+    '王老师，我可以问您一个问题吗？',
+    'Wáng lǎoshī, wǒ kěyǐ wèn nín yí gè wèntí ma?',
+    'Professor Wang, posso farLe una domanda?',
+    [
+      { zh: '我不知道。', py: 'Wǒ bù zhīdào.', it: 'Non lo so.', en: 'I don’t know.' },
+      { zh: '明天见。', py: 'Míngtiān jiàn.', it: 'A domani.', en: 'See you tomorrow.' },
+      { zh: '可以，请问吧！', py: 'Kěyǐ, qǐng wèn ba!', it: 'Certo, chiedi pure!', en: 'Sure, go ahead and ask!' },
+    ], 2,
+    '我可以...吗？ chiede permesso → 可以，请问吧！'
+  ),
+  makeL2(
+    'lg1_h09', 9, 'hard',
+    [{ role: 'f', text: '你弟弟会说汉语吗？' }],
+    '你弟弟会说汉语吗？',
+    'Nǐ dìdi huì shuō Hànyǔ ma?',
+    'Tuo fratello minore sa parlare cinese?',
+    [
+      { zh: '会说一点儿，不太会写汉字。', py: 'Huì shuō yìdiǎnr, bú tài huì xiě Hànzì.', it: 'Sa parlarne un po’, ma non sa scrivere bene i caratteri.', en: 'He can speak a little, not great at writing.' },
+      { zh: '他今年十五岁。', py: 'Tā jīnnián shíwǔ suì.', it: 'Ha quindici anni quest’anno.', en: 'He is fifteen this year.' },
+      { zh: '他在中学上学。', py: 'Tā zài zhōngxué shàngxué.', it: 'Frequenta la scuola media.', en: 'He goes to middle school.' },
+    ], 0,
+    '会说汉语吗？ chiede l’abilità → 会说一点儿.'
+  ),
+  makeL2(
+    'lg1_h10', 10, 'hard',
+    [{ role: 'm', text: '星期天晚上你有事吗？' }],
+    '星期天晚上你有事吗？',
+    'Xīngqītiān wǎnshang nǐ yǒu shì ma?',
+    'Hai impegni domenica sera?',
+    [
+      { zh: '今天星期六。', py: 'Jīntiān xīngqīliù.', it: 'Oggi è sabato.', en: 'Today is Saturday.' },
+      { zh: '没事，你想做什么？', py: 'Méishì, nǐ xiǎng zuò shénme?', it: 'Nessun impegno, cosa vorresti fare?', en: 'Nothing planned, what do you want to do?' },
+      { zh: '我不喜欢晚上。', py: 'Wǒ bù xǐhuan wǎnshang.', it: 'Non mi piace la sera.', en: 'I don’t like evenings.' },
+    ], 1,
+    '你有事吗？ = hai da fare? → 没事 = sono libero / nessun impegno.'
+  ),
+
+  // L3 (11–15)
+  makeL3(
+    'lg1_h11', 11, 'hard',
+    [{ role: 'm', text: '妹妹，晚上我们去饭店吃饺子吧？' }, { role: 'f', text: '我生病了，不想出去，我想在房间休息。' }],
+    '男：妹妹，晚上我们去饭店吃饺子吧？\n女：我生病了，不想去，我想在房间休息。',
+    'Nán: Mèimei, wǎnshang wǒmen qù fàndiàn chī jiǎozi ba? Nǚ: Wǒ shēngbìng le, bù xiǎng qù, wǒ xiǎng zài fángjiān xiūxi.',
+    'Uomo: Sorellina, stasera andiamo al ristorante a mangiare ravioli? Donna: Sono malata, non voglio andare, voglio riposare in camera.',
+    ['restaurant_table', 'dumplings_plate', 'sick_bed', 'cinema_screen', 'supermarket'], 2,
+    'La prima proposta (饭店/饺子) è rifiutata: 生病了 + 在房间休息.'
+  ),
+  makeL3(
+    'lg1_h12', 12, 'hard',
+    [{ role: 'f', text: '你看见桌子上那只小狗了吗？' }, { role: 'm', text: '没有小狗，那里有一只小猫在睡觉呢。' }],
+    '女：你看见椅子上那只小狗了吗？\n男：没有小狗，那里有一只小猫在睡觉呢。',
+    'Nǚ: Nǐ kànjiàn yǐzi shàng nà zhī xiǎo gǒu le ma? Nán: Méiyǒu xiǎo gǒu, nàlǐ yǒu yì zhī xiǎo māo zài shuìjiào ne.',
+    'Donna: Hai visto quel cagnolino sulla sedia? Uomo: Non c’è nessun cane, lì c’è un gattino che dorme.',
+    ['white_dog', 'cat_sofa', 'wooden_chair', 'two_books', 'single_cup'], 1,
+    'Correzione diretta: 没有小狗 → 一只小猫在睡觉.'
+  ),
+  makeL3(
+    'lg1_h13', 13, 'hard',
+    [{ role: 'm', text: '明天上午去上海，我们坐飞机去吗？' }, { role: 'f', text: '坐飞机太贵了，我们坐火车去吧，便宜一点儿。' }],
+    '男：明天上午去上海，我们坐飞机去吗？\n女：坐飞机太贵了，我们坐火车去吧，便宜一点儿。',
+    'Nán: Míngtiān shàngwǔ qù Shànghǎi, wǒmen zuò fēijī qù ma? Nǚ: Zuò fēijī tài guì le, wǒmen zuò huǒchē qù ba, piányi yìdiǎnr.',
+    'Uomo: Domani mattina per andare a Shanghai prendiamo l’aereo? Donna: L’aereo è troppo caro, prendiamo il treno che costa un po’ meno.',
+    ['airplane', 'taxi_station', 'black_car', 'train_station', 'hospital'], 3,
+    'Cambio di mezzo: 飞机太贵了 → 坐火车去吧.'
+  ),
+  makeL3(
+    'lg1_h14', 14, 'hard',
+    [{ role: 'f', text: '你下午在家里看电视呢？' }, { role: 'm', text: '没有，我在学校听老师上课呢。' }],
+    '女：你下午在家里看电视呢？\n男：没有，我在学校听老师上课呢。',
+    'Nǚ: Nǐ xiàwǔ zài jiā lǐ kàn diànshì ne? Nán: Méiyǒu, wǒ zài xuéxiào tīng lǎoshī shàngkè ne.',
+    'Donna: Stai guardando la TV a casa nel pomeriggio? Uomo: No, sono a scuola a seguire la lezione del professore.',
+    ['sleeping_bed', 'cooking_dinner', 'cinema_screen', 'office_files', 'lecture_hall'], 4,
+    '没有 smentisce la TV a casa → 在学校听老师上课.'
+  ),
+  makeL3(
+    'lg1_h15', 15, 'hard',
+    [{ role: 'm', text: '你买了新手机吗？' }, { role: 'f', text: '没有，那个手机太贵了，我买了两本中文书。' }],
+    '男：你买了新手机吗？\n女：没有，那个手机太贵了，我买了两本中文书。',
+    'Nán: Nǐ mǎi le xīn shǒujī ma? Nǚ: Méiyǒu, nàge shǒujī tài guì le, wǒ mǎi le liǎng běn Zhōngwén shū.',
+    'Uomo: Hai comprato il telefono nuovo? Donna: No, era troppo caro, ho comprato due libri di cinese.',
+    ['two_books', 'smartphone', 'clothes_shop', 'fruit_basket', 'single_cup'], 0,
+    '没有 esclude il telefono → 买了两本中文书.'
+  ),
+
+  // L4 (16–20)
+  makeL4(
+    'lg1_h16', 16, 'hard',
+    [
+      { role: 'f', text: '我买了一个面包五块，一杯牛奶八块，两个鸡蛋四块。' },
+      { role: 'n', text: '她买了多少钱的东西？' },
     ],
-    1,
-    '只有那本汉语书是我的 = soltanto 1 libro (一本) è suo; gli altri 2 sono del compagno di classe.'
+    '女：我买了一个面包五块，一杯牛奶八块，两个鸡蛋四块。\n问：她买了多少钱的东西？',
+    'Nǚ: Wǒ mǎi le yí gè miànbāo wǔ kuài, yì bēi niúnǎi bā kuài, liǎng gè jīdàn sì kuài. Wèn: Tā mǎi le duōshao qián de dōngxi?',
+    'Donna: Ho comprato un pane da 5 yuan, un latte da 8 yuan e due uova da 4 yuan. Domanda: Quanto ha speso in totale?',
+    '她买了多少钱的东西？', 'Tā mǎi le duōshao qián de dōngxi?',
+    [
+      { zh: '十三块', py: 'shísān kuài', it: '13 yuan', en: '13 yuan' },
+      { zh: '十七块', py: 'shíqī kuài', it: '17 yuan', en: '17 yuan' },
+      { zh: '二十块', py: 'èrshí kuài', it: '20 yuan', en: '20 yuan' },
+    ], 1,
+    'Calcolo esame: 5 + 8 + 4 = 17 yuan (十七块).'
+  ),
+  makeL4(
+    'lg1_h17', 17, 'hard',
+    [
+      { role: 'm', text: '现在八点半，我们九点上课，还有半个小时。' },
+      { role: 'n', text: '他们几点上课？' },
+    ],
+    '男：现在八点半，我们九点上课，还有半个小时。\n问：他们几点上课？',
+    'Nán: Xiànzài bā diǎn bàn, wǒmen jiǔ diǎn shàngkè, hái yǒu bàn gè xiǎoshí. Wèn: Tāmen jǐ diǎn shàngkè?',
+    'Uomo: Sono le 8:30, facciamo lezione alle 9:00, manca ancora mezz’ora. Domanda: A che ora hanno lezione?',
+    '他们几点上课？', 'Tāmen jǐ diǎn shàngkè?',
+    [
+      { zh: '八点半', py: 'bā diǎn bàn', it: 'Alle 8:30', en: 'At 8:30' },
+      { zh: '九点半', py: 'jiǔ diǎn bàn', it: 'Alle 9:30', en: 'At 9:30' },
+      { zh: '九点', py: 'jiǔ diǎn', it: 'Alle 9:00', en: 'At 9:00' },
+    ], 2,
+    '现在八点半 è l’ora attuale; 九点上课 è l’ora della lezione!'
+  ),
+  makeL4(
+    'lg1_h18', 18, 'hard',
+    [
+      { role: 'f', text: '哥哥不喜欢看电视，也不爱玩手机，他晚上喜欢看书。' },
+      { role: 'n', text: '哥哥晚上喜欢做什么？' },
+    ],
+    '女：哥哥不喜欢看电视，也不爱玩手机，他晚上喜欢看书。\n问：哥哥晚上喜欢做什么？',
+    'Nǚ: Gēge bù xǐhuan kàn diànshì, yě bú ài wán shǒujī, tā wǎnshang xǐhuan kànshū. Wèn: Gēge wǎnshang xǐhuan zuò shénme?',
+    'Donna: Al fratello maggiore non piace guardare la TV né stare al cellulare, la sera gli piace leggere. Domanda: Cosa gli piace fare la sera?',
+    '哥哥晚上喜欢做什么？', 'Gēge wǎnshang xǐhuan zuò shénme?',
+    [
+      { zh: '看书', py: 'kànshū', it: 'Leggere libri', en: 'Read books' },
+      { zh: '看电视', py: 'kàn diànshì', it: 'Guardare la TV', en: 'Watch TV' },
+      { zh: '玩手机', py: 'wán shǒujī', it: 'Usare il telefono', en: 'Play on phone' },
+    ], 0,
+    'Doppia negazione (不喜欢看电视, 不爱玩手机) → 喜欢看书.'
+  ),
+  makeL4(
+    'lg1_h19', 19, 'hard',
+    [
+      { role: 'm', text: '今天上午天气很好，不冷也不热，下午下雨了。' },
+      { role: 'n', text: '今天下午天气怎么样？' },
+    ],
+    '男：今天上午天气很好，不冷也不热，下午下雨了。\n问：今天下午天气怎么样？',
+    'Nán: Jīntiān shàngwǔ tiānqì hěn hǎo, bù lěng yě bú rè, xiàwǔ xiàyǔ le. Wèn: Jīntiān xiàwǔ tiānqì zěnmeyàng?',
+    'Uomo: Stamattina il tempo era bello, né freddo né caldo; nel pomeriggio ha piovuto. Domanda: Com’era il tempo oggi pomeriggio?',
+    '今天下午天气怎么样？', 'Jīntiān xiàwǔ tiānqì zěnmeyàng?',
+    [
+      { zh: '很热', py: 'hěn rè', it: 'Molto caldo', en: 'Very hot' },
+      { zh: '下雨了', py: 'xiàyǔ le', it: 'Ha piovuto', en: 'It rained' },
+      { zh: '下雪了', py: 'xiàxuě le', it: 'Ha nevicato', en: 'It snowed' },
+    ], 1,
+    'La domanda chiede 下午 (pomeriggio), non 上午 (mattina) → 下雨了.'
+  ),
+  makeL4(
+    'lg1_h20', 20, 'hard',
+    [
+      { role: 'f', text: '我们学校有二十个学生，十一个男学生，九个女学生。' },
+      { role: 'n', text: '他们学校有多少个女学生？' },
+    ],
+    '女：我们学校有二十个学生，十一个男学生，九个女学生。\n问：他们学校有多少个女学生？',
+    'Nǚ: Wǒmen xuéxiào yǒu èrshí gè xuésheng, shíyī gè nán xuésheng, jiǔ gè nǚ xuésheng. Wèn: Tāmen xuéxiào yǒu duōshao gè nǚ xuésheng?',
+    'Donna: Nella nostra scuola ci sono 20 studenti: 11 ragazzi e 9 ragazze. Domanda: Quante studentesse ci sono?',
+    '他们学校有多少个女学生？', 'Tāmen xuéxiào yǒu duōshao gè nǚ xuésheng?',
+    [
+      { zh: '九个', py: 'jiǔ gè', it: 'Nove', en: 'Nine' },
+      { zh: '十一个', py: 'shíyī gè', it: 'Undici', en: 'Eleven' },
+      { zh: '二十个', py: 'èrshí gè', it: 'Venti', en: 'Twenty' },
+    ], 0,
+    'Tre numeri nella stessa frase: 20 totale, 11 ragazzi, 9 ragazze (九个女学生).'
   ),
 ];

@@ -7,7 +7,7 @@ import type {
   ListeningGymQuestion,
   SpeechSegment,
 } from '../types';
-import { GYM_SCENE_META } from './listeningGymHsk1';
+import { GYM_SCENE_META, HSK1_GYM_SCENE_META } from './listeningGymHsk1';
 
 const DIFF_LABEL: Record<ListeningDifficulty, { label: string; speed: number }> = {
   easy: { label: 'Palestra Ascolto · Facile', speed: 0.9 },
@@ -15,8 +15,8 @@ const DIFF_LABEL: Record<ListeningDifficulty, { label: string; speed: number }> 
   hard: { label: 'Palestra Ascolto · Difficile', speed: 1.05 },
 };
 
-function sceneChoice(sceneId: ExamSceneId, isCorrect: boolean): ExamImageChoice {
-  const m = GYM_SCENE_META[sceneId];
+function sceneChoice(sceneId: ExamSceneId, isCorrect: boolean, level: HskLevel): ExamImageChoice {
+  const m = (level === 'hsk1' && HSK1_GYM_SCENE_META[sceneId]) || GYM_SCENE_META[sceneId];
   return {
     sceneId,
     captionZh: m.zh,
@@ -90,7 +90,7 @@ export function buildL1List(
 ): ListeningGymQuestion[] {
   return rows.map(
     ([id, num, segments, scriptZh, scriptPinyin, scriptIt, scenes, correctIdx, note]) => {
-      const choices = scenes.map((s, idx) => sceneChoice(s, idx === correctIdx));
+      const choices = scenes.map((s, idx) => sceneChoice(s, idx === correctIdx, level));
       const options = choices.map((c) => ({
         zh: c.captionZh,
         py: c.captionPy,
@@ -156,7 +156,7 @@ export function buildL3List(
 ): ListeningGymQuestion[] {
   return rows.map(
     ([id, num, segments, scriptZh, scriptPinyin, scriptIt, scenes, correctSceneIdx, note]) => {
-      const choices = scenes.map((s, idx) => sceneChoice(s, idx === correctSceneIdx));
+      const choices = scenes.map((s, idx) => sceneChoice(s, idx === correctSceneIdx, level));
       const correctChoice = choices[correctSceneIdx];
       const distractors = choices.filter((_, i) => i !== correctSceneIdx).slice(0, 2);
       const options: [ExamOption, ExamOption, ExamOption] = [
