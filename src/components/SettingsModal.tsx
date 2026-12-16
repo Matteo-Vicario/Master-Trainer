@@ -19,6 +19,7 @@ import type { AppLanguage, BillingCycle, PlanTier, SubscriptionState } from '../
 import {
   COMMERCIAL_MODE,
   ENABLE_PREVIEW_PLAN_SWITCHER,
+  IS_FREE_OPEN_MODE,
   PLAN_PRICING,
   PRO_FEATURE_META,
 } from '../utils/entitlements';
@@ -237,10 +238,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
             <div>
               <h2 id="settings-modal-title" className="text-lg font-extrabold text-[var(--ink)]">
-                {isEn ? 'Settings, Plan & Cloud Account' : 'Impostazioni, Piano & Account Cloud'}
+                {IS_FREE_OPEN_MODE
+                  ? isEn
+                    ? 'Settings & Cloud Account'
+                    : 'Impostazioni & Account Cloud'
+                  : isEn
+                  ? 'Settings, Plan & Cloud Account'
+                  : 'Impostazioni, Piano & Account Cloud'}
               </h2>
               <p className="text-xs text-[var(--muted)]">
-                {isEn
+                {IS_FREE_OPEN_MODE
+                  ? isEn
+                    ? 'Manage language, optional Google cloud sync, and local backups.'
+                    : 'Gestisci lingua, sincronizzazione cloud opzionale con Google e backup locali.'
+                  : isEn
                   ? 'Manage language, plan, optional Google cloud sync, and local backups.'
                   : 'Gestisci lingua, piano, sincronizzazione cloud opzionale con Google e backup locali.'}
               </p>
@@ -305,103 +316,105 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         )}
 
-        {/* Section 1: Subscription & Plan */}
-        <section className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Crown className={`h-4 w-4 ${isPro ? 'text-[var(--gold)]' : 'text-[var(--muted)]'}`} />
-              <h3 className="text-sm font-extrabold text-[var(--ink)]">1. Piano e Funzioni Pro</h3>
-            </div>
-            <span
-              className={`text-xs font-extrabold ${
-                isPro ? 'text-[var(--forest-green)]' : 'text-[var(--muted)]'
-              }`}
-            >
-              {isPro
-                ? `Piano Pro attivo (${PLAN_PRICING[subscription.billingCycle].label})`
-                : isWaitlistMode
-                ? 'Piano Free attivo • Pro in lista d’attesa'
-                : 'Piano Free attivo'}
-            </span>
-          </div>
-
-          <p className="mt-1.5 text-xs text-[var(--muted)] leading-relaxed">
-            {isPro
-              ? 'Hai accesso completo a tutte le 10 simulazioni HSK 1 & HSK 2 (500 quesiti), al Simulatore di Pronuncia Vocale e alla Sfida Rapida da 5 Minuti.'
-              : isWaitlistMode
-              ? 'Prova 1, Vocabolario, Componi Frasi, Flashcard SRS e Regole d’Oro sono subito aperti. Lascia la tua email in Lista d’attesa Pro per sbloccare subito GRATIS tutte le 10 Prove (HSK 1 & HSK 2)!'
-              : 'La Prova 1, il Vocabolario, Componi Frasi, SRS e le Regole d’Oro sono gratuiti. Passa a Pro per sbloccare Prove 2–5, Pronuncia e Sfida 5 Minuti.'}
-          </p>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {!isPro && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenPaywall();
-                }}
-                className="rounded-xl bg-[var(--hsk-red)] px-4 py-2 text-xs font-extrabold text-white hover:bg-[var(--hsk-red-dark)] cursor-pointer"
+        {/* Section 1: Subscription & Plan (hidden in free_open mode, kept in standby) */}
+        {!IS_FREE_OPEN_MODE && (
+          <section className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Crown className={`h-4 w-4 ${isPro ? 'text-[var(--gold)]' : 'text-[var(--muted)]'}`} />
+                <h3 className="text-sm font-extrabold text-[var(--ink)]">1. Piano e Funzioni Pro</h3>
+              </div>
+              <span
+                className={`text-xs font-extrabold ${
+                  isPro ? 'text-[var(--forest-green)]' : 'text-[var(--muted)]'
+                }`}
               >
-                {isWaitlistMode ? 'Sblocca Gratis le 10 Prove (Email)' : 'Scopri HSK Master Pro'}
-              </button>
-            )}
-          </div>
+                {isPro
+                  ? `Piano Pro attivo (${PLAN_PRICING[subscription.billingCycle].label})`
+                  : isWaitlistMode
+                  ? 'Piano Free attivo • Pro in lista d’attesa'
+                  : 'Piano Free attivo'}
+              </span>
+            </div>
 
-          {canSwitchPreview && (
-            <div className="mt-3 rounded-lg border border-dashed border-[#C8C0B2] bg-white p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-extrabold text-[var(--ink)]">
-                    Modalità Anteprima Pro (Solo Admin)
+            <p className="mt-1.5 text-xs text-[var(--muted)] leading-relaxed">
+              {isPro
+                ? 'Hai accesso completo a tutte le 10 simulazioni HSK 1 & HSK 2 (500 quesiti), al Simulatore di Pronuncia Vocale e alla Sfida Rapida da 5 Minuti.'
+                : isWaitlistMode
+                ? 'Prova 1, Vocabolario, Componi Frasi, Flashcard SRS e Regole d’Oro sono subito aperti. Lascia la tua email in Lista d’attesa Pro per sbloccare subito GRATIS tutte le 10 Prove (HSK 1 & HSK 2)!'
+                : 'La Prova 1, il Vocabolario, Componi Frasi, SRS e le Regole d’Oro sono gratuiti. Passa a Pro per sbloccare Prove 2–5, Pronuncia e Sfida 5 Minuti.'}
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!isPro && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenPaywall();
+                  }}
+                  className="rounded-xl bg-[var(--hsk-red)] px-4 py-2 text-xs font-extrabold text-white hover:bg-[var(--hsk-red-dark)] cursor-pointer"
+                >
+                  {isWaitlistMode ? 'Sblocca Gratis le 10 Prove (Email)' : 'Scopri HSK Master Pro'}
+                </button>
+              )}
+            </div>
+
+            {canSwitchPreview && (
+              <div className="mt-3 rounded-lg border border-dashed border-[#C8C0B2] bg-white p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-extrabold text-[var(--ink)]">
+                      Modalità Anteprima Pro (Solo Admin)
+                    </div>
+                    <div className="text-[11px] text-[var(--muted)]">
+                      Attiva o disattiva Pro localmente per testare tutte le funzioni già pronte. I
+                      visitatori pubblici vedono sempre il piano Free + Lista d’attesa.
+                    </div>
                   </div>
-                  <div className="text-[11px] text-[var(--muted)]">
-                    Attiva o disattiva Pro localmente per testare tutte le funzioni già pronte. I
-                    visitatori pubblici vedono sempre il piano Free + Lista d’attesa.
+                  <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangePreviewPlan('free');
+                        setStatusBanner({
+                          ok: true,
+                          text: 'Modalità Free attiva: Prove 2–5, Pronuncia e Sfida 5 Minuti aprono la Lista d’attesa Pro.',
+                        });
+                      }}
+                      className={`rounded-md px-3 py-1 text-xs font-extrabold cursor-pointer transition ${
+                        !isPro
+                          ? 'bg-[var(--ink)] text-white'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      Free
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangePreviewPlan('pro', 'yearly');
+                        setStatusBanner({
+                          ok: true,
+                          text: 'Modalità Pro Admin attiva: tutte le 5 simulazioni, Pronuncia e Sfida 5 Minuti sono sbloccate.',
+                        });
+                      }}
+                      className={`rounded-md px-3 py-1 text-xs font-extrabold cursor-pointer transition ${
+                        isPro
+                          ? 'bg-[var(--gold)] text-white'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      Pro
+                    </button>
                   </div>
-                </div>
-                <div className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangePreviewPlan('free');
-                      setStatusBanner({
-                        ok: true,
-                        text: 'Modalità Free attiva: Prove 2–5, Pronuncia e Sfida 5 Minuti aprono la Lista d’attesa Pro.',
-                      });
-                    }}
-                    className={`rounded-md px-3 py-1 text-xs font-extrabold cursor-pointer transition ${
-                      !isPro
-                        ? 'bg-[var(--ink)] text-white'
-                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    Free
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangePreviewPlan('pro', 'yearly');
-                      setStatusBanner({
-                        ok: true,
-                        text: 'Modalità Pro Admin attiva: tutte le 5 simulazioni, Pronuncia e Sfida 5 Minuti sono sbloccate.',
-                      });
-                    }}
-                    className={`rounded-md px-3 py-1 text-xs font-extrabold cursor-pointer transition ${
-                      isPro
-                        ? 'bg-[var(--gold)] text-white'
-                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    Pro
-                  </button>
                 </div>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        )}
 
-        {/* Section 2: Optional Cloud Account */}
+        {/* Section: Optional Cloud Account */}
         <section className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -411,7 +424,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <CloudOff className="h-4 w-4 text-[var(--slate-teal)]" />
               )}
               <h3 className="text-sm font-extrabold text-[var(--ink)]">
-                2. Account &amp; Sincronizzazione Cloud (Opzionale)
+                {IS_FREE_OPEN_MODE ? '1.' : '2.'} Account &amp; Sincronizzazione Cloud (Opzionale)
               </h3>
             </div>
             <span
@@ -497,7 +510,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-[var(--slate-teal-dark)]" />
                 <h3 className="text-sm font-extrabold text-[var(--ink)]">
-                  Pannello Admin: Lista d’attesa Pro ({waitlistEntries.length})
+                  {IS_FREE_OPEN_MODE
+                    ? `Pannello Admin: Iscritti Novità & Aggiornamenti (${waitlistEntries.length})`
+                    : `Pannello Admin: Lista d’attesa Pro (${waitlistEntries.length})`}
                 </h3>
               </div>
               <div className="flex items-center gap-1.5">
@@ -539,8 +554,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             ) : waitlistEntries.length === 0 ? (
               <div className="mt-3 rounded-lg border border-dashed border-[var(--border)] bg-white/80 p-3 text-xs text-[var(--muted)]">
-                Nessuna iscrizione alla Lista d’attesa Pro finora. Appena i visitatori lasceranno la
-                loro email, compariranno qui pronte per l’export CSV.
+                {IS_FREE_OPEN_MODE
+                  ? 'Nessun iscritto alle novità finora. Appena gli studenti lasceranno la loro email a fine esercizio, compariranno qui pronte per l’export CSV.'
+                  : 'Nessuna iscrizione alla Lista d’attesa Pro finora. Appena i visitatori lasceranno la loro email, compariranno qui pronte per l’export CSV.'}
               </div>
             ) : (
               <div className="mt-3 max-h-56 overflow-y-auto rounded-lg border border-[var(--border)] bg-white divide-y divide-[var(--border)]">
@@ -552,8 +568,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="min-w-0">
                       <div className="font-extrabold text-[var(--ink)] truncate">{entry.email}</div>
                       <div className="text-[11px] text-[var(--muted)]">
-                        {getFeatureShortLabel(entry.interestedFeature)} • Piano:{' '}
-                        <strong>{entry.preferredCycle === 'yearly' ? 'Annuale' : 'Mensile'}</strong>
+                        {IS_FREE_OPEN_MODE ? (
+                          <>
+                            Origine: <strong>{entry.sourceScreen || 'app'}</strong>
+                          </>
+                        ) : (
+                          <>
+                            {getFeatureShortLabel(entry.interestedFeature)} • Piano:{' '}
+                            <strong>{entry.preferredCycle === 'yearly' ? 'Annuale' : 'Mensile'}</strong>
+                          </>
+                        )}
                         {entry.createdAtMs && (
                           <> • {new Date(entry.createdAtMs).toLocaleDateString('it-IT')}</>
                         )}
@@ -575,10 +599,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </section>
         )}
 
-        {/* Section 3: Backup & Data Management */}
+        {/* Section: Backup & Data Management */}
         <section className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-4">
           <h3 className="text-sm font-extrabold text-[var(--ink)]">
-            3. Backup Locale &amp; Gestione Dati
+            {IS_FREE_OPEN_MODE ? '2.' : '3.'} Backup Locale &amp; Gestione Dati
           </h3>
           <p className="mt-1 text-xs text-[var(--muted)]">
             Esporta i tuoi progressi in un file JSON o ripristinali su un altro dispositivo anche

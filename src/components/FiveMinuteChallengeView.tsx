@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Flame, RotateCcw, Timer, Trophy, Volume2 } from 'lucide-react';
-import type { ExamOption, VocabItem } from '../types';
+import type { AppLanguage, ExamOption, VocabItem } from '../types';
 import type { ChallengeItem } from '../utils/challengeBuilder';
 import { getTokenPinyin } from '../data/vocabData';
 import { playExamListening2x, speakSingleText, stopAudio } from '../utils/audioEngine';
 import { PinyinText } from '../utils/toneColor';
 import { ExamImageChoiceGrid, type ExamImageChoiceItem } from './ExamSceneIllustration';
+import { UpdatesSignupBox } from './UpdatesSignupBox';
 
 interface FiveMinuteChallengeViewProps {
   items: ChallengeItem[];
@@ -15,6 +16,9 @@ interface FiveMinuteChallengeViewProps {
   showPinyin: boolean;
   toneColors: boolean;
   dailyStreak: number;
+  lang?: AppLanguage;
+  connectedEmail?: string | null;
+  onSubscribed?: (email: string) => void;
   onRecordResult: (itemId: string, isCorrect: boolean, kind: 'exam' | 'quiz' | 'sentence') => void;
   onCompleteChallenge: (correctCount: number, totalCount: number) => void;
   onRestartChallenge: () => void;
@@ -45,6 +49,9 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
   showPinyin,
   toneColors,
   dailyStreak,
+  lang = 'it',
+  connectedEmail = null,
+  onSubscribed,
   onRecordResult,
   onCompleteChallenge,
   onRestartChallenge,
@@ -322,6 +329,15 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
           >
             Torna alla Dashboard
           </button>
+        </div>
+
+        <div className="w-full">
+          <UpdatesSignupBox
+            lang={lang}
+            sourceScreen="challenge_5m_end"
+            connectedEmail={connectedEmail}
+            onSubscribed={onSubscribed}
+          />
         </div>
       </div>
     );

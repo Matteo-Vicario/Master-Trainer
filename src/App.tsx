@@ -10,6 +10,8 @@ import type {
   ExamSubPartKey,
   ExamTrackKey,
   HskLevel,
+  ListeningDifficulty,
+  ListeningSubPartKey,
   PlanTier,
   ProFeatureKey,
   SrsCardState,
@@ -25,6 +27,11 @@ import {
   getExamBankByLevel,
   getLevelExamSpec,
 } from './data/examBank';
+import {
+  LISTENING_DIFFICULTY_LIST,
+  LISTENING_DIFFICULTY_MAP,
+  getListeningGymByLevel,
+} from './data/listeningGymBank';
 import { CATEGORIES, RAW_VOCAB, getTokenPinyin } from './data/vocabData';
 import { HSK2_VOCAB } from './data/hsk2VocabData';
 import {
@@ -47,6 +54,7 @@ import {
 import {
   ENABLE_PREVIEW_PLAN_SWITCHER,
   HSK1_OPTIONAL_EMAIL_PROMPT_KEY,
+  IS_FREE_OPEN_MODE,
   IS_WAITLIST_LAUNCH,
   WAITLIST_LOCAL_KEY,
   canAccessDiagnosticReport,
@@ -87,6 +95,7 @@ import { FiveMinuteChallengeView } from './components/FiveMinuteChallengeView';
 import { PlacementTestModal } from './components/PlacementTestModal';
 import { ExamImageChoiceGrid, type ExamImageChoiceItem } from './components/ExamSceneIllustration';
 import { OfficialAudioReferenceBar } from './components/OfficialAudioReferenceBar';
+import { UpdatesSignupBox } from './components/UpdatesSignupBox';
 import {
   ChevronDown,
   ChevronUp,
@@ -104,6 +113,8 @@ const DEFAULT_STATE: AppState = {
   examTrack: 'prova1',
   examSection: 'listen',
   examSubPart: 'all',
+  listeningDifficulty: 'easy',
+  listeningSubPart: 'all',
   errorTrackFilter: 'all',
   category: 'all',
   autoAudio: true,
@@ -121,6 +132,7 @@ const DEFAULT_STATE: AppState = {
   errorIds: [],
   errorKinds: {},
   examAnswers: {},
+  listeningGymAnswers: {},
   srsCards: {},
   dailyChallenge: {
     dailyStreak: 0,
@@ -156,12 +168,26 @@ function loadInitialState(): AppState {
           : 'prova1';
       const safeSpeed: AudioSpeed =
         parsed.audioSpeed === 0.8 || parsed.audioSpeed === 1.15 ? parsed.audioSpeed : 1;
+      const safeDiff: ListeningDifficulty =
+        parsed.listeningDifficulty === 'medium' || parsed.listeningDifficulty === 'hard'
+          ? parsed.listeningDifficulty
+          : 'easy';
+      const safeListeningSubPart: ListeningSubPartKey =
+        parsed.listeningSubPart === 'L1' ||
+        parsed.listeningSubPart === 'L2' ||
+        parsed.listeningSubPart === 'L3' ||
+        parsed.listeningSubPart === 'L4'
+          ? parsed.listeningSubPart
+          : 'all';
       return {
         ...DEFAULT_STATE,
         ...parsed,
         level: safeLevel,
         audioSpeed: safeSpeed,
         examTrack: safeTrack,
+        listeningDifficulty: safeDiff,
+        listeningSubPart: safeListeningSubPart,
+        listeningGymAnswers: parsed.listeningGymAnswers || {},
         srsCards: parsed.srsCards || {},
         dailyChallenge: {
           ...DEFAULT_STATE.dailyChallenge,
@@ -293,6 +319,7 @@ export default function App() {
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalTab, setLegalTab] = useState<LegalTab>('privacy');
   const [placementModalOpen, setPlacementModalOpen] = useState(false);
+  const [listeningGymSummaryOpen, setListeningGymSummaryOpen] = useState(false);
   const [challengeItems, setChallengeItems] = useState<ChallengeItem[]>([]);
   const [resetConfirm, setResetConfirm] = useState(false);
   const resetTimerRef = useRef<number | null>(null);
@@ -498,6 +525,7 @@ export default function App() {
   }, [cloudUser]);
 
   const openPaywall = useCallback((feature: ProFeatureKey, optionalHsk1 = false) => {
+    if (IS_FREE_OPEN_MODE) return;
     stopAudio(() => setIsSpeaking2x(false));
     setPaywallFeature(feature);
     setPaywallOptionalHsk1(optionalHsk1);
@@ -535,6 +563,7 @@ export default function App() {
 
   // Level-scoped data banks & specifications (HSK 1 vs HSK 2)
   const activeExamBank = useMemo(() => getExamBankByLevel(state.level), [state.level]);
+  const activeListeningGym = useMemo(() => getListeningGymByLevel(state.level), [state.level]);
   const activeVocab = useMemo(
     () => (state.level === 'hsk2' ? HSK2_VOCAB : RAW_VOCAB),
     [state.level]
@@ -564,6 +593,14 @@ export default function App() {
   const currentPool: PoolItem[] = useMemo(() => {
     if (state.mode === 'challenge') return [];
 
+    if (state.mode === 'listening_gym') {
+      let list = activeListeningGym.filter((q) => q.difficulty === state.listeningDifficulty);
+      if (state.listeningSubPart !== 'all') {
+        list = list.filter((q) => q.subPart === state.listeningSubPart);
+      }
+      return list.map((q) => ({ ...q, _kind: 'exam' as const }));
+    }
+
     if (state.mode === 'exam') {
       let list = activeExamBank.filter((q) => q.exam === state.examTrack);
       if (state.examSection !== 'all') {
@@ -581,6 +618,12 @@ export default function App() {
         errExam = errExam.filter((q) => q.exam === state.errorTrackFilter);
       }
       const errExamItems: PoolItem[] = errExam.map((q) => ({ ...q, _kind: 'exam' as const }));
+      const errListeningGymItems: PoolItem[] =
+        state.errorTrackFilter === 'all'
+          ? activeListeningGym
+              .filter((q) => state.errorIds.includes(q.id))
+              .map((q) => ({ ...q, _kind: 'exam' as const }))
+          : [];
       const errVocabItems: PoolItem[] =
         state.errorTrackFilter === 'all'
           ? activeVocab
@@ -593,7 +636,7 @@ export default function App() {
                     : ('quiz' as const),
               }))
           : [];
-      return [...errExamItems, ...errVocabItems];
+      return [...errExamItems, ...errListeningGymItems, ...errVocabItems];
     }
 
     const baseList =
@@ -615,11 +658,14 @@ export default function App() {
     return list.map((v) => ({ ...v, _kind: kind }));
   }, [
     activeExamBank,
+    activeListeningGym,
     activeVocab,
     state.mode,
     state.examTrack,
     state.examSection,
     state.examSubPart,
+    state.listeningDifficulty,
+    state.listeningSubPart,
     state.errorTrackFilter,
     state.errorIds,
     state.errorKinds,
@@ -636,7 +682,7 @@ export default function App() {
       : currentItem
       ? state.mode === 'errors'
         ? currentItem._kind
-        : state.mode === 'exam'
+        : state.mode === 'exam' || state.mode === 'listening_gym'
         ? 'exam'
         : state.mode === 'sentence'
         ? 'sentence'
@@ -839,58 +885,63 @@ export default function App() {
         examTrack?: ExamTrackKey;
         examSection?: ExamSectionKey;
         examSubPart?: ExamSubPartKey;
+        listeningDifficulty?: ListeningDifficulty;
+        listeningSubPart?: ListeningSubPartKey;
         category?: VocabCategoryKey;
         errorTrackFilter?: ExamTrackKey | 'all';
       }
     ) => {
       const effectivePlan: PlanTier = isPro ? 'pro' : 'free';
-      if (mode === 'pronunciation' && !hasFeatureAccess(effectivePlan, 'pronunciation_lab')) {
-        openPaywall('pronunciation_lab');
-        return;
-      }
-      if (mode === 'challenge' && !hasFeatureAccess(effectivePlan, 'quick_challenge_5m')) {
-        openPaywall('quick_challenge_5m');
-        return;
-      }
-      if (mode === 'exam') {
-        const requestedTrack = opts?.examTrack ?? state.examTrack;
-        if (
-          state.level === 'hsk1' &&
-          IS_WAITLIST_LAUNCH &&
-          !isPro &&
-          !waitlistUnlocked &&
-          !hsk1EmailPromptSeen
-        ) {
-          setHsk1EmailPromptSeen(true);
-          try {
-            sessionStorage.setItem(HSK1_OPTIONAL_EMAIL_PROMPT_KEY, '1');
-          } catch {
-            // Ignore storage errors
-          }
-          setPendingExamLaunch({
-            examTrack: requestedTrack,
-            examSection: opts?.examSection,
-            examSubPart: opts?.examSubPart,
-          });
-          openPaywall('exam_prova2_5', true);
+      if (!IS_FREE_OPEN_MODE) {
+        if (mode === 'pronunciation' && !hasFeatureAccess(effectivePlan, 'pronunciation_lab')) {
+          openPaywall('pronunciation_lab');
           return;
         }
-        if (
-          requestedTrack &&
-          !canAccessTrack(effectivePlan, requestedTrack, waitlistUnlocked, state.level)
-        ) {
-          setPendingExamLaunch({
-            examTrack: requestedTrack,
-            examSection: opts?.examSection,
-            examSubPart: opts?.examSubPart,
-          });
-          openPaywall('exam_prova2_5', false);
+        if (mode === 'challenge' && !hasFeatureAccess(effectivePlan, 'quick_challenge_5m')) {
+          openPaywall('quick_challenge_5m');
           return;
+        }
+        if (mode === 'exam') {
+          const requestedTrack = opts?.examTrack ?? state.examTrack;
+          if (
+            state.level === 'hsk1' &&
+            IS_WAITLIST_LAUNCH &&
+            !isPro &&
+            !waitlistUnlocked &&
+            !hsk1EmailPromptSeen
+          ) {
+            setHsk1EmailPromptSeen(true);
+            try {
+              sessionStorage.setItem(HSK1_OPTIONAL_EMAIL_PROMPT_KEY, '1');
+            } catch {
+              // Ignore storage errors
+            }
+            setPendingExamLaunch({
+              examTrack: requestedTrack,
+              examSection: opts?.examSection,
+              examSubPart: opts?.examSubPart,
+            });
+            openPaywall('exam_prova2_5', true);
+            return;
+          }
+          if (
+            requestedTrack &&
+            !canAccessTrack(effectivePlan, requestedTrack, waitlistUnlocked, state.level)
+          ) {
+            setPendingExamLaunch({
+              examTrack: requestedTrack,
+              examSection: opts?.examSection,
+              examSubPart: opts?.examSubPart,
+            });
+            openPaywall('exam_prova2_5', false);
+            return;
+          }
         }
       }
 
       stopAudio(() => setIsSpeaking2x(false));
       setCurrentIndex(0);
+      setListeningGymSummaryOpen(false);
 
       if (mode === 'challenge') {
         startAdaptiveChallenge();
@@ -906,6 +957,11 @@ export default function App() {
         const safeTrack = canAccessTrack(effectivePlan, candidateTrack, waitlistUnlocked, prev.level)
           ? candidateTrack
           : 'prova1';
+        const nextDiff = opts?.listeningDifficulty ?? prev.listeningDifficulty;
+        const nextSpeed: AudioSpeed =
+          mode === 'listening_gym' && opts?.listeningDifficulty
+            ? LISTENING_DIFFICULTY_MAP[opts.listeningDifficulty].recommendedSpeed
+            : prev.audioSpeed;
         return {
           ...prev,
           screen: 'training',
@@ -913,6 +969,10 @@ export default function App() {
           examTrack: safeTrack,
           examSection: opts?.examSection ?? prev.examSection,
           examSubPart: opts?.examSubPart ?? (opts?.examSection ? 'all' : prev.examSubPart),
+          listeningDifficulty: nextDiff,
+          listeningSubPart:
+            opts?.listeningSubPart ?? (opts?.listeningDifficulty ? 'all' : prev.listeningSubPart),
+          audioSpeed: nextSpeed,
           category: opts?.category ?? prev.category,
           errorTrackFilter:
             mode === 'errors' ? opts?.errorTrackFilter ?? 'all' : prev.errorTrackFilter,
@@ -1018,6 +1078,7 @@ export default function App() {
   const updateProgressStats = useCallback(
     (itemId: string, isCorrect: boolean, errType: 'exam' | 'quiz' | 'sentence') => {
       setState((prev) => {
+        const isListeningGymItem = itemId.startsWith('lg1_') || itemId.startsWith('lg2_');
         const nextStreak = isCorrect ? prev.streak + 1 : 0;
         const deltaScore = isCorrect
           ? (errType === 'sentence' ? 15 : 10) + Math.min(nextStreak * 2, 20)
@@ -1036,9 +1097,12 @@ export default function App() {
           nextErrorKinds[itemId] = errType;
         }
         const nextExamAnswers =
-          errType === 'exam'
+          errType === 'exam' && !isListeningGymItem
             ? { ...prev.examAnswers, [itemId]: { isCorrect } }
             : prev.examAnswers;
+        const nextListeningGymAnswers = isListeningGymItem
+          ? { ...prev.listeningGymAnswers, [itemId]: { isCorrect } }
+          : prev.listeningGymAnswers;
 
         return {
           ...prev,
@@ -1050,6 +1114,7 @@ export default function App() {
           errorIds: nextErrors,
           errorKinds: nextErrorKinds,
           examAnswers: nextExamAnswers,
+          listeningGymAnswers: nextListeningGymAnswers,
         };
       });
     },
@@ -1252,12 +1317,17 @@ export default function App() {
 
   const goNext = useCallback(() => {
     if (currentPool.length === 0) return;
+    if (state.mode === 'listening_gym' && safeIndex >= currentPool.length - 1) {
+      stopAudio(() => setIsSpeaking2x(false));
+      setListeningGymSummaryOpen(true);
+      return;
+    }
     if (state.mode === 'errors') {
       setCurrentIndex((prev) => (currentPool.length <= 1 ? 0 : prev % currentPool.length));
     } else {
       setCurrentIndex((prev) => (prev + 1) % currentPool.length);
     }
-  }, [currentPool.length, state.mode]);
+  }, [currentPool.length, safeIndex, state.mode]);
 
   const goPrev = useCallback(() => {
     setCurrentIndex((prev) => (prev > 0 ? prev - 1 : 0));
@@ -1270,6 +1340,7 @@ export default function App() {
       setTimerRunning(false);
       setTimerSeconds(levelSpec.fullMinutes * 60);
       setCurrentIndex(0);
+      setListeningGymSummaryOpen(false);
       setState((prev) => ({
         ...prev,
         score: 0,
@@ -1280,6 +1351,7 @@ export default function App() {
         errorIds: [],
         errorKinds: {},
         examAnswers: {},
+        listeningGymAnswers: {},
       }));
     } else {
       setResetConfirm(true);
@@ -1479,6 +1551,7 @@ export default function App() {
           errorIds: [],
           errorKinds: {},
           examAnswers: {},
+          listeningGymAnswers: {},
           srsCards: {},
           dailyChallenge: { ...DEFAULT_STATE.dailyChallenge },
         }));
@@ -1646,10 +1719,67 @@ export default function App() {
   const levelErrorIds = useMemo(() => {
     const validIds = new Set<string>([
       ...activeExamBank.map((q) => q.id),
+      ...activeListeningGym.map((q) => q.id),
       ...activeVocab.map((v) => v.id),
     ]);
     return state.errorIds.filter((id) => validIds.has(id));
-  }, [activeExamBank, activeVocab, state.errorIds]);
+  }, [activeExamBank, activeListeningGym, activeVocab, state.errorIds]);
+
+  // Listening Gym computed stats per difficulty & active difficulty
+  const listeningGymStats = useMemo(() => {
+    const perDifficulty = LISTENING_DIFFICULTY_LIST.map((meta) => {
+      const qs = activeListeningGym.filter((q) => q.difficulty === meta.key);
+      const answered = qs.filter((q) => Boolean(state.listeningGymAnswers[q.id]));
+      const ok = qs.filter((q) => state.listeningGymAnswers[q.id]?.isCorrect).length;
+      return {
+        ...meta,
+        total: qs.length,
+        answeredCount: answered.length,
+        correctCount: ok,
+        accuracyPct: answered.length > 0 ? Math.round((ok / answered.length) * 100) : 0,
+      };
+    });
+
+    const activeSetQuestions = activeListeningGym.filter(
+      (q) => q.difficulty === state.listeningDifficulty
+    );
+    const answeredInSet = activeSetQuestions.filter((q) =>
+      Boolean(state.listeningGymAnswers[q.id])
+    ).length;
+    const correctInSet = activeSetQuestions.filter(
+      (q) => state.listeningGymAnswers[q.id]?.isCorrect
+    ).length;
+    const accuracyInSet =
+      answeredInSet > 0 ? Math.round((correctInSet / answeredInSet) * 100) : 0;
+
+    const perSubPart = (['L1', 'L2', 'L3', 'L4'] as const).map((sp) => {
+      const items = activeSetQuestions.filter((q) => q.subPart === sp);
+      const done = items.filter((q) => Boolean(state.listeningGymAnswers[q.id])).length;
+      const ok = items.filter((q) => state.listeningGymAnswers[q.id]?.isCorrect).length;
+      return {
+        subPart: sp,
+        total: items.length,
+        done,
+        ok,
+        pct: items.length > 0 ? Math.round((ok / items.length) * 100) : 0,
+      };
+    });
+
+    const totalAnsweredAll = activeListeningGym.filter((q) =>
+      Boolean(state.listeningGymAnswers[q.id])
+    ).length;
+
+    return {
+      perDifficulty,
+      activeSetQuestions,
+      answeredInSet,
+      correctInSet,
+      accuracyInSet,
+      perSubPart,
+      totalAnsweredAll,
+      totalPossibleAll: activeListeningGym.length,
+    };
+  }, [activeListeningGym, state.listeningDifficulty, state.listeningGymAnswers]);
 
   const readinessStats = useMemo(() => {
     const masteredSet = new Set(state.masteredIds);
@@ -1704,10 +1834,15 @@ export default function App() {
 
   const completedInPool = useMemo(() => {
     return currentPool.filter((item) => {
-      if (item._kind === 'exam') return Boolean(state.examAnswers[item.id]?.isCorrect);
+      if (item._kind === 'exam') {
+        const isLg = item.id.startsWith('lg1_') || item.id.startsWith('lg2_');
+        return isLg
+          ? Boolean(state.listeningGymAnswers[item.id]?.isCorrect)
+          : Boolean(state.examAnswers[item.id]?.isCorrect);
+      }
       return state.masteredIds.includes(item.id);
     }).length;
-  }, [currentPool, state.examAnswers, state.masteredIds]);
+  }, [currentPool, state.examAnswers, state.listeningGymAnswers, state.masteredIds]);
 
   const srsDueInfo = useMemo(
     () => countSrsDueToday(activeVocab, state.srsCards),
@@ -1886,6 +2021,18 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => {
+                              launchActivity('listening_gym');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${
+                              state.mode === 'listening_gym' ? 'active-teal' : ''
+                            }`}
+                          >
+                            🎧 {lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
                               launchActivity('exam', { examSection: 'listen' });
                               setMobileHeaderOpen(false);
                             }}
@@ -1959,7 +2106,7 @@ export default function App() {
                               state.mode === 'pronunciation' ? 'active-teal' : ''
                             }`}
                           >
-                            {isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
+                            {IS_FREE_OPEN_MODE || isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
                           </button>
                           <button
                             type="button"
@@ -1969,7 +2116,9 @@ export default function App() {
                             }}
                             className={`qswitch-btn ${state.mode === 'challenge' ? 'active' : ''}`}
                           >
-                            {isPro ? `⚡ ${ui.navChallenge}` : `🔒 ${ui.navChallenge}`}
+                            {IS_FREE_OPEN_MODE || isPro
+                              ? `⚡ ${ui.navChallenge}`
+                              : `🔒 ${ui.navChallenge}`}
                           </button>
                           <button
                             type="button"
@@ -2091,8 +2240,12 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Row 4: Utilities (Rules, IT/EN, Unlock/Pro, Settings) */}
-                    <div className="pt-2.5 border-t border-[var(--border)]/70 grid grid-cols-2 gap-1.5">
+                    {/* Row 4: Utilities (Rules, IT/EN, Settings) */}
+                    <div
+                      className={`pt-2.5 border-t border-[var(--border)]/70 grid gap-1.5 ${
+                        IS_FREE_OPEN_MODE ? 'grid-cols-3' : 'grid-cols-2'
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => {
@@ -2119,33 +2272,35 @@ export default function App() {
                         </span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileHeaderOpen(false);
-                          if (isPro) {
-                            setSettingsOpen(true);
-                          } else {
-                            openPaywall('exam_prova2_5');
-                          }
-                        }}
-                        className={`toggle-btn justify-center ${
-                          isPro ? 'active-gold' : waitlistUnlocked ? 'active-teal' : 'active-red'
-                        }`}
-                      >
-                        <span>{isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}</span>
-                        <span>
-                          {isPro
-                            ? 'PRO'
-                            : waitlistUnlocked
-                            ? lang === 'en'
-                              ? '10 Free'
-                              : '10 Gratis'
-                            : lang === 'en'
-                            ? 'Free 10 Tests'
-                            : 'Sblocca 10'}
-                        </span>
-                      </button>
+                      {!IS_FREE_OPEN_MODE && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileHeaderOpen(false);
+                            if (isPro) {
+                              setSettingsOpen(true);
+                            } else {
+                              openPaywall('exam_prova2_5');
+                            }
+                          }}
+                          className={`toggle-btn justify-center ${
+                            isPro ? 'active-gold' : waitlistUnlocked ? 'active-teal' : 'active-red'
+                          }`}
+                        >
+                          <span>{isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}</span>
+                          <span>
+                            {isPro
+                              ? 'PRO'
+                              : waitlistUnlocked
+                              ? lang === 'en'
+                                ? '10 Free'
+                                : '10 Gratis'
+                              : lang === 'en'
+                              ? 'Free 10 Tests'
+                              : 'Sblocca 10'}
+                          </span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -2387,39 +2542,41 @@ export default function App() {
                 <span>Mobile</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => (isPro ? setSettingsOpen(true) : openPaywall('exam_prova2_5'))}
-                className={`toggle-btn ${
-                  isPro ? 'active-gold' : waitlistUnlocked ? 'active-teal' : 'active-red'
-                }`}
-                title={
-                  isPro
-                    ? ui.proActive
-                    : waitlistUnlocked
-                    ? lang === 'en'
-                      ? 'All 10 tests unlocked via Waitlist'
-                      : 'Tutte le 10 Prove sbloccate gratis'
-                    : IS_WAITLIST_LAUNCH
-                    ? ui.proWaitlist
-                    : ui.upgradePro
-                }
-              >
-                <span>{isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}</span>
-                <span>
-                  {isPro
-                    ? 'PRO'
-                    : waitlistUnlocked
-                    ? lang === 'en'
-                      ? '10 Tests Free'
-                      : '10 Prove Gratis'
-                    : IS_WAITLIST_LAUNCH
-                    ? lang === 'en'
-                      ? 'Free 10 Tests'
-                      : 'Sblocca 10 Prove'
-                    : ui.upgradePro}
-                </span>
-              </button>
+              {!IS_FREE_OPEN_MODE && (
+                <button
+                  type="button"
+                  onClick={() => (isPro ? setSettingsOpen(true) : openPaywall('exam_prova2_5'))}
+                  className={`toggle-btn ${
+                    isPro ? 'active-gold' : waitlistUnlocked ? 'active-teal' : 'active-red'
+                  }`}
+                  title={
+                    isPro
+                      ? ui.proActive
+                      : waitlistUnlocked
+                      ? lang === 'en'
+                        ? 'All 10 tests unlocked via Waitlist'
+                        : 'Tutte le 10 Prove sbloccate gratis'
+                      : IS_WAITLIST_LAUNCH
+                      ? ui.proWaitlist
+                      : ui.upgradePro
+                  }
+                >
+                  <span>{isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}</span>
+                  <span>
+                    {isPro
+                      ? 'PRO'
+                      : waitlistUnlocked
+                      ? lang === 'en'
+                        ? '10 Tests Free'
+                        : '10 Prove Gratis'
+                      : IS_WAITLIST_LAUNCH
+                      ? lang === 'en'
+                        ? 'Free 10 Tests'
+                        : 'Sblocca 10 Prove'
+                      : ui.upgradePro}
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -2589,6 +2746,94 @@ export default function App() {
               </div>
             </section>
 
+            {/* NEW: PALESTRA SOLO ASCOLTO (60 ESERCIZI PER LIVELLO: FACILE / MEDIO / DIFFICILE) */}
+            <section
+              className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+                isMobileView ? 'p-4' : 'p-5 sm:p-6'
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
+                    {lang === 'en'
+                      ? `Dedicated Audio Lab · ${levelSpec.label}`
+                      : `Nuovo · Palestra Solo Ascolto ${levelSpec.label}`}
+                  </div>
+                  <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)]">
+                    🎧{' '}
+                    {lang === 'en'
+                      ? 'Listening Gym · 3 Difficulty Levels'
+                      : 'Allenamento Solo Ascolto · 3 Livelli di Difficoltà'}
+                  </h3>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    {lang === 'en'
+                      ? '60 brand-new listening drills per HSK level across all 4 official exam formats (3 images, short phrases, 5-image dialogues & questions).'
+                      : '60 esercizi di ascolto inediti per livello, in tutti e 4 i formati ufficiali dell’esame (3 immagini, frasi brevi, dialoghi 5 immagini e domande).'}
+                  </p>
+                </div>
+                <span className="text-xs font-extrabold text-[var(--slate-teal-dark)] tabular-nums">
+                  {listeningGymStats.totalAnsweredAll}/{listeningGymStats.totalPossibleAll}{' '}
+                  {lang === 'en' ? 'completed' : 'svolti'}
+                </span>
+              </div>
+
+              <div
+                className={`mt-4 grid gap-3 ${
+                  isMobileView ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'
+                }`}
+              >
+                {listeningGymStats.perDifficulty.map((tier) => (
+                  <button
+                    key={tier.key}
+                    type="button"
+                    onClick={() =>
+                      launchActivity('listening_gym', {
+                        listeningDifficulty: tier.key,
+                        listeningSubPart: 'all',
+                      })
+                    }
+                    className="rounded-xl border p-3.5 text-left transition hover:shadow-sm cursor-pointer flex flex-col justify-between gap-2"
+                    style={{
+                      backgroundColor: tier.accentBg,
+                      borderColor: tier.accentBorder,
+                    }}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="text-sm font-extrabold"
+                          style={{ color: tier.badgeColor }}
+                        >
+                          {tier.key === 'easy'
+                            ? '🟢'
+                            : tier.key === 'medium'
+                            ? '🟡'
+                            : '🔴'}{' '}
+                          {lang === 'en' ? tier.labelEn : tier.labelIt}
+                        </span>
+                        <span className="text-[11px] font-extrabold text-[var(--ink)] tabular-nums">
+                          {tier.speedLabel}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-[var(--ink)]/80 leading-snug">
+                        {lang === 'en' ? tier.shortDescEn : tier.shortDescIt}
+                      </p>
+                    </div>
+                    <div className="pt-2 border-t border-black/10 flex items-center justify-between text-xs font-extrabold tabular-nums">
+                      <span className="text-[var(--ink)]">
+                        {tier.answeredCount}/{tier.total}{' '}
+                        {lang === 'en' ? 'done' : 'svolti'}
+                        {tier.answeredCount > 0 ? ` · ${tier.accuracyPct}%` : ''}
+                      </span>
+                      <span style={{ color: tier.badgeColor }}>
+                        {lang === 'en' ? 'Start →' : 'Inizia →'}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
             {/* TWO DOMINANT PILLAR CARDS */}
             <div
               className={
@@ -2682,12 +2927,16 @@ export default function App() {
                       </span>
                       <span
                         className={
-                          state.level === 'hsk1' || isPro || waitlistUnlocked
+                          IS_FREE_OPEN_MODE || state.level === 'hsk1' || isPro || waitlistUnlocked
                             ? 'text-[var(--forest-green)]'
                             : ''
                         }
                       >
-                        {state.level === 'hsk1'
+                        {IS_FREE_OPEN_MODE
+                          ? lang === 'en'
+                            ? 'All 5 Tests Open ✓'
+                            : 'Tutte e 5 Aperte ✓'
+                          : state.level === 'hsk1'
                           ? lang === 'en'
                             ? 'All 5 Tests Free ✓'
                             : 'Tutte e 5 Gratis ✓'
@@ -2727,33 +2976,35 @@ export default function App() {
                                 <span className="text-sm font-extrabold text-[var(--ink)]">
                                   {trackLoc.short}
                                 </span>
-                                <span
-                                  className={`text-[11px] font-extrabold ${
-                                    state.level === 'hsk1' ||
-                                    tr.key === 'prova1' ||
-                                    (unlocked && !isPro)
-                                      ? 'text-[var(--forest-green)]'
+                                {!IS_FREE_OPEN_MODE && (
+                                  <span
+                                    className={`text-[11px] font-extrabold ${
+                                      state.level === 'hsk1' ||
+                                      tr.key === 'prova1' ||
+                                      (unlocked && !isPro)
+                                        ? 'text-[var(--forest-green)]'
+                                        : unlocked
+                                        ? 'text-[var(--gold)]'
+                                        : IS_WAITLIST_LAUNCH
+                                        ? 'text-[var(--slate-teal-dark)]'
+                                        : 'text-[var(--muted)]'
+                                    }`}
+                                  >
+                                    {state.level === 'hsk1' || tr.key === 'prova1'
+                                      ? 'Free'
+                                      : isPro
+                                      ? 'Pro'
                                       : unlocked
-                                      ? 'text-[var(--gold)]'
+                                      ? lang === 'en'
+                                        ? 'Free ✓'
+                                        : 'Gratis ✓'
                                       : IS_WAITLIST_LAUNCH
-                                      ? 'text-[var(--slate-teal-dark)]'
-                                      : 'text-[var(--muted)]'
-                                  }`}
-                                >
-                                  {state.level === 'hsk1' || tr.key === 'prova1'
-                                    ? 'Free'
-                                    : isPro
-                                    ? 'Pro'
-                                    : unlocked
-                                    ? lang === 'en'
-                                      ? 'Free ✓'
-                                      : 'Gratis ✓'
-                                    : IS_WAITLIST_LAUNCH
-                                    ? lang === 'en'
-                                      ? '✉️ Free w/ Email'
-                                      : '✉️ Gratis (Email)'
-                                    : '🔒 Pro'}
-                                </span>
+                                      ? lang === 'en'
+                                        ? '✉️ Free w/ Email'
+                                        : '✉️ Gratis (Email)'
+                                      : '🔒 Pro'}
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[11px] text-[var(--muted)] tabular-nums">
                                 {tr.answeredCount}/{tr.totalCount}{' '}
@@ -2999,8 +3250,18 @@ export default function App() {
                           </div>
                         </div>
                       </div>
-                      <span className="text-xs font-extrabold text-[var(--muted)] shrink-0">
-                        {isPro ? (lang === 'en' ? 'PRO →' : 'PRO →') : '🔒 Pro'}
+                      <span
+                        className={`text-xs font-extrabold shrink-0 ${
+                          IS_FREE_OPEN_MODE ? 'text-[var(--slate-teal-dark)]' : 'text-[var(--muted)]'
+                        }`}
+                      >
+                        {IS_FREE_OPEN_MODE
+                          ? lang === 'en'
+                            ? 'Open →'
+                            : 'Apri →'
+                          : isPro
+                          ? 'PRO →'
+                          : '🔒 Pro'}
                       </span>
                     </button>
 
@@ -3026,8 +3287,18 @@ export default function App() {
                           </div>
                         </div>
                       </div>
-                      <span className="text-xs font-extrabold text-[var(--muted)] shrink-0">
-                        {isPro ? (lang === 'en' ? 'PRO →' : 'PRO →') : '🔒 Pro'}
+                      <span
+                        className={`text-xs font-extrabold shrink-0 ${
+                          IS_FREE_OPEN_MODE ? 'text-[var(--hsk-red)]' : 'text-[var(--muted)]'
+                        }`}
+                      >
+                        {IS_FREE_OPEN_MODE
+                          ? lang === 'en'
+                            ? 'Start →'
+                            : 'Inizia →'
+                          : isPro
+                          ? 'PRO →'
+                          : '🔒 Pro'}
                       </span>
                     </button>
                   </div>
@@ -3049,6 +3320,15 @@ export default function App() {
                   </button>
 
                   <div className="quick-switch-row">
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('listening_gym')}
+                      className={`qswitch-btn ${
+                        state.mode === 'listening_gym' ? 'active-teal' : ''
+                      }`}
+                    >
+                      🎧 {lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => launchActivity('exam', { examSection: 'listen' })}
@@ -3102,14 +3382,16 @@ export default function App() {
                       onClick={() => launchActivity('pronunciation')}
                       className={`qswitch-btn ${state.mode === 'pronunciation' ? 'active-teal' : ''}`}
                     >
-                      {isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
+                      {IS_FREE_OPEN_MODE || isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
                     </button>
                     <button
                       type="button"
                       onClick={() => launchActivity('challenge')}
                       className={`qswitch-btn ${state.mode === 'challenge' ? 'active' : ''}`}
                     >
-                      {isPro ? `⚡ ${ui.navChallenge}` : `🔒 ${ui.navChallenge}`}
+                      {IS_FREE_OPEN_MODE || isPro
+                        ? `⚡ ${ui.navChallenge}`
+                        : `🔒 ${ui.navChallenge}`}
                     </button>
                     <button
                       type="button"
@@ -3134,7 +3416,15 @@ export default function App() {
                   >
                     <div className="min-w-0 text-left">
                       <div className="text-xs font-extrabold text-[var(--ink)] truncate">
-                        {state.mode === 'exam'
+                        {state.mode === 'listening_gym'
+                          ? `🎧 ${
+                              lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'
+                            } · ${
+                              lang === 'en'
+                                ? LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelEn
+                                : LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelIt
+                            }`
+                          : state.mode === 'exam'
                           ? `${getTrackInfo(lang, state.examTrack).short} · ${getSectionLabel(
                               lang,
                               state.examSection,
@@ -3143,7 +3433,9 @@ export default function App() {
                           : `${getCategoryLabelLocalized(lang, state.category)}`}
                       </div>
                       <div className="text-[11px] font-bold text-[var(--muted)] tabular-nums">
-                        {state.mode === 'exam'
+                        {state.mode === 'listening_gym'
+                          ? `${listeningGymStats.answeredInSet}/20 · ${listeningGymStats.accuracyInSet}%`
+                          : state.mode === 'exam'
                           ? `${trackScoreboard.answeredInTrack}/${levelSpec.totalQuestions} · ${trackScoreboard.totalPts}/200 pt`
                           : `${currentPool.length} ${lang === 'en' ? 'items' : 'elementi'}`}
                       </div>
@@ -3154,6 +3446,10 @@ export default function App() {
                           ? lang === 'en'
                             ? 'Hide'
                             : 'Chiudi'
+                          : state.mode === 'listening_gym'
+                          ? lang === 'en'
+                            ? 'Levels & Grid'
+                            : 'Livelli & Griglia'
                           : lang === 'en'
                           ? 'Tests & Grid'
                           : 'Prove & Griglia'}
@@ -3164,7 +3460,217 @@ export default function App() {
                 )}
 
                 {(!isMobileView || mobileFiltersOpen) &&
-                  (state.mode === 'exam' ? (
+                  (state.mode === 'listening_gym' ? (
+                  <div className={isMobileView ? 'mt-3 pt-3 border-t border-[var(--border)]/70' : ''}>
+                    <div className="filter-header">
+                      <span>
+                        {lang === 'en'
+                          ? `🎧 ${levelSpec.label} Listening Gym — Choose Difficulty`
+                          : `🎧 Palestra Solo Ascolto ${levelSpec.label} — Scegli Difficoltà`}
+                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => setListeningGymSummaryOpen((prev) => !prev)}
+                          className="toggle-btn active-teal"
+                          style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                        >
+                          <span>📊</span>
+                          <span>
+                            {listeningGymSummaryOpen
+                              ? lang === 'en'
+                                ? 'Back to Drills'
+                                : 'Torna agli Esercizi'
+                              : lang === 'en'
+                              ? 'Set Summary'
+                              : 'Riepilogo Set'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const setIds = new Set(
+                              listeningGymStats.activeSetQuestions.map((q) => q.id)
+                            );
+                            setCurrentIndex(0);
+                            setListeningGymSummaryOpen(false);
+                            setState((prev) => {
+                              const nextAnswers = { ...prev.listeningGymAnswers };
+                              for (const id of setIds) delete nextAnswers[id];
+                              return { ...prev, listeningGymAnswers: nextAnswers };
+                            });
+                          }}
+                          className="reset-link"
+                        >
+                          {lang === 'en' ? 'Reset set' : 'Azzera questo set'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="pill-row mb-2.5">
+                      {listeningGymStats.perDifficulty.map((tier) => (
+                        <button
+                          key={tier.key}
+                          type="button"
+                          onClick={() =>
+                            launchActivity('listening_gym', {
+                              listeningDifficulty: tier.key,
+                              listeningSubPart: 'all',
+                            })
+                          }
+                          className={`filter-pill ${
+                            state.listeningDifficulty === tier.key
+                              ? tier.key === 'hard'
+                                ? 'active-red'
+                                : tier.key === 'medium'
+                                ? 'active-gold'
+                                : 'active-teal'
+                              : ''
+                          }`}
+                        >
+                          <span>
+                            {tier.key === 'easy'
+                              ? '🟢'
+                              : tier.key === 'medium'
+                              ? '🟡'
+                              : '🔴'}{' '}
+                            {lang === 'en' ? tier.labelEn : tier.labelIt} ({tier.speedLabel})
+                          </span>
+                          <span className="pill-num">
+                            {tier.answeredCount}/{tier.total}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div
+                      className="filter-header"
+                      style={{
+                        marginTop: '10px',
+                        paddingTop: '10px',
+                        borderTop: '1px dashed var(--border)',
+                      }}
+                    >
+                      <span>
+                        {lang === 'en'
+                          ? 'Filter by Official Exam Listening Format'
+                          : 'Filtra per Formato d’Esame (L1–L4)'}
+                      </span>
+                    </div>
+
+                    <div className="pill-row mb-2">
+                      {(
+                        [
+                          {
+                            key: 'all' as ListeningSubPartKey,
+                            labelIt: 'Tutti i formati (20)',
+                            labelEn: 'All formats (20)',
+                          },
+                          {
+                            key: 'L1' as ListeningSubPartKey,
+                            labelIt: 'L1 · 3 Immagini (5)',
+                            labelEn: 'L1 · 3 Images (5)',
+                          },
+                          {
+                            key: 'L2' as ListeningSubPartKey,
+                            labelIt: 'L2 · Frase → A/B/C (5)',
+                            labelEn: 'L2 · Phrase → A/B/C (5)',
+                          },
+                          {
+                            key: 'L3' as ListeningSubPartKey,
+                            labelIt: 'L3 · Dialogo → 5 Immagini (5)',
+                            labelEn: 'L3 · Dialogue → 5 Images (5)',
+                          },
+                          {
+                            key: 'L4' as ListeningSubPartKey,
+                            labelIt: 'L4 · Dialogo + Domanda (5)',
+                            labelEn: 'L4 · Dialogue + Question (5)',
+                          },
+                        ] as const
+                      ).map((fp) => (
+                        <button
+                          key={fp.key}
+                          type="button"
+                          onClick={() => {
+                            setCurrentIndex(0);
+                            setListeningGymSummaryOpen(false);
+                            setState((prev) => ({ ...prev, listeningSubPart: fp.key }));
+                          }}
+                          className={`filter-pill ${
+                            state.listeningSubPart === fp.key ? 'active-gold' : ''
+                          }`}
+                        >
+                          {lang === 'en' ? fp.labelEn : fp.labelIt}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* 20-CELL LISTENING GYM NAVIGATOR */}
+                    <div className="exam-dashboard">
+                      <div className="score-summary-bar">
+                        <div className="score-chips">
+                          <span className="s-chip">
+                            🎧 {lang === 'en' ? 'Answered' : 'Svolti'}:{' '}
+                            {listeningGymStats.answeredInSet} / 20
+                          </span>
+                          <span
+                            className={`s-chip ${
+                              listeningGymStats.answeredInSet > 0
+                                ? listeningGymStats.accuracyInSet >= 60
+                                  ? 'pass'
+                                  : 'fail'
+                                : ''
+                            }`}
+                          >
+                            ✓ {lang === 'en' ? 'Accuracy' : 'Precisione'}:{' '}
+                            {listeningGymStats.correctInSet}/{listeningGymStats.answeredInSet} (
+                            {listeningGymStats.accuracyInSet}%)
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-bold text-[var(--muted)]">
+                          {ui.jumpPrompt}
+                        </span>
+                      </div>
+
+                      <div className="q-grid-40">
+                        {listeningGymStats.activeSetQuestions.map((q) => {
+                          const ans = state.listeningGymAnswers[q.id];
+                          const isCurrent = !listeningGymSummaryOpen && currentItem?.id === q.id;
+                          const cellClass = [
+                            'q-cell',
+                            ans ? (ans.isCorrect ? 'ok' : 'err') : '',
+                            isCurrent ? 'current' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ');
+                          return (
+                            <button
+                              key={q.id}
+                              type="button"
+                              className={cellClass}
+                              title={`Q${q.num} (${q.subPart})`}
+                              onClick={() => {
+                                setListeningGymSummaryOpen(false);
+                                const idx = currentPool.findIndex((it) => it.id === q.id);
+                                if (idx !== -1) {
+                                  setCurrentIndex(idx);
+                                } else {
+                                  setState((prev) => ({ ...prev, listeningSubPart: 'all' }));
+                                  const fullIdx = listeningGymStats.activeSetQuestions.findIndex(
+                                    (item) => item.id === q.id
+                                  );
+                                  if (fullIdx !== -1) setCurrentIndex(fullIdx);
+                                }
+                              }}
+                            >
+                              {q.num}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ) : state.mode === 'exam' ? (
                   <div className={isMobileView ? 'mt-3 pt-3 border-t border-[var(--border)]/70' : ''}>
                     <div className="filter-header">
                       <span>{ui.selectTestHeader}</span>
@@ -3454,6 +3960,12 @@ export default function App() {
                       ? lang === 'en'
                         ? '5-Minute Quick Challenge'
                         : 'Sfida Rapida 5 Minuti'
+                      : state.mode === 'listening_gym'
+                      ? `🎧 ${lang === 'en' ? 'Listening' : 'Ascolto'} · ${
+                          lang === 'en'
+                            ? LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelEn
+                            : LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelIt
+                        }`
                       : !currentItem
                       ? ui.errorsTitle
                       : currentItem._kind === 'exam'
@@ -3469,6 +3981,12 @@ export default function App() {
                       ? lang === 'en'
                         ? '0 items'
                         : '0 elementi'
+                      : state.mode === 'listening_gym' && currentItem._kind === 'exam'
+                      ? `Q${currentItem.num} / 20 • ${getSubPartDesc(
+                          lang,
+                          currentItem.subPart,
+                          state.level
+                        )}`
                       : currentItem._kind === 'exam'
                       ? `Q${currentItem.num} / ${levelSpec.totalQuestions} • ${getSubPartDesc(
                           lang,
@@ -3520,12 +4038,158 @@ export default function App() {
                     showPinyin={state.showPinyin}
                     toneColors={state.toneColors}
                     dailyStreak={state.dailyChallenge.dailyStreak}
+                    lang={lang}
+                    connectedEmail={cloudUser?.email ?? null}
+                    onSubscribed={setWaitlistEmail}
                     onRecordResult={updateProgressStats}
                     onCompleteChallenge={(okCnt) => handleCompleteChallenge(okCnt)}
                     onRestartChallenge={startAdaptiveChallenge}
                     onReviewErrors={() => launchActivity('errors', { errorTrackFilter: 'all' })}
                     onBackDashboard={openDashboard}
                   />
+                </div>
+              ) : state.mode === 'listening_gym' && listeningGymSummaryOpen ? (
+                <div className="workspace-body">
+                  <div className="w-full max-w-[680px] py-2 flex flex-col gap-4">
+                    <div className="text-center">
+                      <div className="text-3xl">🎧</div>
+                      <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
+                        {lang === 'en'
+                          ? `${levelSpec.label} Listening Gym · ${
+                              LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelEn
+                            }`
+                          : `Riepilogo Palestra Ascolto ${levelSpec.label} · ${
+                              LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelIt
+                            }`}
+                      </h2>
+                      <p className="mt-1 text-xs sm:text-sm text-[var(--muted)]">
+                        {lang === 'en'
+                          ? 'Breakdown of your listening performance across all 4 official exam formats.'
+                          : 'Riepilogo della tua precisione sui 4 formati ufficiali di ascolto.'}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-center">
+                        <div className="text-[11px] font-bold uppercase text-[var(--muted)]">
+                          {lang === 'en' ? 'Completed' : 'Svolti'}
+                        </div>
+                        <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--ink)]">
+                          {listeningGymStats.answeredInSet}/20
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-center">
+                        <div className="text-[11px] font-bold uppercase text-[var(--muted)]">
+                          {lang === 'en' ? 'Correct' : 'Corrette'}
+                        </div>
+                        <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--forest-green)]">
+                          {listeningGymStats.correctInSet}/{listeningGymStats.answeredInSet}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-center">
+                        <div className="text-[11px] font-bold uppercase text-[var(--muted)]">
+                          {lang === 'en' ? 'Accuracy' : 'Precisione'}
+                        </div>
+                        <div className="mt-1 text-2xl font-extrabold tabular-nums text-[var(--slate-teal-dark)]">
+                          {listeningGymStats.accuracyInSet}%
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {listeningGymStats.perSubPart.map((sp) => (
+                        <button
+                          key={sp.subPart}
+                          type="button"
+                          onClick={() => {
+                            setListeningGymSummaryOpen(false);
+                            setCurrentIndex(0);
+                            setState((prev) => ({ ...prev, listeningSubPart: sp.subPart }));
+                          }}
+                          className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3 text-left hover:border-[var(--slate-teal)] transition cursor-pointer"
+                        >
+                          <div className="flex items-center justify-between text-xs font-extrabold">
+                            <span className="text-[var(--ink)]">
+                              {sp.subPart} · {getSubPartDesc(lang, sp.subPart, state.level)}
+                            </span>
+                            <span className="tabular-nums text-[var(--slate-teal-dark)]">
+                              {sp.ok}/{sp.total}
+                            </span>
+                          </div>
+                          <div className="mt-2 h-2 w-full rounded-full bg-[#DDD5C7] overflow-hidden">
+                            <div
+                              className="h-full transition-all"
+                              style={{
+                                width: `${sp.pct}%`,
+                                backgroundColor:
+                                  sp.done === 0
+                                    ? '#CBD5E1'
+                                    : sp.pct >= 60
+                                    ? 'var(--forest-green)'
+                                    : 'var(--hsk-red)',
+                              }}
+                            />
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap justify-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setListeningGymSummaryOpen(false)}
+                        className="rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
+                      >
+                        {lang === 'en' ? '← Back to Questions' : '← Torna alle Domande'}
+                      </button>
+                      {state.listeningDifficulty !== 'hard' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            launchActivity('listening_gym', {
+                              listeningDifficulty:
+                                state.listeningDifficulty === 'easy' ? 'medium' : 'hard',
+                              listeningSubPart: 'all',
+                            })
+                          }
+                          className="rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[var(--hsk-red-dark)] cursor-pointer"
+                        >
+                          {state.listeningDifficulty === 'easy'
+                            ? lang === 'en'
+                              ? 'Next: Medium Level →'
+                              : 'Passa al Livello Medio →'
+                            : lang === 'en'
+                            ? 'Next: Hard Level →'
+                            : 'Passa al Livello Difficile →'}
+                        </button>
+                      )}
+                      {levelErrorIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => launchActivity('errors', { errorTrackFilter: 'all' })}
+                          className="rounded-xl border border-[var(--slate-teal)] bg-[var(--slate-teal-light)] px-4 py-2.5 text-xs font-extrabold text-[var(--slate-teal-dark)] hover:bg-[var(--slate-teal)] hover:text-white cursor-pointer"
+                        >
+                          {lang === 'en'
+                            ? `Review Mistakes (${levelErrorIds.length})`
+                            : `Ripassa Errori (${levelErrorIds.length})`}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={openDashboard}
+                        className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
+                      >
+                        {ui.backToDashBtn}
+                      </button>
+                    </div>
+
+                    <UpdatesSignupBox
+                      lang={lang}
+                      sourceScreen={`listening_gym_${state.level}_${state.listeningDifficulty}`}
+                      connectedEmail={cloudUser?.email ?? null}
+                      onSubscribed={setWaitlistEmail}
+                    />
+                  </div>
                 </div>
               ) : !currentItem ? (
                 <div className="empty-state">
@@ -3561,9 +4225,19 @@ export default function App() {
                             currentItem.section === 'read' ? 'reading' : ''
                           }`}
                         >
-                          {levelSpec.label} · {getTrackInfo(lang, currentItem.exam).short} — Q
-                          {currentItem.num} •{' '}
-                          {getSubPartDesc(lang, currentItem.subPart, state.level)}
+                          {state.mode === 'listening_gym'
+                            ? `${levelSpec.label} · ${
+                                lang === 'en'
+                                  ? LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelEn
+                                  : LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelIt
+                              } — Q${currentItem.num}/20 • ${getSubPartDesc(
+                                lang,
+                                currentItem.subPart,
+                                state.level
+                              )}`
+                            : `${levelSpec.label} · ${getTrackInfo(lang, currentItem.exam).short} — Q${
+                                currentItem.num
+                              } • ${getSubPartDesc(lang, currentItem.subPart, state.level)}`}
                         </div>
 
                         {currentItem.section === 'listen' ? (
@@ -3647,7 +4321,7 @@ export default function App() {
                               </div>
                             </div>
 
-                            {state.level === 'hsk1' && (
+                            {state.level === 'hsk1' && state.mode === 'exam' && (
                               <OfficialAudioReferenceBar
                                 lang={lang}
                                 activeSubPart={currentItem.subPart}
@@ -4238,6 +4912,22 @@ export default function App() {
                       )}
                     </div>
                     <div className="nav-btns">
+                      {state.mode === 'listening_gym' &&
+                        (safeIndex === currentPool.length - 1 ||
+                          listeningGymStats.answeredInSet >= 20) &&
+                        isResolved && (
+                          <button
+                            type="button"
+                            onClick={() => setListeningGymSummaryOpen(true)}
+                            className="btn-prev"
+                            style={{
+                              borderColor: 'var(--slate-teal)',
+                              color: 'var(--slate-teal-dark)',
+                            }}
+                          >
+                            📊 {lang === 'en' ? 'Set Summary' : 'Riepilogo Set'}
+                          </button>
+                        )}
                       {state.mode === 'exam' && safeIndex === currentPool.length - 1 && isResolved && (
                         <button
                           type="button"
@@ -4296,8 +4986,11 @@ export default function App() {
                     ) : (
                       currentPool.map((item, idx) => {
                         const isExam = item._kind === 'exam';
+                        const isLg = item.id.startsWith('lg1_') || item.id.startsWith('lg2_');
                         const mastered = isExam
-                          ? Boolean(state.examAnswers[item.id]?.isCorrect)
+                          ? isLg
+                            ? Boolean(state.listeningGymAnswers[item.id]?.isCorrect)
+                            : Boolean(state.examAnswers[item.id]?.isCorrect)
                           : state.masteredIds.includes(item.id);
                         const titleZh = isExam
                           ? item.section === 'listen'
@@ -4417,6 +5110,8 @@ export default function App() {
         trackKey={state.examTrack}
         questions={activeExamBank}
         examAnswers={state.examAnswers}
+        connectedEmail={cloudUser?.email ?? null}
+        onSubscribed={setWaitlistEmail}
         onReviewTrackErrors={(track) =>
           launchActivity('errors', { errorTrackFilter: track })
         }
@@ -4448,25 +5143,27 @@ export default function App() {
         onSelectRecommendedLevel={(lvl) => switchLevel(lvl)}
       />
 
-      {/* FREEMIUM PRO PAYWALL / WAITLIST MODAL */}
-      <PaywallModal
-        open={paywallOpen}
-        lang={lang}
-        triggerFeature={paywallFeature}
-        optionalForHsk1={paywallOptionalHsk1}
-        isAdmin={isAdmin}
-        connectedEmail={cloudUser?.email ?? null}
-        onClose={() => {
-          setPaywallOpen(false);
-          setPaywallOptionalHsk1(false);
-          setPendingExamLaunch(null);
-        }}
-        onContinueFree={continuePendingExamFree}
-        onWaitlistJoined={handleWaitlistJoined}
-        onActivatePreviewPro={(cycle) => handleChangePreviewPlan('pro', cycle)}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenPrivacy={() => openLegal('privacy')}
-      />
+      {/* FREEMIUM PRO PAYWALL / WAITLIST MODAL (kept in code standby, hidden in free_open mode) */}
+      {!IS_FREE_OPEN_MODE && (
+        <PaywallModal
+          open={paywallOpen}
+          lang={lang}
+          triggerFeature={paywallFeature}
+          optionalForHsk1={paywallOptionalHsk1}
+          isAdmin={isAdmin}
+          connectedEmail={cloudUser?.email ?? null}
+          onClose={() => {
+            setPaywallOpen(false);
+            setPaywallOptionalHsk1(false);
+            setPendingExamLaunch(null);
+          }}
+          onContinueFree={continuePendingExamFree}
+          onWaitlistJoined={handleWaitlistJoined}
+          onActivatePreviewPro={(cycle) => handleChangePreviewPlan('pro', cycle)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenPrivacy={() => openLegal('privacy')}
+        />
+      )}
 
       {/* SETTINGS, PLAN, OPTIONAL CLOUD SYNC & ADMIN WAITLIST MODAL */}
       <SettingsModal

@@ -1,8 +1,11 @@
 export type ExamTrackKey = 'prova1' | 'prova2' | 'prova3' | 'prova4' | 'prova5';
 export type ExamSectionKey = 'listen' | 'read' | 'all';
 export type ExamSubPartKey = 'all' | 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4';
+export type ListeningSubPartKey = 'all' | 'L1' | 'L2' | 'L3' | 'L4';
+export type ListeningDifficulty = 'easy' | 'medium' | 'hard';
 export type TrainingMode =
   | 'exam'
+  | 'listening_gym'
   | 'quiz'
   | 'sentence'
   | 'flash'
@@ -200,6 +203,14 @@ export interface ExamQuestion {
   note: string;
 }
 
+export interface ListeningGymQuestion extends ExamQuestion {
+  level: HskLevel;
+  section: 'listen';
+  subPart: 'L1' | 'L2' | 'L3' | 'L4';
+  difficulty: ListeningDifficulty;
+  recommendedSpeed: number;
+}
+
 export interface VocabItem {
   id: string;
   level?: HskLevel;
@@ -243,6 +254,8 @@ export interface AppState {
   examTrack: ExamTrackKey;
   examSection: ExamSectionKey;
   examSubPart: ExamSubPartKey;
+  listeningDifficulty: ListeningDifficulty;
+  listeningSubPart: ListeningSubPartKey;
   errorTrackFilter: ExamTrackKey | 'all';
   category: VocabCategoryKey;
   autoAudio: boolean;
@@ -260,6 +273,7 @@ export interface AppState {
   errorIds: string[];
   errorKinds: Record<string, 'exam' | 'quiz' | 'sentence'>;
   examAnswers: Record<string, ExamAnswerRecord>;
+  listeningGymAnswers: Record<string, ExamAnswerRecord>;
   srsCards: Record<string, SrsCardState>;
   dailyChallenge: DailyChallengeState;
   subscription: SubscriptionState;

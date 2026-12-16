@@ -2,6 +2,7 @@ import React from 'react';
 import { X, RotateCcw, AlertCircle, CheckCircle2, BarChart3 } from 'lucide-react';
 import type { AppLanguage, ExamAnswerRecord, ExamQuestion, ExamTrackKey, HskLevel } from '../types';
 import { getSubPartDesc, getTrackInfo } from '../utils/i18n';
+import { UpdatesSignupBox } from './UpdatesSignupBox';
 
 interface ExamReportModalProps {
   open: boolean;
@@ -11,6 +12,8 @@ interface ExamReportModalProps {
   questions: ExamQuestion[];
   examAnswers: Record<string, ExamAnswerRecord>;
   lang: AppLanguage;
+  connectedEmail?: string | null;
+  onSubscribed?: (email: string) => void;
   onReviewTrackErrors: (track: ExamTrackKey) => void;
   onJumpToSubPart: (section: 'listen' | 'read', subPart: 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4') => void;
 }
@@ -34,6 +37,8 @@ export const ExamReportModal: React.FC<ExamReportModalProps> = ({
   questions,
   examAnswers,
   lang,
+  connectedEmail = null,
+  onSubscribed,
   onReviewTrackErrors,
   onJumpToSubPart,
 }) => {
@@ -206,6 +211,15 @@ export const ExamReportModal: React.FC<ExamReportModalProps> = ({
             })}
           </div>
         </div>
+
+        {answeredCount > 0 && (
+          <UpdatesSignupBox
+            lang={lang}
+            sourceScreen={`exam_report_${level}_${trackKey}`}
+            connectedEmail={connectedEmail}
+            onSubscribed={onSubscribed}
+          />
+        )}
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
           {wrongCount > 0 ? (

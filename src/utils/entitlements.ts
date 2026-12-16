@@ -7,13 +7,15 @@ import type { BillingCycle, ExamTrackKey, HskLevel, PlanTier, ProFeatureKey } fr
  *   accessible to the signed-in Admin for testing.
  * - 'live_billing': Full Freemium monetization with Stripe Checkout + Billing links.
  */
-export type CommercialMode = 'waitlist' | 'live_billing';
-export const COMMERCIAL_MODE: CommercialMode = 'waitlist';
+export type CommercialMode = 'free_open' | 'waitlist' | 'live_billing';
+export const COMMERCIAL_MODE: CommercialMode = 'free_open' as CommercialMode;
 
+export const IS_FREE_OPEN_MODE = COMMERCIAL_MODE === 'free_open';
 export const IS_WAITLIST_LAUNCH = COMMERCIAL_MODE === 'waitlist';
 
 export const WAITLIST_LOCAL_KEY = 'hsk1_pro_waitlist_joined_email';
 export const HSK1_OPTIONAL_EMAIL_PROMPT_KEY = 'hsk1_optional_email_prompt_seen';
+export const UPDATES_BOX_DISMISSED_KEY = 'hsk_updates_box_dismissed_session';
 
 /**
  * Commercial pricing configuration (single source of truth).
@@ -129,6 +131,7 @@ export const PRO_FEATURES_LIST: string[] = [
 export const ENABLE_PREVIEW_PLAN_SWITCHER = false;
 
 export function hasFeatureAccess(plan: PlanTier, _feature: ProFeatureKey): boolean {
+  if (IS_FREE_OPEN_MODE) return true;
   return plan === 'pro';
 }
 
@@ -138,6 +141,7 @@ export function canAccessTrack(
   waitlistUnlocked = false,
   level: HskLevel = 'hsk1'
 ): boolean {
+  if (IS_FREE_OPEN_MODE) return true;
   if (level === 'hsk1') return true;
   if (track === 'prova1') return true;
   if (IS_WAITLIST_LAUNCH && waitlistUnlocked) return true;
@@ -150,6 +154,7 @@ export function canAccessDiagnosticReport(
   waitlistUnlocked = false,
   level: HskLevel = 'hsk1'
 ): boolean {
+  if (IS_FREE_OPEN_MODE) return true;
   if (level === 'hsk1') return true;
   if (track === 'prova1') return true;
   if (IS_WAITLIST_LAUNCH && waitlistUnlocked) return true;
