@@ -4,6 +4,8 @@ import type {
   AppState,
   AudioSpeed,
   BillingCycle,
+  DailyActivityLog,
+  DailyPlanMinutes,
   ExamOption,
   ExamQuestion,
   ExamSectionKey,
@@ -19,6 +21,7 @@ import type {
   TrainingMode,
   VocabCategoryKey,
   VocabItem,
+  WritingTargetItem,
 } from './types';
 import {
   EXAM_SECTIONS,
@@ -99,22 +102,51 @@ import { ExamImageChoiceGrid, type ExamImageChoiceItem } from './components/Exam
 import { OfficialAudioReferenceBar } from './components/OfficialAudioReferenceBar';
 import { UpdatesSignupBox } from './components/UpdatesSignupBox';
 import { LessonsView } from './components/LessonsView';
-import { Hsk2LessonsComingSoonModal } from './components/Hsk2LessonsComingSoonModal';
+import { DictationView } from './components/DictationView';
+import { TrapPairsView } from './components/TrapPairsView';
+import { WritingStudioView } from './components/WritingStudioView';
+import { WritingQuickModal } from './components/WritingQuickModal';
+import { DailyStudyPlanCard } from './components/DailyStudyPlanCard';
 import {
-  HSK1_LESSONS,
-  HSK1_LESSON_MODULES,
-  HSK2_LESSONS_PREVIEW_MODULES,
-} from './data/hsk1LessonsBank';
+  getLessonModulesByLevel,
+  getLessonsByLevel,
+  getLevelForLessonId,
+} from './data/hsk2LessonsBank';
 import {
   BookOpen,
   ChevronDown,
   ChevronUp,
   Monitor,
+  PenTool,
   Smartphone,
 } from 'lucide-react';
 import { useDeviceViewMode } from './utils/deviceMode';
 
 const STORAGE_KEY = 'hsk1_master_trainer_v3_clean';
+
+function createEmptyDailyLog(date: string): DailyActivityLog {
+  return {
+    date,
+    lessonsDone: 0,
+    listeningDone: 0,
+    dictationDone: 0,
+    trapsDone: 0,
+    writingDone: 0,
+    flashDone: 0,
+    errorsDone: 0,
+  };
+}
+
+function ensureTodayLog(log?: DailyActivityLog): DailyActivityLog {
+  const today = getLocalDateKey();
+  if (log && log.date === today) {
+    return {
+      ...createEmptyDailyLog(today),
+      ...log,
+    };
+  }
+  return createEmptyDailyLog(today);
+}
 
 const DEFAULT_STATE: AppState = {
   screen: 'dashboard',
@@ -151,6 +183,9 @@ const DEFAULT_STATE: AppState = {
     lastCompletedDate: null,
     totalCompleted: 0,
   },
+  dailyPlanMinutes: 10,
+  practicedChars: [],
+  dailyActivityLog: createEmptyDailyLog(getLocalDateKey()),
   subscription: {
     plan: 'free',
     billingCycle: 'yearly',
@@ -204,14 +239,25 @@ function loadInitialState(): AppState {
           ? parsed.completedLessonIds.filter((id): id is string => typeof id === 'string')
           : [],
         activeLessonId:
-          typeof parsed.activeLessonId === 'string' && parsed.activeLessonId.startsWith('hsk1_l')
+          typeof parsed.activeLessonId === 'string' &&
+          (parsed.activeLessonId.startsWith('hsk1_l') || parsed.activeLessonId.startsWith('hsk2_l'))
             ? parsed.activeLessonId
+            : safeLevel === 'hsk2'
+            ? 'hsk2_l01'
             : 'hsk1_l01',
         srsCards: parsed.srsCards || {},
         dailyChallenge: {
           ...DEFAULT_STATE.dailyChallenge,
           ...(parsed.dailyChallenge || {}),
         },
+        dailyPlanMinutes:
+          parsed.dailyPlanMinutes === 5 || parsed.dailyPlanMinutes === 20
+            ? parsed.dailyPlanMinutes
+            : 10,
+        practicedChars: Array.isArray(parsed.practicedChars)
+          ? parsed.practicedChars.filter((c): c is string => typeof c === 'string')
+          : [],
+        dailyActivityLog: ensureTodayLog(parsed.dailyActivityLog),
         subscription: mergedSub,
         language: safeLang,
         // Always start on the clear Home Dashboard so the learner chooses their activity
@@ -312,7 +358,7 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [grammarModalOpen, setGrammarModalOpen] = useState(false);
-  const [hsk2LessonsModalOpen, setHsk2LessonsModalOpen] = useState(false);
+  const [flashWritingTarget, setFlashWritingTarget] = useState<WritingTargetItem | null>(null);
   const [lessonsInitialView, setLessonsInitialView] = useState<'map' | 'lesson'>('map');
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState<ProFeatureKey | null>(null);
@@ -659,7 +705,14 @@ export default function App() {
 
   // Build active pool
   const currentPool: PoolItem[] = useMemo(() => {
-    if (state.mode === 'challenge' || state.mode === 'lessons') return [];
+    if (
+      state.mode === 'challenge' ||
+      state.mode === 'lessons' ||
+      state.mode === 'dictation' ||
+      state.mode === 'traps' ||
+      state.mode === 'writing'
+    )
+      return [];
 
     if (state.mode === 'listening_gym') {
       return activeListeningSessionQuestions.map((q) => ({ ...q, _kind: 'exam' as const }));
@@ -905,39 +958,49 @@ export default function App() {
       setTimerRunning(false);
       setTimerSeconds(getExamDurationSeconds(nextLevel, state.examSection));
       const effectivePlan: PlanTier = isPro ? 'pro' : 'free';
-      setState((prev) => ({
-        ...prev,
-        level: nextLevel,
-        screen: nextLevel === 'hsk2' && prev.mode === 'lessons' ? 'dashboard' : prev.screen,
-        mode: nextLevel === 'hsk2' && prev.mode === 'lessons' ? 'exam' : prev.mode,
-        examTrack: canAccessTrack(effectivePlan, prev.examTrack, waitlistUnlocked, nextLevel)
-          ? prev.examTrack
-          : 'prova1',
-        examSubPart: 'all',
-        category: 'all',
-        errorTrackFilter: 'all',
-      }));
+      setState((prev) => {
+        const targetLessons = getLessonsByLevel(nextLevel);
+        const completedSet = new Set(prev.completedLessonIds);
+        const nextActiveLesson =
+          targetLessons.find((l) => !completedSet.has(l.id))?.id || targetLessons[0].id;
+        return {
+          ...prev,
+          level: nextLevel,
+          activeLessonId: nextActiveLesson,
+          examTrack: canAccessTrack(effectivePlan, prev.examTrack, waitlistUnlocked, nextLevel)
+            ? prev.examTrack
+            : 'prova1',
+          examSubPart: 'all',
+          category: 'all',
+          errorTrackFilter: 'all',
+        };
+      });
     },
     [getExamDurationSeconds, isPro, state.examSection, state.level, waitlistUnlocked]
   );
 
   const openLessonsSection = useCallback(
-    (viewMode: 'map' | 'lesson' = 'map', lessonId?: string, forceHsk1 = false) => {
-      if (!forceHsk1 && state.level === 'hsk2') {
-        setHsk2LessonsModalOpen(true);
-        return;
-      }
+    (viewMode: 'map' | 'lesson' = 'map', lessonId?: string) => {
       stopAudio(() => setIsSpeaking2x(false));
       setLessonsInitialView(viewMode);
-      setState((prev) => ({
-        ...prev,
-        level: 'hsk1',
-        screen: 'training',
-        mode: 'lessons',
-        activeLessonId: lessonId || prev.activeLessonId || 'hsk1_l01',
-      }));
+      setState((prev) => {
+        const targetLevel: HskLevel = lessonId ? getLevelForLessonId(lessonId) : prev.level;
+        const levelLessons = getLessonsByLevel(targetLevel);
+        const completedSet = new Set(prev.completedLessonIds);
+        const fallbackLessonId =
+          prev.activeLessonId && getLevelForLessonId(prev.activeLessonId) === targetLevel
+            ? prev.activeLessonId
+            : levelLessons.find((l) => !completedSet.has(l.id))?.id || levelLessons[0].id;
+        return {
+          ...prev,
+          level: targetLevel,
+          screen: 'training',
+          mode: 'lessons',
+          activeLessonId: lessonId || fallbackLessonId,
+        };
+      });
     },
-    [state.level]
+    []
   );
 
   const handleSelectLesson = useCallback((lessonId: string) => {
@@ -949,13 +1012,76 @@ export default function App() {
 
   const handleCompleteLesson = useCallback((lessonId: string) => {
     setState((prev) => {
-      if (prev.completedLessonIds.includes(lessonId)) return prev;
+      const todayLog = ensureTodayLog(prev.dailyActivityLog);
+      const alreadyDone = prev.completedLessonIds.includes(lessonId);
       return {
         ...prev,
-        completedLessonIds: [...prev.completedLessonIds, lessonId],
-        score: prev.score + 25,
+        completedLessonIds: alreadyDone
+          ? prev.completedLessonIds
+          : [...prev.completedLessonIds, lessonId],
+        score: alreadyDone ? prev.score : prev.score + 25,
+        dailyActivityLog: {
+          ...todayLog,
+          lessonsDone: todayLog.lessonsDone + 1,
+        },
       };
     });
+  }, []);
+
+  const handleMarkCharPracticed = useCallback((char: string) => {
+    setState((prev) => {
+      const todayLog = ensureTodayLog(prev.dailyActivityLog);
+      const existing = prev.practicedChars || [];
+      const isNew = !existing.includes(char);
+      return {
+        ...prev,
+        practicedChars: isNew ? [...existing, char] : existing,
+        score: prev.score + (isNew ? 8 : 3),
+        dailyActivityLog: {
+          ...todayLog,
+          writingDone: todayLog.writingDone + 1,
+        },
+      };
+    });
+  }, []);
+
+  const handleRecordDictationAnswer = useCallback((isCorrect: boolean) => {
+    setState((prev) => {
+      const todayLog = ensureTodayLog(prev.dailyActivityLog);
+      return {
+        ...prev,
+        answered: prev.answered + 1,
+        correct: prev.correct + (isCorrect ? 1 : 0),
+        score: prev.score + (isCorrect ? 12 : 0),
+        dailyActivityLog: {
+          ...todayLog,
+          dictationDone: todayLog.dictationDone + 1,
+        },
+      };
+    });
+  }, []);
+
+  const handleRecordTrapAnswer = useCallback((isCorrect: boolean) => {
+    setState((prev) => {
+      const todayLog = ensureTodayLog(prev.dailyActivityLog);
+      return {
+        ...prev,
+        answered: prev.answered + 1,
+        correct: prev.correct + (isCorrect ? 1 : 0),
+        score: prev.score + (isCorrect ? 12 : 0),
+        dailyActivityLog: {
+          ...todayLog,
+          trapsDone: todayLog.trapsDone + 1,
+        },
+      };
+    });
+  }, []);
+
+  const handleChangeDailyPlanMinutes = useCallback((minutes: DailyPlanMinutes) => {
+    setState((prev) => ({
+      ...prev,
+      dailyPlanMinutes: minutes,
+    }));
   }, []);
 
   const setAudioSpeed = useCallback((speed: AudioSpeed) => {
@@ -1212,6 +1338,11 @@ export default function App() {
           ? { ...prev.listeningGymAnswers, [itemId]: { isCorrect } }
           : prev.listeningGymAnswers;
 
+        const todayLog = ensureTodayLog(prev.dailyActivityLog);
+        const nextDailyLog = isListeningGymItem
+          ? { ...todayLog, listeningDone: todayLog.listeningDone + 1 }
+          : todayLog;
+
         return {
           ...prev,
           answered: prev.answered + 1,
@@ -1223,6 +1354,7 @@ export default function App() {
           errorKinds: nextErrorKinds,
           examAnswers: nextExamAnswers,
           listeningGymAnswers: nextListeningGymAnswers,
+          dailyActivityLog: nextDailyLog,
         };
       });
     },
@@ -1486,6 +1618,7 @@ export default function App() {
         const nextErrorKinds = { ...prev.errorKinds };
         if (!isOk) nextErrorKinds[vocabId] = 'quiz';
 
+        const todayLog = ensureTodayLog(prev.dailyActivityLog);
         return {
           ...prev,
           answered: prev.answered + 1,
@@ -1498,6 +1631,10 @@ export default function App() {
           srsCards: {
             ...prev.srsCards,
             [vocabId]: updatedCard,
+          },
+          dailyActivityLog: {
+            ...todayLog,
+            flashDone: todayLog.flashDone + 1,
           },
         };
       });
@@ -1674,9 +1811,12 @@ export default function App() {
       if (
         state.screen === 'dashboard' ||
         state.mode === 'lessons' ||
+        state.mode === 'dictation' ||
+        state.mode === 'traps' ||
+        state.mode === 'writing' ||
+        Boolean(flashWritingTarget) ||
         reportModalOpen ||
         grammarModalOpen ||
-        hsk2LessonsModalOpen ||
         paywallOpen ||
         settingsOpen ||
         legalModalOpen ||
@@ -2232,6 +2372,36 @@ export default function App() {
                             className={`qswitch-btn ${state.mode === 'flash' ? 'active-teal' : ''}`}
                           >
                             {ui.navFlash}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('dictation');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'dictation' ? 'active-teal' : ''}`}
+                          >
+                            ✍️ {lang === 'en' ? 'Dictation' : 'Dettato'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('traps');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'traps' ? 'active-teal' : ''}`}
+                          >
+                            ⚖️ {lang === 'en' ? 'Trap Pairs' : 'Coppie Trappola'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              launchActivity('writing');
+                              setMobileHeaderOpen(false);
+                            }}
+                            className={`qswitch-btn ${state.mode === 'writing' ? 'active-teal' : ''}`}
+                          >
+                            🖌️ {lang === 'en' ? 'Writing' : 'Scrittura'}
                           </button>
                           <button
                             type="button"
@@ -2883,213 +3053,272 @@ export default function App() {
               </div>
             </section>
 
-            {/* DEDICATED LESSONS SECTION (HSK 1 Full 15-Lesson Course / HSK 2 Coming Soon Popup) */}
+            {/* ADAPTIVE DAILY STUDY PLAN (5 / 10 / 20 MIN) */}
+            <DailyStudyPlanCard
+              level={state.level}
+              lang={lang}
+              minutes={state.dailyPlanMinutes || 10}
+              completedLessonIds={state.completedLessonIds}
+              dueFlashCount={srsDueInfo.dueCount}
+              errorCount={levelErrorIds.length}
+              todayLog={ensureTodayLog(state.dailyActivityLog)}
+              isMobileView={isMobileView}
+              onChangeMinutes={handleChangeDailyPlanMinutes}
+              onLaunchNextLesson={(lessonId) => openLessonsSection('lesson', lessonId)}
+              onLaunchListening={() => launchActivity('listening_gym')}
+              onLaunchDictation={() => launchActivity('dictation')}
+              onLaunchTraps={() => launchActivity('traps')}
+              onLaunchWriting={() => launchActivity('writing')}
+              onLaunchFlash={() => launchActivity('flash')}
+            />
+
+            {/* DEDICATED LESSONS SECTION (FULL 15-LESSON COURSE FOR BOTH HSK 1 & HSK 2) */}
             <section
               className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
                 isMobileView ? 'p-4' : 'p-5 sm:p-6'
               }`}
             >
-              {state.level === 'hsk1' ? (
-                (() => {
-                  const completedSet = new Set(state.completedLessonIds);
-                  const completedCount = state.completedLessonIds.length;
-                  const totalLessons = HSK1_LESSONS.length;
-                  const lessonsPct = Math.round((completedCount / totalLessons) * 100);
-                  const nextLesson =
-                    HSK1_LESSONS.find((l) => !completedSet.has(l.id)) || HSK1_LESSONS[0];
-                  return (
-                    <>
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--hsk-red)]">
-                            {lang === 'en'
-                              ? 'Guided Course · Exclusive to HSK 1'
-                              : 'Corso Guidato · Sezione Lezioni HSK 1'}
-                          </div>
-                          <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)] flex items-center gap-2">
-                            <BookOpen className="h-5 w-5 text-[var(--hsk-red)] shrink-0" />
-                            <span>
-                              {lang === 'en'
-                                ? 'HSK 1 Lessons · Rules, Audio & Dialogues'
-                                : 'Lezioni HSK 1 · Regole, Audio e Dialoghi'}
-                            </span>
-                          </h3>
-                          <p className="mt-1 text-xs text-[var(--muted)]">
-                            {lang === 'en'
-                              ? '15 step-by-step lessons in 5 modules with visual grammar blocks, 2-voice dialogues, interactive tone/number/clock labs, and mini-quizzes.'
-                              : '15 lezioni progressive in 5 moduli con schemi grammaticali visivi, illustrazioni, dialoghi a 2 voci, laboratori su toni/numeri/orari e verifiche lampo.'}
-                          </p>
+              {(() => {
+                const levelLessons = getLessonsByLevel(state.level);
+                const levelModules = getLessonModulesByLevel(state.level);
+                const completedSet = new Set(state.completedLessonIds);
+                const completedCount = levelLessons.filter((l) => completedSet.has(l.id)).length;
+                const totalLessons = levelLessons.length;
+                const lessonsPct = Math.round((completedCount / Math.max(1, totalLessons)) * 100);
+                const nextLesson =
+                  levelLessons.find((l) => !completedSet.has(l.id)) || levelLessons[0];
+                return (
+                  <>
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--hsk-red)]">
+                          {lang === 'en'
+                            ? `Guided Course · ${levelSpec.label} Interactive Lessons`
+                            : `Corso Guidato · Sezione Lezioni ${levelSpec.label}`}
                         </div>
-
-                        <div
-                          className={
-                            isMobileView
-                              ? 'grid grid-cols-1 gap-2 w-full'
-                              : 'flex flex-wrap items-center gap-2 shrink-0'
-                          }
-                        >
-                          <button
-                            type="button"
-                            onClick={() => openLessonsSection('lesson', nextLesson.id)}
-                            className={`rounded-xl bg-[var(--hsk-red)] text-white text-xs sm:text-sm font-extrabold hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap ${
-                              isMobileView ? 'w-full min-h-[44px] px-4 py-2.5' : 'px-4 py-2.5'
-                            }`}
-                          >
-                            {completedCount === 0
-                              ? lang === 'en'
-                                ? 'Start Lesson 1 →'
-                                : 'Inizia Lezione 1 →'
-                              : completedCount >= totalLessons
-                              ? lang === 'en'
-                                ? 'Review Course →'
-                                : 'Ripassa il Corso →'
-                              : lang === 'en'
-                              ? `Continue Lesson ${nextLesson.number} →`
-                              : `Continua Lezione ${nextLesson.number} →`}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openLessonsSection('map')}
-                            className={`rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] text-xs sm:text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap ${
-                              isMobileView ? 'w-full min-h-[42px] px-3.5 py-2' : 'px-3.5 py-2.5'
-                            }`}
-                          >
-                            {lang === 'en' ? 'All 15 Lessons' : 'Tutte le 15 Lezioni'}
-                          </button>
-                        </div>
+                        <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)] flex items-center gap-2">
+                          <BookOpen className="h-5 w-5 text-[var(--hsk-red)] shrink-0" />
+                          <span>
+                            {lang === 'en'
+                              ? `${levelSpec.label} Lessons · Rules, Audio & Dialogues`
+                              : `Lezioni ${levelSpec.label} · Regole, Audio e Dialoghi`}
+                          </span>
+                        </h3>
+                        <p className="mt-1 text-xs text-[var(--muted)]">
+                          {lang === 'en'
+                            ? '15 step-by-step lessons in 5 modules with visual grammar blocks, 2-voice dialogues, Tianzige character writing, and mini-quizzes.'
+                            : '15 lezioni progressive in 5 moduli con schemi grammaticali visivi, dialoghi a 2 voci, scrittura caratteri Tianzige e verifiche lampo.'}
+                        </p>
                       </div>
 
-                      {/* Progress + 5 Clickable Modules */}
-                      <div className="mt-4 pt-3.5 border-t border-[var(--border)]/70">
-                        <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
-                          <span className="text-[var(--muted)]">
-                            {lang === 'en' ? '5 Thematic Modules' : '5 Moduli Tematici'}
-                          </span>
-                          <span className="text-[var(--forest-green)] tabular-nums">
-                            {completedCount}/{totalLessons}{' '}
-                            {lang === 'en' ? 'completed' : 'completate'} ({lessonsPct}%)
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full rounded-full bg-[var(--bg-sand)] overflow-hidden mb-3">
-                          <div
-                            className="h-full rounded-full bg-[var(--forest-green)] transition-all duration-300"
-                            style={{ width: `${Math.max(lessonsPct, 2)}%` }}
-                          />
-                        </div>
-
-                        <div
-                          className={`grid gap-2.5 ${
-                            isMobileView ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'
+                      <div
+                        className={
+                          isMobileView
+                            ? 'grid grid-cols-1 gap-2 w-full'
+                            : 'flex flex-wrap items-center gap-2 shrink-0'
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openLessonsSection('lesson', nextLesson.id)}
+                          className={`rounded-xl bg-[var(--hsk-red)] text-white text-xs sm:text-sm font-extrabold hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap ${
+                            isMobileView ? 'w-full min-h-[44px] px-4 py-2.5' : 'px-4 py-2.5'
                           }`}
                         >
-                          {HSK1_LESSON_MODULES.map((mod) => {
-                            const doneInMod = mod.lessonIds.filter((id) =>
-                              completedSet.has(id)
-                            ).length;
-                            const targetId =
-                              mod.lessonIds.find((id) => !completedSet.has(id)) ||
-                              mod.lessonIds[0];
-                            const allDone = doneInMod === mod.lessonIds.length;
-                            return (
-                              <button
-                                key={mod.id}
-                                type="button"
-                                onClick={() => openLessonsSection('lesson', targetId)}
-                                className={`rounded-xl border p-3 text-left transition cursor-pointer flex flex-col justify-between gap-1.5 hover:shadow-xs ${
-                                  allDone
-                                    ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/50'
-                                    : 'border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-white hover:border-[var(--hsk-red)]'
-                                }`}
-                              >
-                                <div>
-                                  <div className="flex items-center justify-between text-[11px] font-extrabold tabular-nums">
-                                    <span className="text-[var(--hsk-red)]">
-                                      {lang === 'en' ? `Mod. ${mod.number}` : `Modulo ${mod.number}`}
-                                    </span>
-                                    <span
-                                      className={
-                                        allDone ? 'text-[var(--forest-green)]' : 'text-[var(--muted)]'
-                                      }
-                                    >
-                                      {doneInMod}/3 {allDone ? '✓' : ''}
-                                    </span>
-                                  </div>
-                                  <div className="mt-0.5 text-xs font-extrabold text-[var(--ink)] leading-snug">
-                                    {lang === 'en' ? mod.titleEn : mod.titleIt}
-                                  </div>
-                                </div>
-                                <div className="text-[11px] font-bold text-[var(--slate-teal-dark)]">
-                                  {lang === 'en'
-                                    ? `L${(mod.number - 1) * 3 + 1}–L${mod.number * 3} →`
-                                    : `Lez. ${(mod.number - 1) * 3 + 1}–${mod.number * 3} →`}
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
+                          {completedCount === 0
+                            ? lang === 'en'
+                              ? 'Start Lesson 1 →'
+                              : 'Inizia Lezione 1 →'
+                            : completedCount >= totalLessons
+                            ? lang === 'en'
+                              ? 'Review Course →'
+                              : 'Ripassa il Corso →'
+                            : lang === 'en'
+                            ? `Continue Lesson ${nextLesson.number} →`
+                            : `Continua Lezione ${nextLesson.number} →`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openLessonsSection('map')}
+                          className={`rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] text-xs sm:text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap ${
+                            isMobileView ? 'w-full min-h-[42px] px-3.5 py-2' : 'px-3.5 py-2.5'
+                          }`}
+                        >
+                          {lang === 'en' ? 'All 15 Lessons' : 'Tutte le 15 Lezioni'}
+                        </button>
                       </div>
-                    </>
-                  );
-                })()
-              ) : (
-                /* HSK 2: Coming Soon Preview — Clicking opens Email Notification Popup */
-                <>
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
-                        {lang === 'en'
-                          ? 'HSK 2 Guided Lessons · Coming Soon'
-                          : 'Sezione Lezioni HSK 2 · In Arrivo'}
-                      </div>
-                      <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)] flex items-center gap-2">
-                        <BookOpen className="h-5 w-5 text-[var(--slate-teal)] shrink-0" />
-                        <span>
-                          {lang === 'en'
-                            ? 'HSK 2 Interactive Lessons'
-                            : 'Lezioni Interattive HSK 2'}
-                        </span>
-                      </h3>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {lang === 'en'
-                          ? 'The interactive lessons course is currently live for HSK 1. Leave your email to get notified as soon as HSK 2 Lessons launch.'
-                          : 'Al momento le lezioni interattive sono disponibili in esclusiva per HSK 1. Clicca qui per lasciare la tua email e sapere quando saranno online anche per HSK 2.'}
-                      </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setHsk2LessonsModalOpen(true)}
-                      className={`rounded-xl bg-[var(--slate-teal)] text-white text-xs sm:text-sm font-extrabold hover:bg-[var(--slate-teal-dark)] transition cursor-pointer whitespace-nowrap shrink-0 ${
-                        isMobileView ? 'w-full min-h-[44px] px-4 py-2.5' : 'px-4 py-2.5'
-                      }`}
-                    >
-                      {lang === 'en' ? 'Notify me on release →' : 'Avvisami al rilascio →'}
-                    </button>
-                  </div>
+                    {/* Progress + 5 Clickable Modules */}
+                    <div className="mt-4 pt-3.5 border-t border-[var(--border)]/70">
+                      <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
+                        <span className="text-[var(--muted)]">
+                          {lang === 'en' ? '5 Thematic Modules' : '5 Moduli Tematici'}
+                        </span>
+                        <span className="text-[var(--forest-green)] tabular-nums">
+                          {completedCount}/{totalLessons}{' '}
+                          {lang === 'en' ? 'completed' : 'completate'} ({lessonsPct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-sand)] overflow-hidden mb-3">
+                        <div
+                          className="h-full rounded-full bg-[var(--forest-green)] transition-all duration-300"
+                          style={{ width: `${Math.max(lessonsPct, 2)}%` }}
+                        />
+                      </div>
 
-                  <div
-                    className={`mt-4 grid gap-2.5 ${
-                      isMobileView ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'
-                    }`}
-                  >
-                    {HSK2_LESSONS_PREVIEW_MODULES.map((m) => (
-                      <button
-                        key={m.number}
-                        type="button"
-                        onClick={() => setHsk2LessonsModalOpen(true)}
-                        className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg-cream)]/60 p-3 text-left hover:bg-white hover:border-[var(--slate-teal)] transition cursor-pointer"
+                      <div
+                        className={`grid gap-2.5 ${
+                          isMobileView ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'
+                        }`}
                       >
-                        <div className="text-[11px] font-extrabold text-[var(--slate-teal-dark)]">
-                          0{m.number}. {lang === 'en' ? m.titleEn : m.titleIt}
-                        </div>
-                        <p className="mt-1 text-[11px] text-[var(--muted)] leading-snug m-0">
-                          {lang === 'en' ? m.topicsEn : m.topicsIt}
-                        </p>
-                      </button>
-                    ))}
+                        {levelModules.map((mod) => {
+                          const doneInMod = mod.lessonIds.filter((id) =>
+                            completedSet.has(id)
+                          ).length;
+                          const targetId =
+                            mod.lessonIds.find((id) => !completedSet.has(id)) ||
+                            mod.lessonIds[0];
+                          const allDone = doneInMod === mod.lessonIds.length;
+                          return (
+                            <button
+                              key={mod.id}
+                              type="button"
+                              onClick={() => openLessonsSection('lesson', targetId)}
+                              className={`rounded-xl border p-3 text-left transition cursor-pointer flex flex-col justify-between gap-1.5 hover:shadow-xs ${
+                                allDone
+                                  ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/50'
+                                  : 'border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-white hover:border-[var(--hsk-red)]'
+                              }`}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between text-[11px] font-extrabold tabular-nums">
+                                  <span className="text-[var(--hsk-red)]">
+                                    {lang === 'en' ? `Mod. ${mod.number}` : `Modulo ${mod.number}`}
+                                  </span>
+                                  <span
+                                    className={
+                                      allDone ? 'text-[var(--forest-green)]' : 'text-[var(--muted)]'
+                                    }
+                                  >
+                                    {doneInMod}/3 {allDone ? '✓' : ''}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 text-xs font-extrabold text-[var(--ink)] leading-snug">
+                                  {lang === 'en' ? mod.titleEn : mod.titleIt}
+                                </div>
+                              </div>
+                              <div className="text-[11px] font-bold text-[var(--slate-teal-dark)]">
+                                {lang === 'en'
+                                  ? `L${(mod.number - 1) * 3 + 1}–L${mod.number * 3} →`
+                                  : `Lez. ${(mod.number - 1) * 3 + 1}–${mod.number * 3} →`}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+            </section>
+
+            {/* NEW INTERACTIVE LABS: DICTATION, TRAP PAIRS & TIANZIGE WRITING */}
+            <section
+              className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+                isMobileView ? 'p-4' : 'p-5 sm:p-6'
+              }`}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
+                    {lang === 'en'
+                      ? `Interactive Skill Labs · ${levelSpec.label}`
+                      : `Laboratori Interattivi · ${levelSpec.label}`}
                   </div>
-                </>
-              )}
+                  <h3 className="mt-0.5 text-lg font-extrabold text-[var(--ink)]">
+                    {lang === 'en'
+                      ? 'Dictation, Trap Pairs & Tianzige Writing'
+                      : 'Dettato Audio, Coppie Trappola & Scrittura Caratteri'}
+                  </h3>
+                </div>
+              </div>
+
+              <div
+                className={`grid gap-3 ${
+                  isMobileView ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-3'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => launchActivity('dictation')}
+                  className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 p-4 text-left hover:bg-white hover:border-[var(--slate-teal)] transition cursor-pointer flex flex-col justify-between gap-2.5"
+                >
+                  <div>
+                    <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
+                      ✍️ {lang === 'en' ? '2 Modes · Pinyin ON/OFF' : '2 Modalità · Pinyin ON/OFF'}
+                    </div>
+                    <div className="mt-1 text-base font-extrabold text-[var(--ink)]">
+                      {lang === 'en' ? 'Audio Dictation' : 'Dettato Audio con Pinyin'}
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--muted)] m-0 leading-relaxed">
+                      {lang === 'en'
+                        ? 'Listen and rebuild sentences with clickable word tiles or test exact Pinyin & tone marks.'
+                        : 'Ascolta e ricomponi le frasi con tessere cliccabili oppure affronta la sfida su Pinyin e toni.'}
+                    </p>
+                  </div>
+                  <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
+                    {lang === 'en' ? 'Start Dictation →' : 'Avvia Dettato →'}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => launchActivity('traps')}
+                  className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 p-4 text-left hover:bg-white hover:border-[var(--hsk-red)] transition cursor-pointer flex flex-col justify-between gap-2.5"
+                >
+                  <div>
+                    <div className="text-xs font-extrabold text-[var(--hsk-red)]">
+                      ⚖️ {lang === 'en' ? '12 Minimal Pairs + Ear Quiz' : '12 Coppie + Quiz Orecchio'}
+                    </div>
+                    <div className="mt-1 text-base font-extrabold text-[var(--ink)]">
+                      {lang === 'en' ? 'False Friends & Trap Pairs' : 'Falsi Amici & Coppie Trappola'}
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--muted)] m-0 leading-relaxed">
+                      {lang === 'en'
+                        ? 'Compare 买/卖, 哪儿/那儿, 就/才, 了/过 side by side with A/B audio and ear drills.'
+                        : 'Confronta audio A vs B su 买/卖, 哪儿/那儿, 就/才, 了/过 e allena l’orecchio sulle trappole tipiche.'}
+                    </p>
+                  </div>
+                  <div className="text-xs font-extrabold text-[var(--hsk-red)]">
+                    {lang === 'en' ? 'Open Trap Lab →' : 'Apri Coppie Trappola →'}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => launchActivity('writing')}
+                  className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 p-4 text-left hover:bg-white hover:border-[var(--ink)] transition cursor-pointer flex flex-col justify-between gap-2.5"
+                >
+                  <div>
+                    <div className="text-xs font-extrabold text-[var(--ink)] tabular-nums">
+                      🖌️ {(state.practicedChars || []).length}{' '}
+                      {lang === 'en' ? 'chars practiced' : 'caratteri praticati'}
+                    </div>
+                    <div className="mt-1 text-base font-extrabold text-[var(--ink)]">
+                      {lang === 'en' ? 'Tianzige Writing Studio' : 'Scrittura Caratteri (Tianzige)'}
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--muted)] m-0 leading-relaxed">
+                      {lang === 'en'
+                        ? 'Animated stroke order, ghost tracing guide, and real stroke verification on traditional 田字格 paper.'
+                        : 'Griglia 田字格 con animazione ordine tratti, carattere fantasma ON/OFF e verifica guidata.'}
+                    </p>
+                  </div>
+                  <div className="text-xs font-extrabold text-[var(--ink)]">
+                    {lang === 'en' ? 'Open Writing Studio →' : 'Apri Laboratorio Scrittura →'}
+                  </div>
+                </button>
+              </div>
             </section>
 
             {/* NEW: PALESTRA SOLO ASCOLTO (60 ESERCIZI PER LIVELLO: FACILE / MEDIO / DIFFICILE) */}
@@ -3654,6 +3883,7 @@ export default function App() {
           </div>
         ) : state.mode === 'lessons' ? (
           <LessonsView
+            level={state.level}
             lang={lang}
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
@@ -3661,12 +3891,52 @@ export default function App() {
             completedLessonIds={state.completedLessonIds}
             activeLessonId={state.activeLessonId}
             initialViewMode={lessonsInitialView}
+            practicedChars={state.practicedChars || []}
             connectedEmail={cloudUser?.email ?? null}
             onSelectLesson={handleSelectLesson}
             onCompleteLesson={handleCompleteLesson}
+            onCharCompleted={handleMarkCharPracticed}
+            onSwitchLevel={switchLevel}
             onBackToDashboard={openDashboard}
             onJumpToListeningGym={() => launchActivity('listening_gym')}
             onJumpToPronunciation={() => launchActivity('pronunciation')}
+            onSubscribed={setWaitlistEmail}
+          />
+        ) : state.mode === 'dictation' ? (
+          <DictationView
+            level={state.level}
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            isMobileView={isMobileView}
+            connectedEmail={cloudUser?.email ?? null}
+            onBackToDashboard={openDashboard}
+            onRecordAnswer={handleRecordDictationAnswer}
+            onSubscribed={setWaitlistEmail}
+          />
+        ) : state.mode === 'traps' ? (
+          <TrapPairsView
+            level={state.level}
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            isMobileView={isMobileView}
+            connectedEmail={cloudUser?.email ?? null}
+            onBackToDashboard={openDashboard}
+            onRecordAnswer={handleRecordTrapAnswer}
+            onSubscribed={setWaitlistEmail}
+          />
+        ) : state.mode === 'writing' ? (
+          <WritingStudioView
+            level={state.level}
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            isMobileView={isMobileView}
+            practicedChars={state.practicedChars || []}
+            connectedEmail={cloudUser?.email ?? null}
+            onBackToDashboard={openDashboard}
+            onCharCompleted={handleMarkCharPracticed}
             onSubscribed={setWaitlistEmail}
           />
         ) : (
@@ -3739,6 +4009,27 @@ export default function App() {
                       className={`qswitch-btn ${state.mode === 'flash' ? 'active-teal' : ''}`}
                     >
                       {ui.navFlash}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('dictation')}
+                      className="qswitch-btn"
+                    >
+                      ✍️ {lang === 'en' ? 'Dictation' : 'Dettato'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('traps')}
+                      className="qswitch-btn"
+                    >
+                      ⚖️ {lang === 'en' ? 'Trap Pairs' : 'Coppie Trappola'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => launchActivity('writing')}
+                      className="qswitch-btn"
+                    >
+                      🖌️ {lang === 'en' ? 'Writing' : 'Scrittura'}
                     </button>
                     <button
                       type="button"
@@ -4999,6 +5290,22 @@ export default function App() {
                           >
                             <span>🐢 {lang === 'en' ? 'Slow (0.8x)' : 'Lento (0.8x)'}</span>
                           </button>
+                          {effectiveMode === 'flash' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFlashWritingTarget({
+                                  zh: currentItem.hanzi.split('/')[0].trim(),
+                                  py: currentItem.pinyin.split('/')[0].trim(),
+                                  it: currentItem.meaning,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--hsk-red)] hover:border-[var(--hsk-red)] hover:bg-[var(--hsk-red-light)]/40 transition cursor-pointer"
+                            >
+                              <PenTool className="h-3.5 w-3.5" />
+                              <span>{lang === 'en' ? 'Write (Tianzige)' : 'Scrivi (Tianzige)'}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={toggleAutoAudio}
@@ -5575,14 +5882,15 @@ export default function App() {
         onSelectRecommendedLevel={(lvl) => switchLevel(lvl)}
       />
 
-      {/* HSK 2 LESSONS COMING SOON EMAIL NOTIFICATION POPUP */}
-      <Hsk2LessonsComingSoonModal
-        open={hsk2LessonsModalOpen}
+      {/* QUICK TIANZIGE CHARACTER WRITING MODAL (FROM SRS FLASHCARDS) */}
+      <WritingQuickModal
+        target={flashWritingTarget}
         lang={lang}
-        connectedEmail={cloudUser?.email ?? null}
-        onClose={() => setHsk2LessonsModalOpen(false)}
-        onSubscribed={setWaitlistEmail}
-        onSwitchToHsk1Lessons={() => openLessonsSection('map', undefined, true)}
+        audioSpeed={state.audioSpeed}
+        toneColors={state.toneColors}
+        practicedChars={state.practicedChars || []}
+        onClose={() => setFlashWritingTarget(null)}
+        onCharCompleted={handleMarkCharPracticed}
       />
 
       {/* FREEMIUM PRO PAYWALL / WAITLIST MODAL (kept in code standby, hidden in free_open mode) */}

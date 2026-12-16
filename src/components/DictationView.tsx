@@ -1,0 +1,601 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Headphones,
+  RotateCcw,
+  Volume2,
+  XCircle,
+} from 'lucide-react';
+import type { AppLanguage, AudioSpeed, DictationItem, HskLevel } from '../types';
+import { getDictationByLevel } from '../data/dictationData';
+import { PinyinText } from '../utils/toneColor';
+import { speakSingleText, stopAudio } from '../utils/audioEngine';
+import { UpdatesSignupBox } from './UpdatesSignupBox';
+
+type DictationSubMode = 'tiles' | 'pinyin';
+
+interface DictationViewProps {
+  level: HskLevel;
+  lang: AppLanguage;
+  audioSpeed: AudioSpeed;
+  toneColors: boolean;
+  isMobileView: boolean;
+  connectedEmail?: string | null;
+  onBackToDashboard: () => void;
+  onRecordAnswer: (isCorrect: boolean) => void;
+  onSubscribed?: (email: string) => void;
+}
+
+function shuffleArr<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+const SESSION_SIZE = 10;
+
+export const DictationView: React.FC<DictationViewProps> = ({
+  level,
+  lang,
+  audioSpeed,
+  toneColors,
+  isMobileView,
+  connectedEmail = null,
+  onBackToDashboard,
+  onRecordAnswer,
+  onSubscribed,
+}) => {
+  const isEn = lang === 'en';
+  const [subMode, setSubMode] = useState<DictationSubMode>('tiles');
+  const [showTilePinyin, setShowTilePinyin] = useState(true);
+  const [showHanziHintInPinyin, setShowHanziHintInPinyin] = useState(false);
+  const [sessionSeed, setSessionSeed] = useState(0);
+  const [idx, setIdx] = useState(0);
+
+  // Tile reconstruction state
+  const [bankTiles, setBankTiles] = useState<{ uid: number; text: string; py: string; used: boolean }[]>([]);
+  const [answerTiles, setAnswerTiles] = useState<{ uid: number; text: string; py: string }[]>([]);
+
+  // Pinyin challenge state
+  const [selectedPinyinIdx, setSelectedPinyinIdx] = useState<number | null>(null);
+
+  // Resolution + session stats
+  const [status, setStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+  const [sessionAnswered, setSessionAnswered] = useState(0);
+  const [finished, setFinished] = useState(false);
+
+  const sessionItems: DictationItem[] = useMemo(() => {
+    const pool = getDictationByLevel(level);
+    return shuffleArr(pool).slice(0, Math.min(SESSION_SIZE, pool.length));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level, sessionSeed]);
+
+  const current = sessionItems[Math.min(idx, Math.max(0, sessionItems.length - 1))];
+
+  // Reset per-question state and autoplay audio softly
+  useEffect(() => {
+    stopAudio();
+    setStatus('idle');
+    setSelectedPinyinIdx(null);
+    setAnswerTiles([]);
+
+    if (!current || finished) return;
+
+    const allTokens = shuffleArr([...current.tokens, ...current.distractorTokens]);
+    setBankTiles(
+      allTokens.map((text, i) => ({
+        uid: i,
+        text,
+        py: current.tokenPinyins[text] || '',
+        used: false,
+      }))
+    );
+
+    const timer = window.setTimeout(() => {
+      speakSingleText(current.hanzi, 0.9 * audioSpeed);
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+      stopAudio();
+    };
+  }, [current, subMode, finished, audioSpeed]);
+
+  const playAudio = (slow = false) => {
+    if (!current) return;
+    speakSingleText(current.hanzi, slow ? 0.68 : 0.92 * audioSpeed);
+  };
+
+  const restartSession = (nextMode?: DictationSubMode) => {
+    if (nextMode) setSubMode(nextMode);
+    setSessionSeed((s) => s + 1);
+    setIdx(0);
+    setSessionCorrect(0);
+    setSessionAnswered(0);
+    setFinished(false);
+    setStatus('idle');
+  };
+
+  const handleAddTile = (uid: number) => {
+    if (status !== 'idle') return;
+    const tile = bankTiles.find((t) => t.uid === uid && !t.used);
+    if (!tile) return;
+    setBankTiles((prev) => prev.map((t) => (t.uid === uid ? { ...t, used: true } : t)));
+    setAnswerTiles((prev) => [...prev, { uid: tile.uid, text: tile.text, py: tile.py }]);
+  };
+
+  const handleRemoveTile = (uid: number) => {
+    if (status !== 'idle') return;
+    setAnswerTiles((prev) => prev.filter((t) => t.uid !== uid));
+    setBankTiles((prev) => prev.map((t) => (t.uid === uid ? { ...t, used: false } : t)));
+  };
+
+  const handleClearTiles = () => {
+    if (status !== 'idle') return;
+    setAnswerTiles([]);
+    setBankTiles((prev) => prev.map((t) => ({ ...t, used: false })));
+  };
+
+  const handleVerifyTiles = () => {
+    if (!current || status !== 'idle' || answerTiles.length === 0) return;
+    const expected = current.tokens.join('');
+    const built = answerTiles.map((t) => t.text).join('');
+    const isOk = built === expected;
+    setStatus(isOk ? 'correct' : 'wrong');
+    setSessionAnswered((n) => n + 1);
+    if (isOk) setSessionCorrect((n) => n + 1);
+    onRecordAnswer(isOk);
+  };
+
+  const handleSelectPinyinChoice = (choiceIdx: number) => {
+    if (!current || status !== 'idle') return;
+    const isOk = choiceIdx === current.correctPinyinIndex;
+    setSelectedPinyinIdx(choiceIdx);
+    setStatus(isOk ? 'correct' : 'wrong');
+    setSessionAnswered((n) => n + 1);
+    if (isOk) setSessionCorrect((n) => n + 1);
+    onRecordAnswer(isOk);
+  };
+
+  const handleNext = () => {
+    if (idx + 1 >= sessionItems.length) {
+      setFinished(true);
+    } else {
+      setIdx((i) => i + 1);
+    }
+  };
+
+  if (finished) {
+    const accuracy = sessionAnswered > 0 ? Math.round((sessionCorrect / sessionAnswered) * 100) : 0;
+    return (
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-7 shadow-xs">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--slate-teal-dark)]">
+          <span>{level.toUpperCase()}</span>
+          <span aria-hidden="true">·</span>
+          <span>{isEn ? 'Audio Dictation Complete' : 'Sessione Dettato Completata'}</span>
+        </div>
+        <h2 className="mt-1 text-2xl font-extrabold text-[var(--ink)]">
+          {accuracy >= 80
+            ? isEn
+              ? 'Sharp Ears! Excellent Dictation'
+              : 'Orecchio allenatissimo! Ottimo risultato'
+            : isEn
+            ? 'Good Practice — Keep Training Your Ear'
+            : 'Buon allenamento! Continua ad affinare l’orecchio'}
+        </h2>
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+            <div className="text-xs font-bold text-[var(--muted)]">{isEn ? 'Correct' : 'Corrette'}</div>
+            <div className="text-2xl font-extrabold text-[var(--forest-green)] tabular-nums mt-0.5">
+              {sessionCorrect}/{sessionAnswered}
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+            <div className="text-xs font-bold text-[var(--muted)]">{isEn ? 'Accuracy' : 'Precisione'}</div>
+            <div className="text-2xl font-extrabold text-[var(--ink)] tabular-nums mt-0.5">
+              {accuracy}%
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5 col-span-2 sm:col-span-1">
+            <div className="text-xs font-bold text-[var(--muted)]">{isEn ? 'Mode' : 'Modalità'}</div>
+            <div className="text-sm font-extrabold text-[var(--slate-teal-dark)] mt-1.5">
+              {subMode === 'tiles'
+                ? isEn
+                  ? 'Tiles + Pinyin'
+                  : 'Tessere + Pinyin'
+                : isEn
+                ? 'Pinyin & Tones'
+                : 'Sfida Pinyin e Toni'}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={() => restartSession()}
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" />
+            {isEn ? 'New 10-Sentence Session' : 'Nuova Sessione (10 frasi)'}
+          </button>
+          <button
+            type="button"
+            onClick={() => restartSession(subMode === 'tiles' ? 'pinyin' : 'tiles')}
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
+          >
+            {subMode === 'tiles'
+              ? isEn
+                ? 'Try Pinyin & Tones Challenge →'
+                : 'Prova Sfida Pinyin e Toni →'
+              : isEn
+              ? 'Try Clickable Tiles Mode →'
+              : 'Prova Modalità Tessere →'}
+          </button>
+          <button
+            type="button"
+            onClick={onBackToDashboard}
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-bold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Dashboard
+          </button>
+        </div>
+
+        <UpdatesSignupBox
+          lang={lang}
+          sourceScreen={`dictation_${level}_${subMode}`}
+          connectedEmail={connectedEmail}
+          onSubscribed={onSubscribed}
+        />
+      </section>
+    );
+  }
+
+  if (!current) return null;
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {/* Header & Mode Switcher */}
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--muted)]">
+              <button
+                type="button"
+                onClick={onBackToDashboard}
+                className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)] hover:text-[var(--hsk-red)] cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Dashboard
+              </button>
+              <span aria-hidden="true">·</span>
+              <span>{level.toUpperCase()}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                {idx + 1}/{sessionItems.length} ({sessionCorrect} ✓)
+              </span>
+            </div>
+            <h2 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)]">
+              {isEn ? 'Audio Dictation with Pinyin' : 'Dettato Audio con Pinyin'}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => restartSession('tiles')}
+              className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
+                subMode === 'tiles'
+                  ? 'bg-[var(--ink)] text-white'
+                  : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+              }`}
+            >
+              {isEn ? '1. Word Tiles + Pinyin' : '1. Tessere + Pinyin'}
+            </button>
+            <button
+              type="button"
+              onClick={() => restartSession('pinyin')}
+              className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
+                subMode === 'pinyin'
+                  ? 'bg-[var(--ink)] text-white'
+                  : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+              }`}
+            >
+              {isEn ? '2. Pinyin & Tones Challenge' : '2. Sfida Pinyin & Toni'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Dictation Stage */}
+      <article
+        className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+          isMobileView ? 'p-4' : 'p-5 sm:p-7'
+        }`}
+      >
+        {/* Audio Prompt Focal Box */}
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="h-12 w-12 rounded-xl bg-[var(--slate-teal)] text-white flex items-center justify-center shrink-0">
+              <Headphones className="h-6 w-6" />
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
+                {subMode === 'tiles'
+                  ? isEn
+                    ? 'Listen and rebuild the sentence in order'
+                    : 'Ascolta la frase e ricostruiscila cliccando le tessere'
+                  : isEn
+                  ? 'Listen and choose the exact Pinyin & tones'
+                  : 'Ascolta e scegli il Pinyin con i toni esatti'}
+              </div>
+              <div className="text-xs text-[var(--muted)] mt-0.5">
+                {status !== 'idle' || (subMode === 'pinyin' && showHanziHintInPinyin)
+                  ? isEn
+                    ? current.meaningEn
+                    : current.meaningIt
+                  : isEn
+                  ? 'Meaning appears right after you check your answer.'
+                  : 'La traduzione compare subito dopo la verifica.'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => playAudio(false)}
+              className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
+            >
+              <Volume2 className="h-4 w-4" />
+              {isEn ? 'Listen' : 'Ascolta'}
+            </button>
+            <button
+              type="button"
+              onClick={() => playAudio(true)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
+            >
+              {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
+            </button>
+            {subMode === 'tiles' ? (
+              <button
+                type="button"
+                onClick={() => setShowTilePinyin((v) => !v)}
+                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                  showTilePinyin
+                    ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
+                    : 'border-[var(--border)] bg-white text-[var(--muted)]'
+                }`}
+              >
+                {showTilePinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                Pinyin {showTilePinyin ? 'ON' : 'OFF'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowHanziHintInPinyin((v) => !v)}
+                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                  showHanziHintInPinyin
+                    ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
+                    : 'border-[var(--border)] bg-white text-[var(--muted)]'
+                }`}
+              >
+                {showHanziHintInPinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                {isEn ? 'Hanzi Hint' : 'Aiuto Hanzi'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* MODE A: CLICKABLE WORD TILES + PINYIN */}
+        {subMode === 'tiles' && (
+          <div className="mt-5 flex flex-col gap-4">
+            {/* Answer Drop Zone */}
+            <div>
+              <div className="flex items-center justify-between text-xs font-bold text-[var(--muted)] mb-2">
+                <span>{isEn ? 'Your reconstructed sentence' : 'La tua frase'}</span>
+                {answerTiles.length > 0 && status === 'idle' && (
+                  <button
+                    type="button"
+                    onClick={handleClearTiles}
+                    className="text-xs font-extrabold text-[var(--hsk-red)] hover:underline cursor-pointer"
+                  >
+                    {isEn ? 'Clear' : 'Svuota'}
+                  </button>
+                )}
+              </div>
+              <div
+                className={`min-h-[76px] rounded-2xl border-2 border-dashed p-3 flex flex-wrap items-center gap-2 transition ${
+                  status === 'correct'
+                    ? 'border-[var(--forest-green)] bg-[var(--forest-green-light)]/45'
+                    : status === 'wrong'
+                    ? 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)]/45'
+                    : 'border-[var(--border)] bg-[var(--bg-cream)]/50'
+                }`}
+              >
+                {answerTiles.length === 0 ? (
+                  <span className="text-xs font-semibold text-[var(--muted)]">
+                    {isEn
+                      ? 'Tap the word tiles below in the order you hear them…'
+                      : 'Tocca le tessere qui sotto nell’ordine che ascolti…'}
+                  </span>
+                ) : (
+                  answerTiles.map((t) => (
+                    <button
+                      key={t.uid}
+                      type="button"
+                      disabled={status !== 'idle'}
+                      onClick={() => handleRemoveTile(t.uid)}
+                      className="min-h-[48px] rounded-xl border border-[var(--slate-teal)] bg-white px-3.5 py-2 text-center shadow-2xs hover:bg-[var(--hsk-red-light)]/40 transition cursor-pointer disabled:cursor-default"
+                    >
+                      <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
+                      {showTilePinyin && t.py && (
+                        <div className="text-[11px] font-bold text-[var(--hsk-red)]">
+                          <PinyinText text={t.py} toneColors={toneColors} />
+                        </div>
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Tile Bank */}
+            <div className="flex flex-wrap gap-2">
+              {bankTiles.map((t) => (
+                <button
+                  key={t.uid}
+                  type="button"
+                  disabled={t.used || status !== 'idle'}
+                  onClick={() => handleAddTile(t.uid)}
+                  className={`min-h-[52px] rounded-xl border px-3.5 py-2 text-center transition ${
+                    t.used
+                      ? 'border-[var(--border)] bg-[var(--bg-sand)]/50 opacity-35 cursor-default'
+                      : 'border-[var(--border)] bg-white hover:border-[var(--slate-teal)] hover:bg-[var(--slate-teal-light)]/35 cursor-pointer'
+                  }`}
+                >
+                  <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
+                  {showTilePinyin && t.py && (
+                    <div className="text-[11px] font-bold text-[var(--muted)]">
+                      <PinyinText text={t.py} toneColors={toneColors} />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {status === 'idle' && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={answerTiles.length === 0}
+                  onClick={handleVerifyTiles}
+                  className="min-h-[44px] rounded-xl bg-[var(--ink)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[#2C3138] disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {isEn ? 'Check Dictation' : 'Verifica Dettato'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MODE B: PINYIN & TONES CHALLENGE */}
+        {subMode === 'pinyin' && (
+          <div className="mt-5 flex flex-col gap-3">
+            {showHanziHintInPinyin && (
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 px-4 py-3 text-center">
+                <div className="hanzi-text text-2xl font-extrabold text-[var(--ink)]">{current.hanzi}</div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2.5">
+              {current.pinyinChoices.map((choice, cIdx) => {
+                const resolved = status !== 'idle';
+                const isCorrectChoice = cIdx === current.correctPinyinIndex;
+                const isPicked = selectedPinyinIdx === cIdx;
+                let cls =
+                  'border-[var(--border)] bg-white text-[var(--ink)] hover:border-[var(--slate-teal)] hover:bg-[var(--bg-cream)]/50';
+                if (resolved) {
+                  if (isCorrectChoice) {
+                    cls = 'border-[var(--forest-green)] bg-[var(--forest-green-light)] text-[#064E3B]';
+                  } else if (isPicked) {
+                    cls = 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)] text-[#7F1D1D]';
+                  } else {
+                    cls = 'border-[var(--border)] bg-white/70 text-[var(--muted)] opacity-60';
+                  }
+                }
+                return (
+                  <button
+                    key={cIdx}
+                    type="button"
+                    disabled={resolved}
+                    onClick={() => handleSelectPinyinChoice(cIdx)}
+                    className={`min-h-[54px] rounded-xl border-2 px-4 py-3 text-left transition flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default ${cls}`}
+                  >
+                    <span className="text-base sm:text-lg font-bold">
+                      <PinyinText text={choice} toneColors={toneColors} />
+                    </span>
+                    <span className="text-xs font-extrabold shrink-0">
+                      {resolved && isCorrectChoice
+                        ? '✓'
+                        : resolved && isPicked
+                        ? '✗'
+                        : ['A', 'B', 'C'][cIdx]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Instant Feedback & Solution Reveal */}
+        {status !== 'idle' && (
+          <div
+            className={`mt-5 rounded-2xl border p-4 sm:p-5 ${
+              status === 'correct'
+                ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/75'
+                : 'border-[#F2C6C6] bg-[var(--hsk-red-light)]/70'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              {status === 'correct' ? (
+                <CheckCircle2 className="h-5 w-5 text-[var(--forest-green)] shrink-0 mt-0.5" />
+              ) : (
+                <XCircle className="h-5 w-5 text-[var(--hsk-red)] shrink-0 mt-0.5" />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-extrabold text-[var(--ink)]">
+                  {status === 'correct'
+                    ? isEn
+                      ? 'Exact match!'
+                      : 'Esatto! Ottimo ascolto.'
+                    : isEn
+                    ? 'Almost! Here is the exact phrase:'
+                    : 'Quasi! Ecco la frase esatta:'}
+                </div>
+                <div className="hanzi-text text-xl font-extrabold text-[var(--ink)] mt-1">
+                  {current.hanzi}
+                </div>
+                <div className="text-sm font-bold text-[var(--hsk-red)]">
+                  <PinyinText text={current.pinyin} toneColors={toneColors} />
+                </div>
+                <div className="text-xs sm:text-sm font-semibold text-[var(--ink)]/85 mt-0.5">
+                  {isEn ? current.meaningEn : current.meaningIt}
+                </div>
+                <div className="mt-2 text-xs text-[var(--muted)] leading-relaxed">
+                  {isEn ? current.tipEn : current.tipIt}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={handleNext}
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+              >
+                {idx + 1 >= sessionItems.length
+                  ? isEn
+                    ? 'See Summary'
+                    : 'Vedi Riepilogo'
+                  : isEn
+                  ? 'Next Sentence'
+                  : 'Prossima Frase'}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </article>
+    </div>
+  );
+};

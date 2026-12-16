@@ -101,8 +101,34 @@ export const SCENE_META: Record<ExamSceneId, SceneMeta> = {
   reception_form: { zh: '填表格交前台', py: 'tián biǎogé jiāo qiántái', it: 'Modulo alla reception', en: 'Form at the reception desk' },
 };
 
-function makeChoice(sceneId: ExamSceneId, isCorrect: boolean): ExamImageChoice {
-  const m = SCENE_META[sceneId];
+const HSK1_SCENE_META: Partial<Record<ExamSceneId, SceneMeta>> = {
+  cooking_dinner: { zh: '做菜', py: 'zuò cài', it: 'Cucinare', en: 'Cooking dishes' },
+  wooden_chair: { zh: '椅子', py: 'yǐzi', it: 'Una sedia', en: 'A chair' },
+  five_chairs: { zh: '五个椅子', py: 'wǔ gè yǐzi', it: 'Cinque sedie', en: 'Five chairs' },
+  library_reading: { zh: '看书', py: 'kànshū', it: 'Leggere un libro', en: 'Reading a book' },
+  cold_winter: { zh: '天气很冷', py: 'tiānqì hěn lěng', it: 'Fa molto freddo', en: 'Very cold weather' },
+  hot_sun: { zh: '天气很热', py: 'tiānqì hěn rè', it: 'Fa molto caldo', en: 'Very hot weather' },
+  rain_umbrella: { zh: '下雨了', py: 'xiàyǔ le', it: 'Piove', en: 'It is raining' },
+  polite_bow: { zh: '谢谢 / 不客气', py: 'xièxie / bú kèqi', it: 'Grazie / Prego', en: 'Thank you / You are welcome' },
+  doctor_patient: { zh: '医生', py: 'yīshēng', it: 'Medico', en: 'Doctor' },
+  train_station: { zh: '火车站', py: 'huǒchēzhàn', it: 'Stazione ferroviaria', en: 'Train station' },
+  black_car: { zh: '开车', py: 'kāichē', it: 'Guidare l’auto', en: 'Driving a car' },
+  supermarket: { zh: '在商店买东西', py: 'zài shāngdiàn mǎi dōngxi', it: 'Comprare in negozio', en: 'Shopping at a store' },
+  restaurant_table: { zh: '在饭馆吃饭', py: 'zài fànguǎn chīfàn', it: 'Mangiare al ristorante', en: 'Eating at a restaurant' },
+  classroom_exam: { zh: '在学校学习', py: 'zài xuéxiào xuéxí', it: 'Studiare a scuola', en: 'Studying at school' },
+  family_photo: { zh: '爸爸、妈妈和我', py: 'bàba, māma hé wǒ', it: 'Papà, mamma e io', en: 'Dad, mom and me' },
+  writing_desk: { zh: '写字', py: 'xiězì', it: 'Scrivere caratteri', en: 'Writing characters' },
+  single_cup: { zh: '杯子', py: 'bēizi', it: 'Un bicchiere', en: 'A cup' },
+  laptop_night: { zh: '看电脑', py: 'kàn diànnǎo', it: 'Guardare il computer', en: 'Looking at a computer' },
+  two_matching_cups: { zh: '两个杯子', py: 'liǎng gè bēizi', it: 'Due bicchieri', en: 'Two cups' },
+  cat_sofa: { zh: '小猫睡觉', py: 'xiǎo māo shuìjiào', it: 'Il gattino dorme', en: 'Kitten sleeping' },
+  student_computer: { zh: '看电脑学习', py: 'kàn diànnǎo xuéxí', it: 'Studiare al computer', en: 'Studying on a computer' },
+  two_blue_cups: { zh: '两个杯子', py: 'liǎng gè bēizi', it: 'Due bicchieri', en: 'Two cups' },
+  office_phone_call: { zh: '打电话', py: 'dǎ diànhuà', it: 'Telefonare', en: 'Making a phone call' },
+};
+
+function makeChoice(sceneId: ExamSceneId, isCorrect: boolean, hsk1Only = false): ExamImageChoice {
+  const m = (hsk1Only && HSK1_SCENE_META[sceneId]) || SCENE_META[sceneId];
   return {
     sceneId,
     captionZh: m.zh,
@@ -114,28 +140,44 @@ function makeChoice(sceneId: ExamSceneId, isCorrect: boolean): ExamImageChoice {
 }
 
 /** 3-image choice (A / B / C) — Official HSK 3.0 Listening Part 1 format */
-function grid3(correct: ExamSceneId, d1: ExamSceneId, d2: ExamSceneId): ExamVisualPrompt {
+function grid3(correct: ExamSceneId, d1: ExamSceneId, d2: ExamSceneId, hsk1Only = false): ExamVisualPrompt {
   return {
     format: 'image_choice',
     layout: 'grid3',
-    choices: [makeChoice(correct, true), makeChoice(d1, false), makeChoice(d2, false)],
+    choices: [
+      makeChoice(correct, true, hsk1Only),
+      makeChoice(d1, false, hsk1Only),
+      makeChoice(d2, false, hsk1Only),
+    ],
   };
+}
+
+function hsk1Grid3(correct: ExamSceneId, d1: ExamSceneId, d2: ExamSceneId): ExamVisualPrompt {
+  return grid3(correct, d1, d2, true);
 }
 
 /** Shared 5-image panel (A–E) — Official HSK 3.0 Listening Part 3 & Reading Part 1 format */
 function match5Block(
   panel: [ExamSceneId, ExamSceneId, ExamSceneId, ExamSceneId, ExamSceneId],
-  mapping: Record<string, ExamSceneId>
+  mapping: Record<string, ExamSceneId>,
+  hsk1Only = false
 ): Record<string, ExamVisualPrompt> {
   const out: Record<string, ExamVisualPrompt> = {};
   for (const [qId, correctScene] of Object.entries(mapping)) {
     out[qId] = {
       format: 'image_choice',
       layout: 'match5',
-      choices: panel.map((sceneId) => makeChoice(sceneId, sceneId === correctScene)),
+      choices: panel.map((sceneId) => makeChoice(sceneId, sceneId === correctScene, hsk1Only)),
     };
   }
   return out;
+}
+
+function hsk1Match5Block(
+  panel: [ExamSceneId, ExamSceneId, ExamSceneId, ExamSceneId, ExamSceneId],
+  mapping: Record<string, ExamSceneId>
+): Record<string, ExamVisualPrompt> {
+  return match5Block(panel, mapping, true);
 }
 
 /**
@@ -151,69 +193,69 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
   // HSK 1 — LISTENING PART 1 (L1: Q1–Q5 · 3 IMAGES A/B/C)
   // =========================================================================
   // Prova 1
-  P1_Q01: grid3('milk_drink', 'tea_cup', 'cooking_dinner'),
-  P1_Q02: grid3('cooking_dinner', 'sleeping_bed', 'library_reading'),
-  P1_Q03: grid3('two_books', 'five_chairs', 'smartphone'),
-  P1_Q04: grid3('writing_desk', 'sleeping_bed', 'soccer_play'),
-  P1_Q05: grid3('single_cup', 'wooden_chair', 'two_books'),
+  P1_Q01: hsk1Grid3('tea_cup', 'rice_veggies', 'fruit_basket'),
+  P1_Q02: hsk1Grid3('cooking_dinner', 'sleeping_bed', 'library_reading'),
+  P1_Q03: hsk1Grid3('two_books', 'five_chairs', 'single_cup'),
+  P1_Q04: hsk1Grid3('writing_desk', 'sleeping_bed', 'cinema_screen'),
+  P1_Q05: hsk1Grid3('single_cup', 'wooden_chair', 'two_books'),
 
   // Prova 2
-  P2_Q01: grid3('cold_winter', 'hot_sun', 'rain_umbrella'),
-  P2_Q02: grid3('five_chairs', 'wooden_chair', 'two_books'),
-  P2_Q03: grid3('writing_desk', 'headphones_music', 'painting_easel'),
-  P2_Q04: grid3('fruit_basket', 'clothes_shop', 'rice_veggies'),
-  P2_Q05: grid3('airport_gate', 'hospital', 'train_station'),
+  P2_Q01: hsk1Grid3('cold_winter', 'hot_sun', 'rain_umbrella'),
+  P2_Q02: hsk1Grid3('five_chairs', 'wooden_chair', 'two_books'),
+  P2_Q03: hsk1Grid3('speaking_chinese', 'sleeping_bed', 'cooking_dinner'),
+  P2_Q04: hsk1Grid3('fruit_basket', 'clothes_shop', 'rice_veggies'),
+  P2_Q05: hsk1Grid3('hospital', 'train_station', 'restaurant_table'),
 
   // Prova 3
-  P3_Q01: grid3('white_dog', 'black_cat', 'bicycle'),
-  P3_Q02: grid3('clothes_shop', 'fruit_basket', 'two_books'),
-  P3_Q03: grid3('restaurant_table', 'sleeping_bed', 'hospital'),
-  P3_Q04: grid3('polite_bow', 'sleeping_bed', 'cold_winter'),
-  P3_Q05: grid3('open_door', 'locked_door', 'park_walk'),
+  P3_Q01: hsk1Grid3('white_dog', 'black_cat', 'single_cup'),
+  P3_Q02: hsk1Grid3('clothes_shop', 'fruit_basket', 'two_books'),
+  P3_Q03: hsk1Grid3('restaurant_table', 'sleeping_bed', 'hospital'),
+  P3_Q04: hsk1Grid3('polite_bow', 'cold_winter', 'rain_umbrella'),
+  P3_Q05: hsk1Grid3('wooden_chair', 'two_books', 'tea_cup'),
 
   // Prova 4
-  P4_Q01: grid3('cinema_screen', 'library_reading', 'soccer_play'),
-  P4_Q02: grid3('father_daughter', 'doctor_patient', 'white_dog'),
-  P4_Q03: grid3('airplane', 'bicycle', 'train_station'),
-  P4_Q04: grid3('breakfast_table', 'sleeping_bed', 'swimming_pool'),
-  P4_Q05: grid3('snowfall', 'hot_sun', 'rain_umbrella'),
+  P4_Q01: hsk1Grid3('cinema_screen', 'library_reading', 'tea_cup'),
+  P4_Q02: hsk1Grid3('father_daughter', 'doctor_patient', 'white_dog'),
+  P4_Q03: hsk1Grid3('airplane', 'taxi_station', 'train_station'),
+  P4_Q04: hsk1Grid3('rice_veggies', 'sleeping_bed', 'clothes_shop'),
+  P4_Q05: hsk1Grid3('rain_umbrella', 'hot_sun', 'cold_winter'),
 
   // Prova 5
-  P5_Q01: grid3('fruit_basket', 'birthday_cake', 'milk_drink'),
-  P5_Q02: grid3('headphones_music', 'cinema_screen', 'writing_desk'),
-  P5_Q03: grid3('supermarket', 'hospital', 'cinema_screen'),
-  P5_Q04: grid3('clock_608', 'clock_920', 'tired_clock12'),
-  P5_Q05: grid3('sister_brother', 'doctor_patient', 'waitress_tray'),
+  P5_Q01: hsk1Grid3('fruit_basket', 'tea_cup', 'two_books'),
+  P5_Q02: hsk1Grid3('laptop_night', 'cinema_screen', 'writing_desk'),
+  P5_Q03: hsk1Grid3('supermarket', 'hospital', 'cinema_screen'),
+  P5_Q04: hsk1Grid3('clock_608', 'clock_920', 'wooden_chair'),
+  P5_Q05: hsk1Grid3('doctor_patient', 'father_daughter', 'white_dog'),
 
   // =========================================================================
   // HSK 1 — LISTENING PART 3 (L3: Q11–Q15 · MATCH 5 IMAGES A–E)
   // =========================================================================
-  ...match5Block(
-    ['steamed_buns', 'tea_cup', 'phone_two_cups', 'clock_920', 'library_reading'],
+  ...hsk1Match5Block(
+    ['rice_veggies', 'tea_cup', 'two_matching_cups', 'clock_920', 'library_reading'],
     {
       P1_Q11: 'tea_cup',
       P1_Q12: 'clock_920',
       P1_Q13: 'library_reading',
-      P1_Q14: 'steamed_buns',
-      P1_Q15: 'phone_two_cups',
+      P1_Q14: 'rice_veggies',
+      P1_Q15: 'two_matching_cups',
     }
   ),
 
-  ...match5Block(
-    ['dumplings_plate', 'two_matching_cups', 'snowfall', 'laptop_night', 'cinema_screen'],
+  ...hsk1Match5Block(
+    ['rain_umbrella', 'two_blue_cups', 'cinema_screen', 'laptop_night', 'restaurant_table'],
     {
-      P2_Q11: 'snowfall',
+      P2_Q11: 'rain_umbrella',
       P2_Q12: 'cinema_screen',
-      P2_Q13: 'dumplings_plate',
+      P2_Q13: 'restaurant_table',
       P2_Q14: 'laptop_night',
-      P2_Q15: 'two_matching_cups',
+      P2_Q15: 'two_blue_cups',
     }
   ),
 
-  ...match5Block(
-    ['cat_sofa', 'cinema_screen', 'eggs_milk', 'student_computer', 'writing_desk'],
+  ...hsk1Match5Block(
+    ['cat_sofa', 'cinema_screen', 'fruit_basket', 'student_computer', 'writing_desk'],
     {
-      P3_Q11: 'eggs_milk',
+      P3_Q11: 'fruit_basket',
       P3_Q12: 'writing_desk',
       P3_Q13: 'cat_sofa',
       P3_Q14: 'student_computer',
@@ -221,82 +263,82 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
     }
   ),
 
-  ...match5Block(
-    ['swimming_pool', 'train_station', 'library_reading', 'single_cup', 'moving_house'],
+  ...hsk1Match5Block(
+    ['office_phone_call', 'train_station', 'library_reading', 'single_cup', 'family_photo'],
     {
       P4_Q11: 'library_reading',
-      P4_Q12: 'moving_house',
+      P4_Q12: 'family_photo',
       P4_Q13: 'single_cup',
-      P4_Q14: 'swimming_pool',
+      P4_Q14: 'office_phone_call',
       P4_Q15: 'train_station',
     }
   ),
 
-  ...match5Block(
-    ['cold_winter', 'park_walk', 'hotpot_dinner', 'two_blue_cups', 'office_phone_call'],
+  ...hsk1Match5Block(
+    ['cold_winter', 'cooking_dinner', 'restaurant_table', 'two_blue_cups', 'office_phone_call'],
     {
       P5_Q11: 'two_blue_cups',
-      P5_Q12: 'hotpot_dinner',
+      P5_Q12: 'restaurant_table',
       P5_Q13: 'cold_winter',
       P5_Q14: 'office_phone_call',
-      P5_Q15: 'park_walk',
+      P5_Q15: 'cooking_dinner',
     }
   ),
 
   // =========================================================================
   // HSK 1 — READING PART 1 (R1: Q21–Q25 · MATCH 5 IMAGES A–E)
   // =========================================================================
-  ...match5Block(
-    ['white_dog', 'black_car', 'library_reading', 'headphones_music', 'doctor_patient'],
+  ...hsk1Match5Block(
+    ['white_dog', 'black_car', 'library_reading', 'office_phone_call', 'doctor_patient'],
     {
       P1_Q21: 'library_reading',
       P1_Q22: 'doctor_patient',
       P1_Q23: 'white_dog',
-      P1_Q24: 'headphones_music',
+      P1_Q24: 'office_phone_call',
       P1_Q25: 'black_car',
     }
   ),
 
-  ...match5Block(
-    ['fruit_basket', 'breakfast_table', 'smartphone', 'birthday_cake', 'black_car'],
+  ...hsk1Match5Block(
+    ['fruit_basket', 'taxi_station', 'student_computer', 'airplane', 'clothes_shop'],
     {
-      P2_Q21: 'birthday_cake',
-      P2_Q22: 'smartphone',
+      P2_Q21: 'airplane',
+      P2_Q22: 'student_computer',
       P2_Q23: 'fruit_basket',
-      P2_Q24: 'black_car',
-      P2_Q25: 'breakfast_table',
+      P2_Q24: 'taxi_station',
+      P2_Q25: 'clothes_shop',
     }
   ),
 
-  ...match5Block(
-    ['train_station', 'sleeping_bed', 'classroom_exam', 'rice_veggies', 'soccer_play'],
+  ...hsk1Match5Block(
+    ['train_station', 'sleeping_bed', 'classroom_exam', 'rice_veggies', 'black_cat'],
     {
       P3_Q21: 'sleeping_bed',
-      P3_Q22: 'soccer_play',
+      P3_Q22: 'black_cat',
       P3_Q23: 'train_station',
       P3_Q24: 'rice_veggies',
       P3_Q25: 'classroom_exam',
     }
   ),
 
-  ...match5Block(
-    ['taxi_station', 'noodles_water', 'waitress_tray', 'reading_newspaper', 'park_walk'],
+  ...hsk1Match5Block(
+    ['taxi_station', 'tea_cup', 'supermarket', 'speaking_chinese', 'hot_sun'],
     {
-      P4_Q21: 'waitress_tray',
-      P4_Q22: 'park_walk',
-      P4_Q23: 'noodles_water',
+      P4_Q21: 'supermarket',
+      P4_Q22: 'hot_sun',
+      P4_Q23: 'tea_cup',
       P4_Q24: 'taxi_station',
-      P4_Q25: 'reading_newspaper',
+      P4_Q25: 'speaking_chinese',
     }
   ),
 
-  ...match5Block(
-    ['airport_gate', 'rain_umbrella', 'keys_chair', 'sick_bed', 'restaurant_table'],
+  ...hsk1Match5Block(
+    ['airplane', 'rain_umbrella', 'wooden_chair', 'hospital', 'restaurant_table'],
     {
-      P5_Q21: 'keys_chair',
+      P5_Q21: 'wooden_chair',
       P5_Q22: 'restaurant_table',
-      P5_Q23: 'airport_gate',
-      P5_Q24: 'sick_bed',
+      P5_Q23: 'airplane',
+      P5_Q24: 'hospital',
       P5_Q25: 'rain_umbrella',
     }
   ),

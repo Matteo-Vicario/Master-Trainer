@@ -9,6 +9,7 @@ import {
   EyeOff,
   Headphones,
   Mic,
+  PenTool,
   Play,
   RotateCcw,
   Sparkles,
@@ -19,19 +20,27 @@ import type {
   AppLanguage,
   AudioSpeed,
   GrammarBlockRole,
+  HskLevel,
   LessonUnit,
   SpeechSegment,
+  WritingTargetItem,
 } from '../types';
-import { HSK1_LESSONS, HSK1_LESSON_MODULES, getLessonById } from '../data/hsk1LessonsBank';
+import {
+  getLessonByIdAnyLevel,
+  getLessonModulesByLevel,
+  getLessonsByLevel,
+} from '../data/hsk2LessonsBank';
 import { ExamSceneSvg } from './ExamSceneIllustration';
 import { LessonInteractiveLab } from './LessonInteractiveLab';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
+import { WritingQuickModal } from './WritingQuickModal';
 import { PinyinText } from '../utils/toneColor';
 import { playExamListening2x, speakSingleText, stopAudio } from '../utils/audioEngine';
 
 type LessonStepKey = 'overview' | 'grammar' | 'vocab' | 'dialogue' | 'quiz';
 
 interface LessonsViewProps {
+  level: HskLevel;
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   toneColors: boolean;
@@ -39,9 +48,12 @@ interface LessonsViewProps {
   completedLessonIds: string[];
   activeLessonId: string;
   initialViewMode: 'map' | 'lesson';
+  practicedChars: string[];
   connectedEmail?: string | null;
   onSelectLesson: (lessonId: string) => void;
   onCompleteLesson: (lessonId: string) => void;
+  onCharCompleted: (char: string) => void;
+  onSwitchLevel?: (level: HskLevel) => void;
   onBackToDashboard: () => void;
   onJumpToListeningGym: () => void;
   onJumpToPronunciation: () => void;
@@ -71,6 +83,7 @@ const STEPS: { key: LessonStepKey; labelIt: string; labelEn: string }[] = [
 ];
 
 export const LessonsView: React.FC<LessonsViewProps> = ({
+  level,
   lang,
   audioSpeed,
   toneColors,
@@ -78,9 +91,12 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   completedLessonIds,
   activeLessonId,
   initialViewMode,
+  practicedChars,
   connectedEmail = null,
   onSelectLesson,
   onCompleteLesson,
+  onCharCompleted,
+  onSwitchLevel,
   onBackToDashboard,
   onJumpToListeningGym,
   onJumpToPronunciation,
@@ -93,21 +109,34 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   const [hideDialogueTrans, setHideDialogueTrans] = useState(false);
   const [isPlayingDialogue, setIsPlayingDialogue] = useState(false);
   const [quizSelections, setQuizSelections] = useState<Record<string, number>>({});
+  const [writingTarget, setWritingTarget] = useState<WritingTargetItem | null>(null);
 
-  const lesson: LessonUnit = useMemo(() => getLessonById(activeLessonId), [activeLessonId]);
+  const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
+  const levelLessons = useMemo(() => getLessonsByLevel(level), [level]);
+  const levelModules = useMemo(() => getLessonModulesByLevel(level), [level]);
+
+  const lesson: LessonUnit = useMemo(() => {
+    const found = levelLessons.find((l) => l.id === activeLessonId);
+    return found || levelLessons[0];
+  }, [levelLessons, activeLessonId]);
+
   const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
+  const levelCompletedCount = useMemo(
+    () => levelLessons.filter((l) => completedSet.has(l.id)).length,
+    [levelLessons, completedSet]
+  );
   const isLessonCompleted = completedSet.has(lesson.id);
 
   const currentLessonIndex = useMemo(
-    () => HSK1_LESSONS.findIndex((l) => l.id === lesson.id),
-    [lesson.id]
+    () => levelLessons.findIndex((l) => l.id === lesson.id),
+    [levelLessons, lesson.id]
   );
   const nextLesson =
-    currentLessonIndex >= 0 && currentLessonIndex < HSK1_LESSONS.length - 1
-      ? HSK1_LESSONS[currentLessonIndex + 1]
+    currentLessonIndex >= 0 && currentLessonIndex < levelLessons.length - 1
+      ? levelLessons[currentLessonIndex + 1]
       : null;
 
-  const progressPct = Math.round((completedLessonIds.length / HSK1_LESSONS.length) * 100);
+  const progressPct = Math.round((levelCompletedCount / Math.max(1, levelLessons.length)) * 100);
 
   // Clean up audio when switching view/lesson/step or unmounting
   useEffect(() => {
@@ -182,7 +211,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   // =========================================================================
   if (viewMode === 'map') {
     const firstUnfinished =
-      HSK1_LESSONS.find((l) => !completedSet.has(l.id)) || HSK1_LESSONS[0];
+      levelLessons.find((l) => !completedSet.has(l.id)) || levelLessons[0];
 
     return (
       <div className="flex flex-col gap-4">
@@ -204,29 +233,49 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   Dashboard
                 </button>
                 <span aria-hidden="true">·</span>
-                <span>HSK 1 · {isEn ? '15 Guided Lessons' : '15 Lezioni Guidate'}</span>
+                <span>
+                  {levelLabel} · {isEn ? '15 Guided Lessons' : '15 Lezioni Guidate'}
+                </span>
               </div>
               <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[var(--ink)] tracking-tight">
-                {isEn ? 'HSK 1 Interactive Course' : 'Percorso Lezioni HSK 1'}
+                {isEn ? `${levelLabel} Interactive Course` : `Percorso Lezioni ${levelLabel}`}
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-[var(--muted)]">
                 {isEn
-                  ? 'Learn grammar rules step-by-step with visual sentence blocks, audio dialogues, interactive labs, and mini-quizzes.'
-                  : 'Impara regole, significato e pronuncia passo dopo passo con schemi visivi, audio, dialoghi reali, laboratori interattivi e verifiche lampo.'}
+                  ? 'Learn grammar rules step-by-step with visual sentence blocks, audio dialogues, Tianzige writing practice, and mini-quizzes.'
+                  : 'Impara regole, significato e pronuncia passo dopo passo con schemi visivi, audio, scrittura su griglia Tianzige, dialoghi reali e verifiche lampo.'}
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+              {onSwitchLevel && (
+                <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-1 gap-1">
+                  {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => onSwitchLevel(lvl)}
+                      className={`min-h-[36px] rounded-lg px-3 py-1 text-xs font-extrabold transition cursor-pointer ${
+                        level === lvl
+                          ? 'bg-[var(--ink)] text-white'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {lvl.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => openLesson(firstUnfinished.id)}
                 className="min-h-[44px] rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap"
               >
-                {completedLessonIds.length === 0
+                {levelCompletedCount === 0
                   ? isEn
                     ? 'Start Lesson 1 →'
                     : 'Inizia Lezione 1 →'
-                  : completedLessonIds.length >= HSK1_LESSONS.length
+                  : levelCompletedCount >= levelLessons.length
                   ? isEn
                     ? 'Review Lesson 1 →'
                     : 'Ripassa dalla Lezione 1 →'
@@ -240,10 +289,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
           <div className="mt-4 pt-4 border-t border-[var(--border)]/70">
             <div className="flex items-center justify-between text-xs font-extrabold">
               <span className="text-[var(--ink)]">
-                {isEn ? 'Course Progress' : 'Avanzamento del corso'}
+                {isEn ? `${levelLabel} Course Progress` : `Avanzamento corso ${levelLabel}`}
               </span>
               <span className="text-[var(--forest-green)] tabular-nums">
-                {completedLessonIds.length}/{HSK1_LESSONS.length}{' '}
+                {levelCompletedCount}/{levelLessons.length}{' '}
                 {isEn ? 'completed' : 'completate'} ({progressPct}%)
               </span>
             </div>
@@ -258,8 +307,8 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
         {/* 5 Modules Grid */}
         <div className="flex flex-col gap-4">
-          {HSK1_LESSON_MODULES.map((mod) => {
-            const modLessons = mod.lessonIds.map((id) => getLessonById(id));
+          {levelModules.map((mod) => {
+            const modLessons = mod.lessonIds.map((id) => getLessonByIdAnyLevel(id));
             const modDone = modLessons.filter((l) => completedSet.has(l.id)).length;
 
             return (
@@ -394,7 +443,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               type="button"
               disabled={currentLessonIndex <= 0}
               onClick={() => {
-                if (currentLessonIndex > 0) openLesson(HSK1_LESSONS[currentLessonIndex - 1].id);
+                if (currentLessonIndex > 0) openLesson(levelLessons[currentLessonIndex - 1].id);
               }}
               className="rounded-lg border border-[var(--border)] bg-white px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-cream)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
             >
@@ -449,7 +498,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 <div className="md:col-span-3 flex flex-col justify-between gap-4">
                   <div>
                     <div className="text-xs font-extrabold text-[var(--hsk-red)]">
-                      HSK 1 · {isEn ? `Lesson ${lesson.number}` : `Lezione ${lesson.number}`}
+                      {levelLabel} · {isEn ? `Lesson ${lesson.number}` : `Lezione ${lesson.number}`}
                     </div>
                     <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[var(--ink)] leading-tight">
                       {isEn ? lesson.titleEn : lesson.titleIt}
@@ -733,6 +782,22 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         className="h-9 px-2 rounded-lg border border-[var(--border)] bg-white text-[11px] font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
                       >
                         0.7x
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setWritingTarget({
+                            zh: word.zh,
+                            py: word.py,
+                            it: word.it,
+                            en: word.en,
+                          })
+                        }
+                        className="h-9 px-2.5 rounded-lg border border-[var(--border)] bg-white text-[11px] font-extrabold text-[var(--hsk-red)] hover:border-[var(--hsk-red)] hover:bg-[var(--hsk-red-light)]/40 inline-flex items-center gap-1 transition cursor-pointer"
+                        title={isEn ? 'Practice writing on Tianzige grid' : 'Pratica scrittura su griglia Tianzige'}
+                      >
+                        <PenTool className="h-3.5 w-3.5" />
+                        <span>{isEn ? 'Write' : 'Scrivi'}</span>
                       </button>
                     </div>
                   </div>
@@ -1110,6 +1175,16 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
           </div>
         </div>
       </article>
+
+      <WritingQuickModal
+        target={writingTarget}
+        lang={lang}
+        audioSpeed={audioSpeed}
+        toneColors={toneColors}
+        practicedChars={practicedChars}
+        onClose={() => setWritingTarget(null)}
+        onCharCompleted={onCharCompleted}
+      />
     </div>
   );
 };

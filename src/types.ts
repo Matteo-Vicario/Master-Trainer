@@ -7,12 +7,16 @@ export type TrainingMode =
   | 'exam'
   | 'listening_gym'
   | 'lessons'
+  | 'dictation'
+  | 'traps'
+  | 'writing'
   | 'quiz'
   | 'sentence'
   | 'flash'
   | 'pronunciation'
   | 'challenge'
   | 'errors';
+export type DailyPlanMinutes = 5 | 10 | 20;
 export type ScreenView = 'dashboard' | 'training';
 export type VocabCategoryKey =
   | 'all'
@@ -368,6 +372,78 @@ export interface LessonModule {
   lessonIds: string[];
 }
 
+export interface TrapPairSide {
+  zh: string;
+  py: string;
+  it: string;
+  en: string;
+  exampleZh: string;
+  examplePy: string;
+  exampleIt: string;
+  exampleEn: string;
+}
+
+export interface TrapPairQuizItem {
+  id: string;
+  audioZh: string;
+  audioPy: string;
+  translationIt: string;
+  translationEn: string;
+  correctSide: 'A' | 'B';
+  hintIt: string;
+  hintEn: string;
+}
+
+export interface TrapPairItem {
+  id: string;
+  level: HskLevel;
+  categoryIt: string;
+  categoryEn: string;
+  titleIt: string;
+  titleEn: string;
+  ruleIt: string;
+  ruleEn: string;
+  italianTrapIt: string;
+  italianTrapEn: string;
+  sideA: TrapPairSide;
+  sideB: TrapPairSide;
+  quiz: TrapPairQuizItem[];
+}
+
+export interface DictationItem {
+  id: string;
+  level: HskLevel;
+  hanzi: string;
+  pinyin: string;
+  meaningIt: string;
+  meaningEn: string;
+  tokens: string[];
+  tokenPinyins: Record<string, string>;
+  distractorTokens: string[];
+  pinyinChoices: [string, string, string];
+  correctPinyinIndex: 0 | 1 | 2;
+  tipIt: string;
+  tipEn: string;
+}
+
+export interface WritingTargetItem {
+  zh: string;
+  py: string;
+  it: string;
+  en?: string;
+}
+
+export interface DailyActivityLog {
+  date: string;
+  lessonsDone: number;
+  listeningDone: number;
+  dictationDone: number;
+  trapsDone: number;
+  writingDone: number;
+  flashDone: number;
+  errorsDone: number;
+}
+
 export interface ExamAnswerRecord {
   isCorrect: boolean;
 }
@@ -403,6 +479,9 @@ export interface AppState {
   activeLessonId: string;
   srsCards: Record<string, SrsCardState>;
   dailyChallenge: DailyChallengeState;
+  dailyPlanMinutes?: DailyPlanMinutes;
+  practicedChars?: string[];
+  dailyActivityLog?: DailyActivityLog;
   subscription: SubscriptionState;
   language: AppLanguage;
 }
