@@ -30,42 +30,42 @@ export const SprintDiagnosticCard: React.FC<SprintDiagnosticCardProps> = ({
 
   return (
     <section
-      className={`w-full rounded-2xl border text-left ${
+      className={`w-full rounded-[6px] border text-left ${
         highlightReady
-          ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/35'
-          : 'border-[var(--border)] bg-white'
+          ? 'border-[#9CC3AE] bg-[var(--forest-green-light)]/50'
+          : 'border-[var(--border)] bg-[var(--card-white)]'
       } ${isCompact ? 'p-4' : 'p-5 sm:p-6'}`}
     >
       {/* Header row — clean unboxed metadata */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-[var(--slate-teal-dark)]">
-            <span>{report.level.toUpperCase()}</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
+            <span className="uppercase tracking-[0.06em]">{report.level.toUpperCase()}</span>
             <span aria-hidden="true">·</span>
             <span>
-              {isEn ? 'Session + 7-Day Memory' : 'Analisi Sessione + Ultimi 7 Giorni'}
+              {isEn ? 'Session + 7-Day Memory' : 'Sessione + ultimi 7 giorni'}
             </span>
             {hasData && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums text-[var(--muted)]">
-                  {report.weekCount} {isEn ? 'items analyzed' : 'risposte analizzate'} ({report.weekAccuracy}%)
+                  {report.weekCount} {isEn ? 'items' : 'risposte'} ({report.weekAccuracy}%)
                 </span>
               </>
             )}
           </div>
           <h3
-            className={`mt-0.5 font-extrabold text-[var(--ink)] ${
-              isCompact ? 'text-sm sm:text-base' : 'text-lg sm:text-xl'
+            className={`mt-0.5 font-editorial font-semibold text-[var(--ink)] ${
+              isCompact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'
             }`}
           >
             {highlightReady
               ? isEn
-                ? 'Sprint Complete — Your Strengths & Final Focus'
-                : 'Sprint Completato — Punti di Forza e Focus Finale'
+                ? 'Sprint Complete — Strengths & Final Focus'
+                : 'Sprint completato — Punti di forza e focus finale'
               : isEn
-              ? 'Strengths & Weaknesses Diagnostic'
-              : 'Analisi Punti di Forza e Punti Deboli'}
+              ? 'Strengths & Weaknesses'
+              : 'Punti di forza e punti deboli'}
           </h3>
         </div>
 
@@ -73,26 +73,26 @@ export const SprintDiagnosticCard: React.FC<SprintDiagnosticCardProps> = ({
           <button
             type="button"
             onClick={onStartFocusedReview}
-            className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-[var(--hsk-red)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[40px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] px-4 py-2 text-xs sm:text-[13px] font-semibold text-[#FAF7F1] hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Target className="h-4 w-4" />
+            <Target className="h-4 w-4" strokeWidth={1.6} />
             <span>
               {isEn
-                ? `Final Focus (${reviewCount} · Zero Errors)`
-                : `Ripasso Finale Mirato (${reviewCount} · Zero Errori)`}
+                ? `Final Focus (${reviewCount})`
+                : `Ripasso mirato (${reviewCount})`}
             </span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
           </button>
         )}
       </div>
 
       {/* Two balanced columns: Strengths vs Weaknesses */}
-      <div className={`mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 ${isCompact ? 'text-xs' : 'text-sm'}`}>
+      <div className={`mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 ${isCompact ? 'text-[13px]' : 'text-sm'}`}>
         {/* Strengths */}
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 p-3.5 sm:p-4">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--forest-green)]">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{isEn ? 'Your Strengths' : 'I tuoi Punti di Forza'}</span>
+        <div className="rounded-[5px] border border-[var(--border)] bg-[var(--bg-cream)]/60 p-3.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--forest-green)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+            <span>{isEn ? 'Your Strengths' : 'Punti di forza'}</span>
           </div>
 
           {report.strengths.length > 0 ? (

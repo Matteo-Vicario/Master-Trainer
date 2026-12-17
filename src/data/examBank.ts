@@ -47,46 +47,99 @@ function enrichExamBank(
 }
 
 export const EXAM_TRACKS: { key: ExamTrackKey; short: string; label: string }[] = [
-  { key: 'prova1', short: 'Prova 1', label: '📋 Prova 1 — Simulazione #1' },
-  { key: 'prova2', short: 'Prova 2', label: '📋 Prova 2 — Simulazione #2' },
-  { key: 'prova3', short: 'Prova 3', label: '📋 Prova 3 — Simulazione #3' },
-  { key: 'prova4', short: 'Prova 4', label: '📋 Prova 4 — Simulazione #4' },
-  { key: 'prova5', short: 'Prova 5', label: '📋 Prova 5 — Simulazione #5' },
+  { key: 'prova1', short: 'Prova 1', label: 'Prova 1 — Simulazione 1' },
+  { key: 'prova2', short: 'Prova 2', label: 'Prova 2 — Simulazione 2' },
+  { key: 'prova3', short: 'Prova 3', label: 'Prova 3 — Simulazione 3' },
+  { key: 'prova4', short: 'Prova 4', label: 'Prova 4 — Simulazione 4' },
+  { key: 'prova5', short: 'Prova 5', label: 'Prova 5 — Simulazione 5' },
 ];
 
 export const EXAM_SECTIONS: { key: ExamSectionKey; label: string }[] = [
-  { key: 'listen', label: '🎧 Solo Prove Audio (Q1–20)' },
-  { key: 'read', label: '📖 Solo Prove Reading (Q21–40)' },
-  { key: 'all', label: '📝 Esame Completo (Q1–40)' },
+  { key: 'listen', label: 'Ascolto' },
+  { key: 'read', label: 'Lettura' },
+  { key: 'all', label: 'Completo' },
 ];
 
+export function getExamSectionsForLevel(level: HskLevel): { key: ExamSectionKey; label: string }[] {
+  if (level === 'hsk2') {
+    return [
+      { key: 'listen', label: 'Ascolto' },
+      { key: 'read', label: 'Lettura' },
+      { key: 'write', label: 'Scrittura' },
+      { key: 'all', label: 'Completo' },
+    ];
+  }
+  return EXAM_SECTIONS;
+}
+
 export const EXAM_SUBPARTS: Record<ExamSectionKey, { key: ExamSubPartKey; label: string }[]> = {
-  all: [{ key: 'all', label: 'Tutte le 8 Parti (Q1–40)' }],
+  all: [{ key: 'all', label: 'Tutte le parti' }],
   listen: [
-    { key: 'all', label: 'Tutto Ascolto (Q1–20)' },
-    { key: 'L1', label: 'Parte 1: 3 Immagini A/B/C (Q1–5)' },
-    { key: 'L2', label: 'Parte 2: Risposta Breve (Q6–10)' },
-    { key: 'L3', label: 'Parte 3: 5 Immagini A–E (Q11–15)' },
-    { key: 'L4', label: 'Parte 4: Comprensione (Q16–20)' },
+    { key: 'all', label: 'Tutto Ascolto' },
+    { key: 'L1', label: 'Parte 1 (Q1–5)' },
+    { key: 'L2', label: 'Parte 2 (Q6–10)' },
+    { key: 'L3', label: 'Parte 3 (Q11–15)' },
+    { key: 'L4', label: 'Parte 4 (Q16–20)' },
   ],
   read: [
-    { key: 'all', label: 'Tutta Lettura (Q21–40)' },
-    { key: 'R1', label: 'Parte 1: 5 Immagini A–E (Q21–25)' },
-    { key: 'R2', label: 'Parte 2: Domanda → Risposta (Q26–30)' },
-    { key: 'R3', label: 'Parte 3: Riempi Spazio (Q31–35)' },
-    { key: 'R4', label: 'Parte 4: Comprensione Testo (Q36–40)' },
+    { key: 'all', label: 'Tutta Lettura' },
+    { key: 'R1', label: 'Parte 1 (Q21–25)' },
+    { key: 'R2', label: 'Parte 2 (Q26–30)' },
+    { key: 'R3', label: 'Parte 3 (Q31–35)' },
+    { key: 'R4', label: 'Parte 4 (Q36–40)' },
+  ],
+  write: [
+    { key: 'all', label: 'Tutta Scrittura (Q51–60)' },
+    { key: 'W1', label: 'Parte 1 (Q51–55)' },
+    { key: 'W2', label: 'Parte 2 (Q56–60)' },
   ],
 };
 
+export function getExamSubPartsForLevel(
+  level: HskLevel,
+  section: ExamSectionKey
+): { key: ExamSubPartKey; label: string }[] {
+  if (level === 'hsk2') {
+    if (section === 'listen') {
+      return [
+        { key: 'all', label: 'Tutto Ascolto (Q1–25)' },
+        { key: 'L1', label: 'Parte 1 (Q1–5)' },
+        { key: 'L2', label: 'Parte 2 (Q6–15)' },
+        { key: 'L3', label: 'Parte 3 (Q16–25)' },
+      ];
+    }
+    if (section === 'read') {
+      return [
+        { key: 'all', label: 'Tutta Lettura (Q26–50)' },
+        { key: 'R1', label: 'Parte 1 (Q26–30)' },
+        { key: 'R2', label: 'Parte 2 (Q31–35)' },
+        { key: 'R3', label: 'Parte 3 (Q36–45)' },
+        { key: 'R4', label: 'Parte 4 (Q46–50)' },
+      ];
+    }
+    if (section === 'write') {
+      return [
+        { key: 'all', label: 'Tutta Scrittura (Q51–60)' },
+        { key: 'W1', label: 'Parte 1 (Q51–55)' },
+        { key: 'W2', label: 'Parte 2 (Q56–60)' },
+      ];
+    }
+    return [{ key: 'all', label: 'Tutte le parti (Q1–60)' }];
+  }
+  return EXAM_SUBPARTS[section] || [];
+}
+
 export const SUBPART_DESCRIPTIONS: Record<Exclude<ExamSubPartKey, 'all'>, string> = {
-  L1: 'Ascolto • Parte 1: Ascolta e scegli tra 3 Immagini (A/B/C · Q1–5)',
-  L2: 'Ascolto • Parte 2: Frase/Domanda → Risposta Breve (Q6–10)',
-  L3: 'Ascolto • Parte 3: Dialogo → Abbina 5 Immagini (A–E · Q11–15)',
-  L4: 'Ascolto • Parte 4: Comprensione (Q16–20)',
-  R1: 'Lettura • Parte 1: Frase → Abbina 5 Immagini (A–E · Q21–25)',
-  R2: 'Lettura • Parte 2: Domanda → Risposta Logica (Q26–30)',
-  R3: 'Lettura • Parte 3: Riempi lo Spazio Vuoto (Q31–35)',
-  R4: 'Lettura • Parte 4: Comprensione del Testo (Q36–40)',
+  L1: 'Ascolto · Parte 1: Ascolta e scegli tra 3 immagini (Q1–5)',
+  L2: 'Ascolto · Parte 2: Frase o domanda → risposta breve (Q6–10)',
+  L3: 'Ascolto · Parte 3: Dialogo → abbina 5 immagini (Q11–15)',
+  L4: 'Ascolto · Parte 4: Comprensione (Q16–20)',
+  R1: 'Lettura · Parte 1: Frase → abbina 5 immagini (Q21–25)',
+  R2: 'Lettura · Parte 2: Domanda → risposta logica (Q26–30)',
+  R3: 'Lettura · Parte 3: Riempi lo spazio vuoto (Q31–35)',
+  R4: 'Lettura · Parte 4: Comprensione del testo (Q36–40)',
+  W1: 'Scrittura · Parte 1: Completa il carattere con la parte mancante (Q51–55)',
+  W2: 'Scrittura · Parte 2: Inserisci il carattere mancante dal pinyin (Q56–60)',
 };
 
 export const HSK1_EXAM_BANK: ExamQuestion[] = enrichExamBank(
@@ -116,10 +169,13 @@ export interface LevelExamSpec {
   totalQuestions: number;
   listenCount: number;
   readCount: number;
+  writeCount: number;
   fullMinutes: number;
   listenMinutes: number;
   readMinutes: number;
+  writeMinutes: number;
   passScore: number;
+  maxScore: number;
 }
 
 export function getLevelExamSpec(level: HskLevel): LevelExamSpec {
@@ -128,12 +184,15 @@ export function getLevelExamSpec(level: HskLevel): LevelExamSpec {
       level: 'hsk2',
       label: 'HSK 2',
       totalQuestions: 60,
-      listenCount: 35,
+      listenCount: 25,
       readCount: 25,
+      writeCount: 10,
       fullMinutes: 55,
-      listenMinutes: 25,
+      listenMinutes: 17,
       readMinutes: 25,
-      passScore: 120,
+      writeMinutes: 10,
+      passScore: 180,
+      maxScore: 300,
     };
   }
   return {
@@ -142,9 +201,12 @@ export function getLevelExamSpec(level: HskLevel): LevelExamSpec {
     totalQuestions: 40,
     listenCount: 20,
     readCount: 20,
+    writeCount: 0,
     fullMinutes: 40,
-    listenMinutes: 12,
+    listenMinutes: 20,
     readMinutes: 20,
+    writeMinutes: 0,
     passScore: 120,
+    maxScore: 200,
   };
 }

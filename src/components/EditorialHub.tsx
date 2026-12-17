@@ -1,0 +1,892 @@
+import React, { useMemo } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  BarChart3,
+  BookMarked,
+  BookOpen,
+  ChevronRight,
+  Compass,
+  Headphones,
+  Keyboard,
+  Layers,
+  ListChecks,
+  Mic,
+  PenTool,
+  Puzzle,
+  Scale,
+  Timer,
+} from 'lucide-react';
+import type {
+  AppLanguage,
+  DailyActivityLog,
+  DailyPlanMinutes,
+  DashboardTab,
+  DiagnosticReport,
+  ExamSectionKey,
+  ExamTrackKey,
+  HskLevel,
+} from '../types';
+import { EXAM_TRACKS, getLevelExamSpec } from '../data/examBank';
+import { getLessonModulesByLevel, getLessonsByLevel } from '../data/hsk2LessonsBank';
+import { getTrackInfo } from '../utils/i18n';
+import { DailyStudyPlanCard } from './DailyStudyPlanCard';
+
+export interface TrackSummaryItem {
+  key: ExamTrackKey;
+  done: number;
+  total: number;
+  listenOk: number;
+  readOk: number;
+  writeOk: number;
+  pts: number;
+  passed: boolean;
+}
+
+interface EditorialHubProps {
+  activeTab: DashboardTab;
+  level: HskLevel;
+  lang: AppLanguage;
+  isMobileView: boolean;
+  toneColors: boolean;
+  // Metrics (readiness formula untouched)
+  readinessPct: number;
+  learnedVocab: number;
+  vocabTotal: number;
+  examDone: number;
+  examTotal: number;
+  bestScore: number;
+  maxScore: number;
+  passScore: number;
+  errorCount: number;
+  dueFlashCount: number;
+  completedLessonIds: string[];
+  activeTrack: ExamTrackKey;
+  trackSummaries: TrackSummaryItem[];
+  // Daily plan & diagnostic
+  dailyPlanMinutes: DailyPlanMinutes;
+  todayLog: DailyActivityLog;
+  diagnosticReport: DiagnosticReport;
+  focusedReviewCount: number;
+  // Actions
+  onChangeDailyPlanMinutes: (m: DailyPlanMinutes) => void;
+  onResumeExam: () => void;
+  onOpenPlacement: () => void;
+  onOpenGrammar: () => void;
+  onOpenExamReport: (track?: ExamTrackKey) => void;
+  onStartExam: (track: ExamTrackKey, section: ExamSectionKey) => void;
+  onLaunchNextLesson: (lessonId: string) => void;
+  onOpenLessonsHub: () => void;
+  onOpenListeningGym: () => void;
+  onOpenDictation: () => void;
+  onOpenTraps: () => void;
+  onOpenWriting: () => void;
+  onOpenVocabQuiz: () => void;
+  onOpenSentenceBuilder: () => void;
+  onOpenSpeaking: () => void;
+  onOpenQuickChallenge: () => void;
+  onOpenErrors: () => void;
+  onOpenFlashcards: () => void;
+  onLaunchFocusedReview: () => void;
+  onNavigateTab: (tab: DashboardTab) => void;
+}
+
+export const EditorialHub: React.FC<EditorialHubProps> = ({
+  activeTab,
+  level,
+  lang,
+  isMobileView,
+  toneColors,
+  readinessPct,
+  learnedVocab,
+  vocabTotal,
+  examDone,
+  examTotal,
+  bestScore,
+  maxScore,
+  passScore,
+  errorCount,
+  dueFlashCount,
+  completedLessonIds,
+  activeTrack,
+  trackSummaries,
+  dailyPlanMinutes,
+  todayLog,
+  diagnosticReport,
+  focusedReviewCount,
+  onChangeDailyPlanMinutes,
+  onResumeExam,
+  onOpenPlacement,
+  onOpenGrammar,
+  onOpenExamReport,
+  onStartExam,
+  onLaunchNextLesson,
+  onOpenLessonsHub,
+  onOpenListeningGym,
+  onOpenDictation,
+  onOpenTraps,
+  onOpenWriting,
+  onOpenVocabQuiz,
+  onOpenSentenceBuilder,
+  onOpenSpeaking,
+  onOpenQuickChallenge,
+  onOpenErrors,
+  onOpenFlashcards,
+  onLaunchFocusedReview,
+}) => {
+  const isEn = lang === 'en';
+  const spec = getLevelExamSpec(level);
+  const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
+
+  const levelLessons = useMemo(() => getLessonsByLevel(level), [level]);
+  const levelModules = useMemo(() => getLessonModulesByLevel(level), [level]);
+  const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
+  const completedLessonsCount = useMemo(
+    () => levelLessons.filter((l) => completedSet.has(l.id)).length,
+    [levelLessons, completedSet]
+  );
+  const lessonsPct =
+    levelLessons.length > 0
+      ? Math.round((completedLessonsCount / levelLessons.length) * 100)
+      : 0;
+  const nextLesson = useMemo(
+    () => levelLessons.find((l) => !completedSet.has(l.id)) || levelLessons[0],
+    [levelLessons, completedSet]
+  );
+
+  const levelSubtitle =
+    level === 'hsk1'
+      ? isEn
+        ? '40 questions · 40 min (20 listening + 20 reading) · 300 words'
+        : '40 quesiti · 40 min (20 ascolto + 20 lettura) · 300 vocaboli'
+      : isEn
+      ? '60 questions · 55 min (25 listening · 25 reading · 10 writing) · 200 words'
+      : '60 quesiti · 55 min (25 ascolto · 25 lettura · 10 scrittura) · 200 vocaboli';
+
+  const iconProps = { className: 'h-[18px] w-[18px] text-[var(--muted)] shrink-0', strokeWidth: 1.6 };
+
+  // =========================================================================
+  // TAB 1: HOME
+  // =========================================================================
+  if (activeTab === 'home') {
+    return (
+      <div className={isMobileView ? 'space-y-6' : 'space-y-8'}>
+        {/* HERO BAND */}
+        <section className="pb-6 border-b border-[var(--border)]">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-[0.11em] text-[var(--muted)]">
+                {levelLabel} · {isEn ? 'HSK 3.0 Exam' : 'Esame HSK 3.0'}
+              </div>
+              <h1 className="font-editorial text-[28px] sm:text-[34px] font-semibold leading-[1.15] text-[var(--ink)]">
+                {level === 'hsk1'
+                  ? isEn
+                    ? 'Level 1 — Foundation'
+                    : 'Livello 1 — Base'
+                  : isEn
+                  ? 'Level 2 — Elementary'
+                  : 'Livello 2 — Elementare'}
+              </h1>
+              <p className="text-[14px] text-[var(--muted)] leading-relaxed">
+                {levelSubtitle}
+              </p>
+            </div>
+
+            <div
+              className={`flex flex-wrap items-center gap-2.5 ${
+                isMobileView ? 'w-full flex-col sm:flex-row' : 'shrink-0'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={onResumeExam}
+                className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[5px] bg-[var(--hsk-red)] px-5 py-2.5 text-[14px] font-semibold text-[#FAF7F1] hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer ${
+                  isMobileView ? 'w-full' : ''
+                }`}
+              >
+                <span>{isEn ? 'Resume exam' : 'Riprendi esame'}</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenPlacement}
+                className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[5px] border border-[var(--ink)] bg-transparent px-4 py-2.5 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/70 transition-colors cursor-pointer ${
+                  isMobileView ? 'w-full' : ''
+                }`}
+              >
+                <Compass className="h-4 w-4" strokeWidth={1.6} />
+                <span>{isEn ? 'Level test (2 min)' : 'Test di livello (2 min)'}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* READINESS BAND (Formula unchanged; bar strictly empty at 0%; Vocaboli / Quesiti / Punteggio directly below) */}
+        <section
+          aria-label={isEn ? 'Exam readiness' : 'Prontezza esame'}
+          className="pb-6 border-b border-[var(--border)]"
+        >
+          <div className="flex items-baseline justify-between gap-4">
+            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+              {isEn ? 'Exam readiness' : 'Prontezza esame'}
+            </div>
+            <div className="font-editorial text-[26px] font-semibold leading-none text-[var(--ink)] tabular-nums">
+              {readinessPct}%
+            </div>
+          </div>
+
+          <div
+            className="mt-3 h-[4px] w-full bg-[var(--border)] overflow-hidden rounded-[2px]"
+            role="progressbar"
+            aria-valuenow={readinessPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className="h-full bg-[var(--ink)] transition-all duration-300"
+              style={{ width: `${readinessPct}%` }}
+            />
+          </div>
+
+          <div
+            className={`mt-5 grid grid-cols-3 divide-x divide-[var(--border)] ${
+              isMobileView ? 'gap-0' : ''
+            }`}
+          >
+            <div className="pr-3 sm:pr-6">
+              <div className="text-[12px] sm:text-[13px] text-[var(--muted)]">
+                {isEn ? 'Vocabulary' : 'Vocaboli'}
+              </div>
+              <div className="mt-1 text-[17px] sm:text-[20px] font-semibold text-[var(--ink)] tabular-nums">
+                {learnedVocab}
+                <span className="text-[13px] font-normal text-[var(--muted)]">/{vocabTotal}</span>
+              </div>
+            </div>
+
+            <div className="px-3 sm:px-6">
+              <div className="text-[12px] sm:text-[13px] text-[var(--muted)]">
+                {isEn ? 'Questions' : 'Quesiti'}
+              </div>
+              <div className="mt-1 text-[17px] sm:text-[20px] font-semibold text-[var(--ink)] tabular-nums">
+                {examDone}
+                <span className="text-[13px] font-normal text-[var(--muted)]">/{examTotal}</span>
+              </div>
+            </div>
+
+            <div className="pl-3 sm:pl-6">
+              <div className="text-[12px] sm:text-[13px] text-[var(--muted)]">
+                {isEn ? 'Best score' : 'Punteggio'}
+              </div>
+              <div className="mt-1 text-[17px] sm:text-[20px] font-semibold text-[var(--ink)] tabular-nums">
+                {bestScore}
+                <span className="text-[13px] font-normal text-[var(--muted)]">/{maxScore}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* DAILY PLAN + QUICK SHORTCUTS (Errors & Flashcards) */}
+        <div
+          className={
+            isMobileView
+              ? 'space-y-7'
+              : 'grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-10 items-start'
+          }
+        >
+          <DailyStudyPlanCard
+            level={level}
+            lang={lang}
+            minutes={dailyPlanMinutes}
+            completedLessonIds={completedLessonIds}
+            dueFlashCount={dueFlashCount}
+            errorCount={errorCount}
+            todayLog={todayLog}
+            isMobileView={isMobileView}
+            toneColors={toneColors}
+            diagnosticReport={diagnosticReport}
+            focusedReviewCount={focusedReviewCount}
+            onChangeMinutes={onChangeDailyPlanMinutes}
+            onLaunchNextLesson={onLaunchNextLesson}
+            onLaunchListening={onOpenListeningGym}
+            onLaunchDictation={onOpenDictation}
+            onLaunchTraps={onOpenTraps}
+            onLaunchWriting={onOpenWriting}
+            onLaunchFlash={onOpenFlashcards}
+            onLaunchFocusedReview={onLaunchFocusedReview}
+          />
+
+          {/* RIGHT / LOWER COLUMN: SHORTCUTS TO ERRORS & FLASHCARDS */}
+          <aside
+            aria-label={isEn ? 'Quick review' : 'Ripasso rapido'}
+            className={isMobileView ? 'pt-2 border-t border-[var(--border)]' : ''}
+          >
+            <div className="pb-3 border-b border-[var(--border)]">
+              <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+                {isEn ? 'Quick review' : 'Ripasso rapido'}
+              </div>
+              <h2 className="mt-0.5 font-editorial text-xl font-semibold text-[var(--ink)]">
+                {isEn ? 'Memory and errors' : 'Errori e flashcard'}
+              </h2>
+            </div>
+
+            <div className="divide-y divide-[var(--border)]">
+              <button
+                type="button"
+                onClick={onOpenErrors}
+                className="group w-full py-4 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <AlertCircle
+                    className={`h-[18px] w-[18px] shrink-0 ${
+                      errorCount > 0 ? 'text-[var(--hsk-red)]' : 'text-[var(--muted)]'
+                    }`}
+                    strokeWidth={1.6}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-semibold text-[var(--ink)]">
+                      {isEn ? 'Errors to review' : 'Errori da rivedere'}
+                    </div>
+                    <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                      {errorCount === 0
+                        ? isEn
+                          ? 'No errors saved'
+                          : 'Nessun errore salvato'
+                        : isEn
+                        ? `${errorCount} items to practice`
+                        : `${errorCount} quesiti da ripassare`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                  strokeWidth={1.6}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenFlashcards}
+                className="group w-full py-4 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Layers {...iconProps} />
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-semibold text-[var(--ink)]">
+                      {isEn ? 'Flashcards' : 'Flashcard'}
+                    </div>
+                    <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                      {isEn
+                        ? `${dueFlashCount} cards to learn`
+                        : `${dueFlashCount} carte da imparare`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                  strokeWidth={1.6}
+                />
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TAB 2: STUDIO (Lezioni, Moduli, Laboratori, Scrittura, Regole)
+  // =========================================================================
+  if (activeTab === 'study') {
+    return (
+      <div className={isMobileView ? 'space-y-6' : 'space-y-8'}>
+        {/* LESSONS PROGRESS BAND */}
+        <section className="pb-6 border-b border-[var(--border)]">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+                {levelLabel} · {isEn ? 'Study path' : 'Percorso di studio'}
+              </div>
+              <h1 className="font-editorial text-[26px] sm:text-[30px] font-semibold leading-tight text-[var(--ink)]">
+                {isEn ? 'Guided lessons' : 'Lezioni guidate'}
+              </h1>
+              <p className="text-[14px] text-[var(--muted)] tabular-nums">
+                {isEn
+                  ? `${completedLessonsCount} of ${levelLessons.length} completed · 5 modules`
+                  : `${completedLessonsCount} di ${levelLessons.length} completate · 5 moduli`}
+              </p>
+            </div>
+
+            <div className={`flex flex-wrap gap-2.5 ${isMobileView ? 'w-full' : 'shrink-0'}`}>
+              <button
+                type="button"
+                onClick={() => onLaunchNextLesson(nextLesson.id)}
+                className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[5px] bg-[var(--hsk-red)] px-4 py-2 text-[14px] font-semibold text-[#FAF7F1] hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer ${
+                  isMobileView ? 'flex-1' : ''
+                }`}
+              >
+                <span>
+                  {completedLessonsCount === 0
+                    ? isEn
+                      ? `Start Lesson ${nextLesson.number}`
+                      : `Inizia Lezione ${nextLesson.number}`
+                    : isEn
+                    ? `Continue Lesson ${nextLesson.number}`
+                    : `Continua Lezione ${nextLesson.number}`}
+                </span>
+                <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenLessonsHub}
+                className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-4 py-2 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/70 transition-colors cursor-pointer ${
+                  isMobileView ? 'w-full sm:w-auto' : ''
+                }`}
+              >
+                <span>{isEn ? 'All 15 lessons' : 'Tutte le 15 lezioni'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Lesson progress bar — strictly empty at 0% */}
+          <div className="mt-5">
+            <div className="flex items-center justify-between text-[13px] text-[var(--muted)] tabular-nums mb-1.5">
+              <span>{isEn ? 'Course progress' : 'Avanzamento lezioni'}</span>
+              <span className="font-semibold text-[var(--ink)]">{lessonsPct}%</span>
+            </div>
+            <div
+              className="h-[4px] w-full bg-[var(--border)] overflow-hidden rounded-[2px]"
+              role="progressbar"
+              aria-valuenow={lessonsPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="h-full bg-[var(--ink)] transition-all duration-300"
+                style={{ width: `${lessonsPct}%` }}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* 5 MODULES LIST */}
+        <section>
+          <div className="pb-2.5 border-b border-[var(--border)]">
+            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+              {isEn ? 'Modules' : 'Moduli'}
+            </div>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
+            {levelModules.map((mod) => {
+              const doneInMod = mod.lessonIds.filter((id) => completedSet.has(id)).length;
+              const firstOpen =
+                mod.lessonIds.find((id) => !completedSet.has(id)) || mod.lessonIds[0];
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => onLaunchNextLesson(firstOpen)}
+                  className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-4 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    <span className="w-6 pt-0.5 text-xs font-semibold text-[var(--muted)] tabular-nums shrink-0">
+                      {String(mod.number).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-semibold text-[var(--ink)] leading-snug">
+                        {isEn ? mod.titleEn : mod.titleIt}
+                      </div>
+                      <div className="text-[13px] text-[var(--muted)] mt-0.5 line-clamp-2">
+                        {isEn ? mod.subtitleEn : mod.subtitleIt}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-[13px] font-semibold text-[var(--muted)] tabular-nums">
+                      {doneInMod}/{mod.lessonIds.length}
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)]"
+                      strokeWidth={1.6}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* LABS, WRITING & RULES */}
+        <section>
+          <div className="pb-2.5 border-b border-[var(--border)]">
+            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+              {isEn ? 'Labs, writing and grammar' : 'Laboratori, scrittura e regole'}
+            </div>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
+            <button
+              type="button"
+              onClick={onOpenDictation}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Keyboard {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Audio dictation' : 'Dettato audio'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5">
+                    {isEn
+                      ? '2x automatic playback, type in pinyin'
+                      : 'Ascolto 2× automatico, trascrizione in pinyin'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenTraps}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Scale {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Trap pairs' : 'Coppie trappola'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5">
+                    {isEn
+                      ? 'Frequent look-alike and sound-alike distinctions'
+                      : 'Distinzioni frequenti d’esame su suoni e parole simili'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenWriting}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <PenTool {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Character writing' : 'Scrittura Tianzige'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5">
+                    {isEn
+                      ? 'Stroke order animation and guided tracing'
+                      : 'Ordine dei tratti e pratica su griglia'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenGrammar}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <BookMarked {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Grammar rules' : 'Regole grammaticali'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5">
+                    {isEn
+                      ? 'Reference sheets for syntax, particles and tones'
+                      : 'Schede di riferimento per sintassi, particelle e toni'}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TAB 3: ALLENAMENTO (Palestra ascolto, Quiz, Frasi, Pronuncia, Sfida, Errori, Flashcard)
+  // =========================================================================
+  if (activeTab === 'practice') {
+    const practiceItems = [
+      {
+        id: 'listening',
+        icon: <Headphones {...iconProps} />,
+        title: isEn ? 'Listening gym' : 'Palestra di ascolto',
+        desc: isEn
+          ? '165 exercises total · Parts 1–4'
+          : '165 esercizi in totale · Parti 1–4',
+        onClick: onOpenListeningGym,
+      },
+      {
+        id: 'vocab',
+        icon: <ListChecks {...iconProps} />,
+        title: isEn ? 'Vocabulary quiz' : 'Quiz vocaboli',
+        desc: isEn
+          ? `${vocabTotal} words · 9 categories`
+          : `${vocabTotal} parole · 9 categorie`,
+        onClick: onOpenVocabQuiz,
+      },
+      {
+        id: 'sentences',
+        icon: <Puzzle {...iconProps} />,
+        title: isEn ? 'Sentence builder' : 'Costruzione frasi',
+        desc: isEn
+          ? 'Word order and exam syntax'
+          : 'Ordine delle parole e strutture d’esame',
+        onClick: onOpenSentenceBuilder,
+      },
+      {
+        id: 'speaking',
+        icon: <Mic {...iconProps} />,
+        title: isEn ? 'Pronunciation' : 'Pronuncia',
+        desc: isEn
+          ? 'Read aloud with microphone feedback'
+          : 'Lettura ad alta voce con controllo al microfono',
+        onClick: onOpenSpeaking,
+      },
+      {
+        id: 'challenge',
+        icon: <Timer {...iconProps} />,
+        title: isEn ? 'Quick challenge' : 'Sfida rapida',
+        desc: isEn
+          ? '5 minutes · 10 mixed exercises'
+          : '5 minuti · 10 esercizi misti',
+        onClick: onOpenQuickChallenge,
+      },
+      {
+        id: 'errors',
+        icon: (
+          <AlertCircle
+            className={`h-[18px] w-[18px] shrink-0 ${
+              errorCount > 0 ? 'text-[var(--hsk-red)]' : 'text-[var(--muted)]'
+            }`}
+            strokeWidth={1.6}
+          />
+        ),
+        title: isEn ? 'Errors to review' : 'Errori da rivedere',
+        desc:
+          errorCount === 0
+            ? isEn
+              ? 'No errors saved'
+              : 'Nessun errore salvato'
+            : isEn
+            ? `${errorCount} saved items`
+            : `${errorCount} quesiti salvati`,
+        onClick: onOpenErrors,
+      },
+      {
+        id: 'flash',
+        icon: <Layers {...iconProps} />,
+        title: isEn ? 'Flashcards' : 'Flashcard',
+        desc: isEn
+          ? `${dueFlashCount} cards to learn`
+          : `${dueFlashCount} carte da imparare`,
+        onClick: onOpenFlashcards,
+      },
+    ];
+
+    return (
+      <div className="space-y-6">
+        <header className="pb-5 border-b border-[var(--border)]">
+          <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+            {levelLabel} · {isEn ? 'Practice' : 'Allenamento'}
+          </div>
+          <h1 className="mt-1 font-editorial text-[26px] sm:text-[30px] font-semibold leading-tight text-[var(--ink)]">
+            {isEn ? 'Daily training' : 'Esercizi e pratica'}
+          </h1>
+          <p className="mt-1 text-[14px] text-[var(--muted)]">
+            {isEn
+              ? 'Focused drills on listening, vocabulary, syntax and recall.'
+              : 'Esercizi mirati su ascolto, lessico, sintassi e memoria.'}
+          </p>
+        </header>
+
+        <div className="divide-y divide-[var(--border)] border-b border-[var(--border)]">
+          {practiceItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className="group w-full py-4 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                {item.icon}
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {item.title}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                    {item.desc}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                strokeWidth={1.6}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TAB 4: ESAMI (Le 5 simulazioni ufficiali HSK 3.0)
+  // =========================================================================
+  return (
+    <div className="space-y-6">
+      <header className="pb-5 border-b border-[var(--border)]">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+              {levelLabel} · {isEn ? 'Official 3.0 format' : 'Formato ufficiale HSK 3.0'}
+            </div>
+            <h1 className="font-editorial text-[26px] sm:text-[30px] font-semibold leading-tight text-[var(--ink)]">
+              {isEn ? '5 Exam Simulations' : '5 Simulazioni d’Esame'}
+            </h1>
+            <p className="text-[14px] text-[var(--muted)] tabular-nums">
+              {level === 'hsk1'
+                ? isEn
+                  ? `40 questions · 40 min (20 listening + 20 reading) · Pass ${passScore}/${maxScore}`
+                  : `40 quesiti · 40 min (20 ascolto + 20 lettura) · Soglia ${passScore}/${maxScore}`
+                : isEn
+                ? `60 questions · 55 min (25 listening 17m · 25 reading 25m · 10 writing 10m) · Pass ${passScore}/${maxScore}`
+                : `60 quesiti · 55 min (25 ascolto 17 min · 25 lettura 25 min · 10 scrittura 10 min) · Soglia ${passScore}/${maxScore}`}
+            </p>
+            {level === 'hsk2' && (
+              <p className="text-[13px] text-[var(--muted)]">
+                {isEn
+                  ? 'Total sitting is ~60 min including 5 min candidate data; 3 min transfer included in listening.'
+                  : 'Circa 60 min inclusi 5 min per i dati anagrafici; 3 min per ricopiare le risposte sono compresi.'}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenExamReport(activeTrack)}
+            className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-4 py-2 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/70 transition-colors cursor-pointer shrink-0"
+          >
+            <BarChart3 className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
+            <span>{isEn ? 'Results (5 by 5)' : 'Risultati 5 in 5'}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* 5 SIMULATIONS EDITORIAL LIST */}
+      <div className="divide-y divide-[var(--border)] border-b border-[var(--border)]">
+        {EXAM_TRACKS.map((track, idx) => {
+          const summary = trackSummaries.find((t) => t.key === track.key);
+          const done = summary?.done ?? 0;
+          const total = summary?.total ?? spec.totalQuestions;
+          const pts = summary?.pts ?? 0;
+          const passed = summary?.passed ?? false;
+          const meta = getTrackInfo(lang, track.key);
+
+          return (
+            <div
+              key={track.key}
+              className="py-4 px-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-3.5 min-w-0">
+                <span className="w-6 pt-0.5 text-xs font-semibold text-[var(--muted)] tabular-nums shrink-0">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <span className="text-[15px] font-semibold text-[var(--ink)]">
+                      {meta.label}
+                    </span>
+                    <span className="text-[13px] text-[var(--muted)] tabular-nums">
+                      {done === 0
+                        ? isEn
+                          ? 'Not started'
+                          : 'Non iniziata'
+                        : `${done}/${total} · ${pts}/${maxScore} pt`}
+                    </span>
+                    {done > 0 && (
+                      <span
+                        className={`text-[12px] font-semibold ${
+                          passed ? 'text-[var(--forest-green)]' : 'text-[var(--hsk-red)]'
+                        }`}
+                      >
+                        {passed
+                          ? isEn
+                            ? 'Passed'
+                            : 'Superata'
+                          : isEn
+                          ? 'In progress'
+                          : 'Da consolidare'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5">
+                    {isEn
+                      ? `${spec.totalQuestions} questions · ${spec.fullMinutes} min`
+                      : `${spec.totalQuestions} domande · ${spec.fullMinutes} min`}
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean inline section actions: Ascolto · Lettura · [Scrittura] · Completo */}
+              <div className="flex flex-wrap items-center gap-2 pl-9 sm:pl-0 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onStartExam(track.key, 'listen')}
+                  className="min-h-[36px] rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+                >
+                  {isEn ? 'Listening' : 'Ascolto'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartExam(track.key, 'read')}
+                  className="min-h-[36px] rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+                >
+                  {isEn ? 'Reading' : 'Lettura'}
+                </button>
+                {spec.writeCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onStartExam(track.key, 'write')}
+                    className="min-h-[36px] rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+                  >
+                    {isEn ? 'Writing' : 'Scrittura'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onStartExam(track.key, 'all')}
+                  className="min-h-[36px] rounded-[5px] bg-[var(--hsk-red)] px-3.5 py-1.5 text-[13px] font-semibold text-[#FAF7F1] hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer"
+                >
+                  {isEn ? 'Full' : 'Completo'}
+                </button>
+                {done > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenExamReport(track.key)}
+                    className="min-h-[36px] rounded-[5px] px-2 py-1.5 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                    title={isEn ? 'Open 5-by-5 review' : 'Apri revisione 5 in 5'}
+                  >
+                    <BookOpen className="h-4 w-4" strokeWidth={1.6} />
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

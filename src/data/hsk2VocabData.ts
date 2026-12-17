@@ -1,4 +1,5 @@
 import type { VocabCategoryKey, VocabItem } from '../types';
+import { buildHsk2Syllabus30 } from './hsk2Vocab30';
 
 type RawH2VocabTuple = [
   id: string,

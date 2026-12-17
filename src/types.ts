@@ -1,8 +1,9 @@
 export type ExamTrackKey = 'prova1' | 'prova2' | 'prova3' | 'prova4' | 'prova5';
-export type ExamSectionKey = 'listen' | 'read' | 'all';
-export type ExamSubPartKey = 'all' | 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4';
+export type ExamSectionKey = 'listen' | 'read' | 'write' | 'all';
+export type ExamSubPartKey = 'all' | 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4' | 'W1' | 'W2';
 export type ListeningSubPartKey = 'all' | 'L1' | 'L2' | 'L3' | 'L4';
 export type ListeningDifficulty = 'easy' | 'medium' | 'hard';
+export type DashboardTab = 'home' | 'study' | 'practice' | 'exams';
 export type TrainingMode =
   | 'exam'
   | 'listening_gym'
@@ -185,15 +186,24 @@ export interface ExamOption {
   sceneId?: ExamSceneId;
 }
 
+export interface ExamWritingPrompt {
+  kind: 'complete_char' | 'fill_hanzi';
+  targetChar: string;
+  basePart?: string;
+  pinyinHint: string;
+}
+
 export interface ExamQuestion {
   id: string;
   level?: HskLevel;
   exam: ExamTrackKey;
   examName: string;
   num: number;
-  section: 'listen' | 'read';
-  subPart: 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4';
+  section: 'listen' | 'read' | 'write';
+  subPart: 'L1' | 'L2' | 'L3' | 'L4' | 'R1' | 'R2' | 'R3' | 'R4' | 'W1' | 'W2';
   visualPrompt?: ExamVisualPrompt;
+  writingPrompt?: ExamWritingPrompt;
+  extraOptions?: ExamOption[];
   segments?: SpeechSegment[];
   scriptZh?: string;
   scriptPinyin?: string;
@@ -447,6 +457,10 @@ export interface DailyActivityLog {
 
 export interface ExamAnswerRecord {
   isCorrect: boolean;
+  selectedZh?: string;
+  selectedPy?: string;
+  selectedIt?: string;
+  selectedEn?: string;
 }
 
 export type DiagnosticTopic =
@@ -598,6 +612,7 @@ export interface AppState {
   autoAudio: boolean;
   audioSpeed: AudioSpeed;
   blindMode: boolean;
+  examDeferredGrading?: boolean;
   showPinyin: boolean;
   toneColors: boolean;
   flashAudioOnly: boolean;

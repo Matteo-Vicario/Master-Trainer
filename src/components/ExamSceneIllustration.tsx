@@ -1758,6 +1758,7 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
         const isCorrectCard = resolved && opt.isCorrect;
         const isWrongCard = resolved && isSelected && !opt.isCorrect;
         const isDimmed = resolved && !opt.isCorrect && !isSelected;
+        const isNeutralSelected = !resolved && isSelected;
 
         let cardCls =
           'border-[var(--border)] bg-white hover:border-[var(--slate-teal)] hover:shadow-md hover:-translate-y-0.5 cursor-pointer';
@@ -1776,6 +1777,11 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
           badgeText = `${letter} ✗`;
         } else if (isDimmed) {
           cardCls = 'border-[var(--border)] bg-white opacity-60';
+        } else if (isNeutralSelected) {
+          cardCls =
+            'border-[var(--slate-teal)] bg-[var(--slate-teal-light)]/60 ring-2 ring-[var(--slate-teal)]/30 shadow-md cursor-pointer';
+          badgeCls = 'bg-[var(--slate-teal)] text-white border border-[var(--slate-teal)]';
+          badgeText = letter;
         }
 
         return (
@@ -1784,6 +1790,7 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
             type="button"
             disabled={resolved}
             onClick={() => onSelect(idx)}
+            aria-pressed={isNeutralSelected}
             className={`group relative flex flex-col overflow-hidden border-2 text-left transition-all duration-150 ${
               isMobileView ? 'rounded-xl' : 'rounded-2xl'
             } ${cardCls}`}
@@ -1797,6 +1804,18 @@ export const ExamImageChoiceGrid: React.FC<ExamImageChoiceGridProps> = ({
             >
               {badgeText}
             </span>
+
+            {isNeutralSelected && (
+              <span
+                className={`absolute z-10 inline-flex items-center rounded-md bg-[var(--slate-teal)] font-extrabold text-white shadow-xs ${
+                  isMobileView
+                    ? 'right-1.5 top-1.5 px-1.5 py-0.5 text-[9px]'
+                    : 'right-2.5 top-2.5 px-2 py-0.5 text-[10px]'
+                }`}
+              >
+                {lang === 'en' ? 'Selected' : 'Scelta'}
+              </span>
+            )}
 
             <div className="aspect-[4/3] w-full overflow-hidden bg-[#FAF4E8]">
               <ExamSceneSvg sceneId={opt.sceneId} />

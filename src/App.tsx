@@ -6,6 +6,7 @@ import type {
   BillingCycle,
   DailyActivityLog,
   DailyPlanMinutes,
+  DashboardTab,
   DiagnosticEvent,
   ExamOption,
   ExamQuestion,
@@ -26,10 +27,10 @@ import type {
   WritingTargetItem,
 } from './types';
 import {
-  EXAM_SECTIONS,
-  EXAM_SUBPARTS,
   EXAM_TRACKS,
   getExamBankByLevel,
+  getExamSectionsForLevel,
+  getExamSubPartsForLevel,
   getLevelExamSpec,
 } from './data/examBank';
 import {
@@ -108,7 +109,7 @@ import { DictationView } from './components/DictationView';
 import { TrapPairsView } from './components/TrapPairsView';
 import { WritingStudioView } from './components/WritingStudioView';
 import { WritingQuickModal } from './components/WritingQuickModal';
-import { DailyStudyPlanCard } from './components/DailyStudyPlanCard';
+import { EditorialHub } from './components/EditorialHub';
 import { FocusedReviewView } from './components/FocusedReviewView';
 import { getDictationByLevel } from './data/dictationData';
 import { getTrapPairsByLevel } from './data/trapPairsData';
@@ -121,17 +122,28 @@ import {
   pruneDiagnosticEvents,
 } from './utils/diagnosticEngine';
 import {
-  getLessonModulesByLevel,
   getLessonsByLevel,
   getLevelForLessonId,
 } from './data/hsk2LessonsBank';
 import {
+  ArrowLeft,
+  BarChart3,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
+  Cloud,
+  Dumbbell,
+  FileCheck2,
+  Headphones,
+  Home,
   Monitor,
   PenTool,
+  RotateCcw,
+  Settings,
   Smartphone,
+  Timer,
+  Volume2,
 } from 'lucide-react';
 import { useDeviceViewMode } from './utils/deviceMode';
 
@@ -175,6 +187,7 @@ const DEFAULT_STATE: AppState = {
   autoAudio: true,
   audioSpeed: 1,
   blindMode: true,
+  examDeferredGrading: true,
   showPinyin: true,
   toneColors: false,
   flashAudioOnly: false,
@@ -245,6 +258,7 @@ function loadInitialState(): AppState {
         ...parsed,
         level: safeLevel,
         audioSpeed: safeSpeed,
+        examDeferredGrading: parsed.examDeferredGrading !== false,
         examTrack: safeTrack,
         listeningDifficulty: safeDiff,
         listeningSubPart: safeListeningSubPart,
@@ -309,6 +323,15 @@ interface ShuffledExamOpt extends ExamOption {
   origIdx: number;
 }
 
+interface ExamDraftEntry {
+  selectedIdx: number;
+  isCorrect: boolean;
+  selectedZh?: string;
+  selectedPy?: string;
+  selectedIt?: string;
+  selectedEn?: string;
+}
+
 interface SbTile {
   uid: number;
   text: string;
@@ -343,6 +366,12 @@ export default function App() {
   // Shuffled options & selections for current question
   const [examOpts, setExamOpts] = useState<ShuffledExamOpt[]>([]);
   const [selectedExamOptIdx, setSelectedExamOptIdx] = useState<number | null>(null);
+  const [examDrafts, setExamDrafts] = useState<Record<string, ExamDraftEntry>>({});
+  const examDraftsRef = useRef<Record<string, ExamDraftEntry>>({});
+  useEffect(() => {
+    examDraftsRef.current = examDrafts;
+  }, [examDrafts]);
+  const examOptsCacheRef = useRef<Record<string, ShuffledExamOpt[]>>({});
 
   const [quizOpts, setQuizOpts] = useState<VocabItem[]>([]);
   const [selectedQuizId, setSelectedQuizId] = useState<string | null>(null);
@@ -361,14 +390,10 @@ export default function App() {
   // Drawers, modals & reset confirmation
   const {
     viewMode,
-    detectedMode,
     isMobileView,
-    isManualOverride,
     toggleViewMode,
-    setViewModePreference,
   } = useDeviceViewMode();
-  const [mobileHeaderOpen, setMobileHeaderOpen] = useState(false);
-  const [desktopHeaderCollapsed, setDesktopHeaderCollapsed] = useState(false);
+  const [activeTab, setActiveTab] = useState<DashboardTab>('home');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -838,9 +863,26 @@ export default function App() {
     audioSpeedRef.current = state.audioSpeed;
   }, [state.audioSpeed]);
 
+  const isExamDeferred = state.mode === 'exam' && state.examDeferredGrading !== false;
+
+  const trackExamQuestions = useMemo(
+    () => activeExamBank.filter((q) => q.exam === state.examTrack),
+    [activeExamBank, state.examTrack]
+  );
+
+  const trackDraftCount = useMemo(
+    () => trackExamQuestions.filter((q) => Boolean(examDrafts[q.id])).length,
+    [trackExamQuestions, examDrafts]
+  );
+
+  const poolDraftCount = useMemo(
+    () => currentPool.filter((it) => it._kind === 'exam' && Boolean(examDrafts[it.id])).length,
+    [currentPool, examDrafts]
+  );
+
   // Reset question UI whenever active item identity, level, or mode changes
   const activeItemKey = currentItem
-    ? `${state.level}_${state.screen}_${state.mode}_${currentItem.id}_${safeIndex}`
+    ? `${state.level}_${state.screen}_${state.mode}_${isExamDeferred ? 'def' : 'std'}_${currentItem.id}_${safeIndex}`
     : `${state.level}_empty`;
   useEffect(() => {
     stopAudio(() => setIsSpeaking2x(false));
@@ -854,7 +896,12 @@ export default function App() {
     if (state.screen !== 'training' || !currentItem) return;
 
     if (currentItem._kind === 'exam') {
-      if (currentItem.visualPrompt?.format === 'image_choice') {
+      const useCache = state.mode === 'exam' && state.examDeferredGrading !== false;
+      const cached = useCache ? examOptsCacheRef.current[currentItem.id] : undefined;
+
+      if (cached) {
+        setExamOpts(cached);
+      } else if (currentItem.visualPrompt?.format === 'image_choice') {
         const mappedChoices = currentItem.visualPrompt.choices.map((c, idx) => ({
           sceneId: c.sceneId,
           zh: c.captionZh,
@@ -864,18 +911,30 @@ export default function App() {
           isCorrect: c.isCorrect,
           origIdx: idx,
         }));
-        setExamOpts(
-          currentItem.visualPrompt.layout === 'grid3' ? shuffle(mappedChoices) : mappedChoices
-        );
+        const nextOpts =
+          currentItem.visualPrompt.layout === 'grid3' ? shuffle(mappedChoices) : mappedChoices;
+        if (useCache) examOptsCacheRef.current[currentItem.id] = nextOpts;
+        setExamOpts(nextOpts);
       } else {
+        const rawOptions = currentItem.extraOptions
+          ? [...currentItem.options, ...currentItem.extraOptions]
+          : [...currentItem.options];
         const shuffledOpts = shuffle(
-          currentItem.options.map((opt, idx) => ({
+          rawOptions.map((opt, idx) => ({
             ...opt,
             isCorrect: idx === currentItem.correctIndex,
             origIdx: idx,
           }))
         );
+        if (useCache) examOptsCacheRef.current[currentItem.id] = shuffledOpts;
         setExamOpts(shuffledOpts);
+      }
+
+      if (useCache) {
+        const existingDraft = examDraftsRef.current[currentItem.id];
+        if (existingDraft) {
+          setSelectedExamOptIdx(existingDraft.selectedIdx);
+        }
       }
 
       if (currentItem.section === 'listen' && autoAudioRef.current && currentItem.segments) {
@@ -964,6 +1023,7 @@ export default function App() {
     const spec = getLevelExamSpec(lvl);
     if (sec === 'listen') return spec.listenMinutes * 60;
     if (sec === 'read') return spec.readMinutes * 60;
+    if (sec === 'write') return spec.writeMinutes * 60;
     return spec.fullMinutes * 60;
   }, []);
 
@@ -973,7 +1033,9 @@ export default function App() {
       stopAudio(() => setIsSpeaking2x(false));
       setCurrentIndex(0);
       setTimerRunning(false);
-      setTimerSeconds(getExamDurationSeconds(nextLevel, state.examSection));
+      const safeSection: ExamSectionKey =
+        nextLevel === 'hsk1' && state.examSection === 'write' ? 'all' : state.examSection;
+      setTimerSeconds(getExamDurationSeconds(nextLevel, safeSection));
       const effectivePlan: PlanTier = isPro ? 'pro' : 'free';
       setState((prev) => {
         const targetLessons = getLessonsByLevel(nextLevel);
@@ -987,6 +1049,8 @@ export default function App() {
           examTrack: canAccessTrack(effectivePlan, prev.examTrack, waitlistUnlocked, nextLevel)
             ? prev.examTrack
             : 'prova1',
+          examSection:
+            nextLevel === 'hsk1' && prev.examSection === 'write' ? 'all' : prev.examSection,
           examSubPart: 'all',
           category: 'all',
           errorTrackFilter: 'all',
@@ -1396,7 +1460,17 @@ export default function App() {
   }, [currentItem]);
 
   const updateProgressStats = useCallback(
-    (itemId: string, isCorrect: boolean, errType: 'exam' | 'quiz' | 'sentence') => {
+    (
+      itemId: string,
+      isCorrect: boolean,
+      errType: 'exam' | 'quiz' | 'sentence',
+      selectedMeta?: {
+        selectedZh?: string;
+        selectedPy?: string;
+        selectedIt?: string;
+        selectedEn?: string;
+      }
+    ) => {
       setState((prev) => {
         const isListeningGymItem = itemId.startsWith('lg1_') || itemId.startsWith('lg2_');
         const nextStreak = isCorrect ? prev.streak + 1 : 0;
@@ -1416,12 +1490,19 @@ export default function App() {
         if (!isCorrect) {
           nextErrorKinds[itemId] = errType;
         }
+        const examRecord = {
+          isCorrect,
+          ...(selectedMeta?.selectedZh ? { selectedZh: selectedMeta.selectedZh } : {}),
+          ...(selectedMeta?.selectedPy ? { selectedPy: selectedMeta.selectedPy } : {}),
+          ...(selectedMeta?.selectedIt ? { selectedIt: selectedMeta.selectedIt } : {}),
+          ...(selectedMeta?.selectedEn ? { selectedEn: selectedMeta.selectedEn } : {}),
+        };
         const nextExamAnswers =
           errType === 'exam' && !isListeningGymItem
-            ? { ...prev.examAnswers, [itemId]: { isCorrect } }
+            ? { ...prev.examAnswers, [itemId]: examRecord }
             : prev.examAnswers;
         const nextListeningGymAnswers = isListeningGymItem
-          ? { ...prev.listeningGymAnswers, [itemId]: { isCorrect } }
+          ? { ...prev.listeningGymAnswers, [itemId]: examRecord }
           : prev.listeningGymAnswers;
 
         const todayLog = ensureTodayLog(prev.dailyActivityLog);
@@ -1449,9 +1530,28 @@ export default function App() {
 
   const resolveExamQuestion = useCallback(
     (optIdx: number) => {
-      if (isResolved || !currentItem || currentItem._kind !== 'exam') return;
+      if (!currentItem || currentItem._kind !== 'exam') return;
       const chosen = examOpts[optIdx];
       if (!chosen) return;
+
+      // Authentic Exam Mode (Deferred Grading): store neutral draft without revealing right/wrong
+      if (state.mode === 'exam' && state.examDeferredGrading !== false) {
+        setSelectedExamOptIdx(optIdx);
+        setExamDrafts((prev) => ({
+          ...prev,
+          [currentItem.id]: {
+            selectedIdx: optIdx,
+            isCorrect: chosen.isCorrect,
+            selectedZh: chosen.zh,
+            selectedPy: chosen.py,
+            selectedIt: chosen.it,
+            selectedEn: chosen.en,
+          },
+        }));
+        return;
+      }
+
+      if (isResolved) return;
 
       setIsResolved(true);
       setSelectedExamOptIdx(optIdx);
@@ -1459,7 +1559,7 @@ export default function App() {
 
       const correctIdx = examOpts.findIndex((o) => o.isCorrect);
       const correctOpt = correctIdx >= 0 ? examOpts[correctIdx] : undefined;
-      const letters = ['A', 'B', 'C', 'D', 'E'];
+      const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
       const correctLetter = correctIdx >= 0 ? letters[correctIdx] || '' : '';
       const gloss = correctOpt
         ? state.language === 'en'
@@ -1476,7 +1576,12 @@ export default function App() {
           }`
         : '';
 
-      updateProgressStats(currentItem.id, chosen.isCorrect, 'exam');
+      updateProgressStats(currentItem.id, chosen.isCorrect, 'exam', {
+        selectedZh: chosen.zh,
+        selectedPy: chosen.py,
+        selectedIt: chosen.it,
+        selectedEn: chosen.en,
+      });
       const isGymItem = currentItem.id.startsWith('lg1_') || currentItem.id.startsWith('lg2_');
       const examText = `${currentItem.scriptZh || ''}${currentItem.passageZh || ''}${currentItem.questionZh || ''}`;
       handleRecordDiagnosticEvent(
@@ -1524,11 +1629,134 @@ export default function App() {
       currentItem,
       examOpts,
       levelSpec.label,
+      state.mode,
+      state.examDeferredGrading,
       state.language,
       state.level,
       updateProgressStats,
       handleRecordDiagnosticEvent,
     ]
+  );
+
+  const submitDeferredExam = useCallback(() => {
+    const trackQs = activeExamBank.filter((q) => q.exam === state.examTrack);
+    const draftedEntries = trackQs
+      .map((q) => ({ q, draft: examDraftsRef.current[q.id] }))
+      .filter((entry): entry is { q: ExamQuestion; draft: ExamDraftEntry } => Boolean(entry.draft));
+
+    stopAudio(() => setIsSpeaking2x(false));
+    setTimerRunning(false);
+
+    if (draftedEntries.length > 0) {
+      setState((prev) => {
+        const nextExamAnswers = { ...prev.examAnswers };
+        const nextMastered = [...prev.masteredIds];
+        let nextErrors = [...prev.errorIds];
+        const nextErrorKinds = { ...prev.errorKinds };
+        let nextStreak = prev.streak;
+        let deltaScore = 0;
+        let correctDelta = 0;
+        const newDiagEvents: DiagnosticEvent[] = [];
+
+        draftedEntries.forEach(({ q, draft }) => {
+          nextExamAnswers[q.id] = {
+            isCorrect: draft.isCorrect,
+            ...(draft.selectedZh ? { selectedZh: draft.selectedZh } : {}),
+            ...(draft.selectedPy ? { selectedPy: draft.selectedPy } : {}),
+            ...(draft.selectedIt ? { selectedIt: draft.selectedIt } : {}),
+            ...(draft.selectedEn ? { selectedEn: draft.selectedEn } : {}),
+          };
+
+          if (draft.isCorrect) {
+            correctDelta += 1;
+            nextStreak += 1;
+            deltaScore += 10 + Math.min(nextStreak * 2, 20);
+            if (!nextMastered.includes(q.id)) nextMastered.push(q.id);
+            nextErrors = nextErrors.filter((id) => id !== q.id);
+          } else {
+            nextStreak = 0;
+            if (!nextErrors.includes(q.id)) nextErrors.push(q.id);
+            nextErrorKinds[q.id] = 'exam';
+          }
+
+          const examText = `${q.scriptZh || ''}${q.passageZh || ''}${q.questionZh || ''}`;
+          newDiagEvents.push(
+            createDiagnosticEvent({
+              level: prev.level,
+              source: 'exam',
+              isCorrect: draft.isCorrect,
+              topic: detectTopicFromText(examText),
+              mistakeType: draft.isCorrect ? undefined : 'comprehension',
+              itemId: q.id,
+              sampleZh: q.scriptZh || q.passageZh,
+            })
+          );
+        });
+
+        const mergedDiag = pruneDiagnosticEvents([
+          ...(prev.diagnosticEvents || []),
+          ...newDiagEvents,
+        ]);
+
+        return {
+          ...prev,
+          answered: prev.answered + draftedEntries.length,
+          correct: prev.correct + correctDelta,
+          streak: nextStreak,
+          score: prev.score + deltaScore,
+          masteredIds: nextMastered,
+          errorIds: nextErrors,
+          errorKinds: nextErrorKinds,
+          examAnswers: nextExamAnswers,
+          diagnosticEvents: mergedDiag,
+        };
+      });
+
+      const submittedIds = new Set(draftedEntries.map((e) => e.q.id));
+      setExamDrafts((prev) => {
+        const next = { ...prev };
+        submittedIds.forEach((id) => delete next[id]);
+        return next;
+      });
+      setSelectedExamOptIdx(null);
+    }
+
+    setReportModalOpen(true);
+  }, [activeExamBank, state.examTrack]);
+
+  const retakeExamTrack = useCallback(
+    (track: ExamTrackKey) => {
+      const trackIds = new Set(
+        activeExamBank.filter((q) => q.exam === track).map((q) => q.id)
+      );
+      stopAudio(() => setIsSpeaking2x(false));
+      setTimerRunning(false);
+      setTimerSeconds(getExamDurationSeconds(state.level, state.examSection));
+      setReportModalOpen(false);
+      setCurrentIndex(0);
+      setIsResolved(false);
+      setFeedback(null);
+      setSelectedExamOptIdx(null);
+
+      trackIds.forEach((id) => {
+        delete examOptsCacheRef.current[id];
+      });
+      setExamDrafts((prev) => {
+        const next = { ...prev };
+        trackIds.forEach((id) => delete next[id]);
+        return next;
+      });
+      setState((prev) => {
+        const nextExamAnswers = { ...prev.examAnswers };
+        trackIds.forEach((id) => delete nextExamAnswers[id]);
+        return {
+          ...prev,
+          examTrack: track,
+          examAnswers: nextExamAnswers,
+        };
+      });
+    },
+    [activeExamBank, state.level, state.examSection]
   );
 
   const resolveQuiz = useCallback(
@@ -1739,6 +1967,9 @@ export default function App() {
       setTimerSeconds(levelSpec.fullMinutes * 60);
       setCurrentIndex(0);
       setListeningGymSummaryOpen(false);
+      setExamDrafts({});
+      examOptsCacheRef.current = {};
+      setSelectedExamOptIdx(null);
       setState((prev) => ({
         ...prev,
         score: 0,
@@ -1999,6 +2230,8 @@ export default function App() {
           d: 3,
           '5': 4,
           e: 4,
+          '6': 5,
+          f: 5,
         };
         const k = e.key.toLowerCase();
         if (keyMap[k] !== undefined && examOpts[keyMap[k]]) {
@@ -2011,6 +2244,12 @@ export default function App() {
         e.preventDefault();
         if (effectiveMode === 'sentence' && !isResolved && sbAnswerTiles.length > 0) {
           verifySentenceBuilder();
+        } else if (
+          isExamDeferred &&
+          safeIndex >= currentPool.length - 1 &&
+          trackDraftCount > 0
+        ) {
+          submitDeferredExam();
         } else {
           goNext();
         }
@@ -2071,6 +2310,11 @@ export default function App() {
     resolveQuiz,
     verifySentenceBuilder,
     handleFlashReveal,
+    isExamDeferred,
+    safeIndex,
+    currentPool.length,
+    trackDraftCount,
+    submitDeferredExam,
     goNext,
     goPrev,
   ]);
@@ -2094,9 +2338,14 @@ export default function App() {
       const rOk = qs.filter(
         (q) => q.section === 'read' && state.examAnswers[q.id]?.isCorrect
       ).length;
+      const wOk = qs.filter(
+        (q) => q.section === 'write' && state.examAnswers[q.id]?.isCorrect
+      ).length;
       const lPts = Math.round((lOk / Math.max(1, levelSpec.listenCount)) * 100);
       const rPts = Math.round((rOk / Math.max(1, levelSpec.readCount)) * 100);
-      const pts = lPts + rPts;
+      const wPts =
+        levelSpec.writeCount > 0 ? Math.round((wOk / levelSpec.writeCount) * 100) : 0;
+      const pts = lPts + rPts + wPts;
       if (answered.length > 0) {
         startedExams += 1;
         sumExamPts += pts;
@@ -2106,7 +2355,9 @@ export default function App() {
         ...tr,
         lOk,
         rOk,
+        wOk,
         pts,
+        passed: pts >= levelSpec.passScore,
         answeredCount: answered.length,
         totalCount: qs.length,
       };
@@ -2121,7 +2372,14 @@ export default function App() {
       bestPts,
       perTrack,
     };
-  }, [activeExamBank, levelSpec.listenCount, levelSpec.readCount, state.examAnswers]);
+  }, [
+    activeExamBank,
+    levelSpec.listenCount,
+    levelSpec.readCount,
+    levelSpec.writeCount,
+    levelSpec.passScore,
+    state.examAnswers,
+  ]);
 
   // Active-level errors & Exam Readiness %
   const levelErrorIds = useMemo(() => {
@@ -2222,20 +2480,27 @@ export default function App() {
     const vocabPct = Math.round((vocabMasteredCount / Math.max(1, activeVocab.length)) * 100);
     const examPct =
       dashboardStats.startedExams > 0
-        ? Math.min(100, Math.round((dashboardStats.bestPts / 200) * 100))
+        ? Math.min(100, Math.round((dashboardStats.bestPts / Math.max(1, levelSpec.maxScore)) * 100))
         : 0;
     const readinessPct =
       dashboardStats.startedExams > 0
         ? Math.round(vocabPct * 0.45 + examPct * 0.55)
         : Math.round(vocabPct * 0.5);
     return { vocabMasteredCount, vocabTotal: activeVocab.length, vocabPct, examPct, readinessPct };
-  }, [activeVocab, dashboardStats.bestPts, dashboardStats.startedExams, state.masteredIds]);
+  }, [
+    activeVocab,
+    dashboardStats.bestPts,
+    dashboardStats.startedExams,
+    levelSpec.maxScore,
+    state.masteredIds,
+  ]);
 
   // Active exam scoreboard metrics (scaled /100 per section for both HSK 1 & HSK 2)
   const trackScoreboard = useMemo(() => {
     const trackQuestions = activeExamBank.filter((q) => q.exam === state.examTrack);
     let listenOk = 0;
     let readOk = 0;
+    let writeOk = 0;
     let answeredInTrack = 0;
 
     trackQuestions.forEach((q) => {
@@ -2244,6 +2509,7 @@ export default function App() {
         answeredInTrack += 1;
         if (ans.isCorrect) {
           if (q.section === 'listen') listenOk += 1;
+          else if (q.section === 'write') writeOk += 1;
           else readOk += 1;
         }
       }
@@ -2251,17 +2517,30 @@ export default function App() {
 
     const listenPts = Math.round((listenOk / Math.max(1, levelSpec.listenCount)) * 100);
     const readPts = Math.round((readOk / Math.max(1, levelSpec.readCount)) * 100);
-    const totalPts = listenPts + readPts;
+    const writePts =
+      levelSpec.writeCount > 0 ? Math.round((writeOk / levelSpec.writeCount) * 100) : 0;
+    const totalPts = listenPts + readPts + writePts;
     const visibleCells =
       state.examSection === 'all'
         ? trackQuestions
         : trackQuestions.filter((q) => q.section === state.examSection);
 
-    return { listenOk, readOk, listenPts, readPts, totalPts, answeredInTrack, visibleCells };
+    return {
+      listenOk,
+      readOk,
+      writeOk,
+      listenPts,
+      readPts,
+      writePts,
+      totalPts,
+      answeredInTrack,
+      visibleCells,
+    };
   }, [
     activeExamBank,
     levelSpec.listenCount,
     levelSpec.readCount,
+    levelSpec.writeCount,
     state.examTrack,
     state.examSection,
     state.examAnswers,
@@ -2284,8 +2563,6 @@ export default function App() {
     [activeVocab, state.srsCards]
   );
 
-  const todayChallengeDone = state.dailyChallenge.lastCompletedDate === getLocalDateKey();
-
   const progressPct =
     currentPool.length > 0 ? Math.round((completedInPool / currentPool.length) * 100) : 0;
 
@@ -2296,772 +2573,233 @@ export default function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const toggleLanguage = useCallback(() => {
-    setState((prev) => ({ ...prev, language: prev.language === 'en' ? 'it' : 'en' }));
-  }, []);
-
   const setLanguage = useCallback((nextLang: AppLanguage) => {
     setState((prev) => ({ ...prev, language: nextLang }));
   }, []);
+
+  const navigateDashboardTab = useCallback((tab: DashboardTab) => {
+    stopAudio(() => setIsSpeaking2x(false));
+    setActiveTab(tab);
+    setState((prev) => ({ ...prev, screen: 'dashboard' }));
+  }, []);
+
+  const todayActivityLog = useMemo(
+    () => ensureTodayLog(state.dailyActivityLog),
+    [state.dailyActivityLog]
+  );
+
+  const hubTrackSummaries = useMemo(
+    () =>
+      dashboardStats.perTrack.map((tr) => ({
+        key: tr.key,
+        done: tr.answeredCount,
+        total: tr.totalCount,
+        listenOk: tr.lOk,
+        readOk: tr.rOk,
+        writeOk: tr.wOk,
+        pts: tr.pts,
+        passed: tr.passed,
+      })),
+    [dashboardStats.perTrack]
+  );
 
   const getCategoryLabel = (key: VocabCategoryKey) => getCategoryLabelLocalized(lang, key);
 
   const blindRevealed = !state.blindMode || isResolved;
   const pinyinVisible = state.showPinyin || isResolved;
 
+  const navTabs: { key: DashboardTab; labelIt: string; labelEn: string }[] = [
+    { key: 'home', labelIt: 'Home', labelEn: 'Home' },
+    { key: 'study', labelIt: 'Studio', labelEn: 'Study' },
+    { key: 'practice', labelIt: 'Allenamento', labelEn: 'Practice' },
+    { key: 'exams', labelIt: 'Esami', labelEn: 'Exams' },
+  ];
+
   return (
     <div
       className={`min-h-screen flex flex-col ${isMobileView ? 'view-mobile' : 'view-desktop'}`}
       data-view-mode={viewMode}
     >
-      {/* PERSISTENT CLEAN HEADER */}
+      {/* EDITORIAL PAPER-AND-INK HEADER */}
       <header className="app-header">
         {isMobileView ? (
-          /* ULTRA-SLIM COLLAPSIBLE DROPDOWN MAIN BAR ("A TENDINA") ON MOBILE */
-          <div className="mobile-dropdown-shell">
-            <div className="app-container mobile-header-slim">
-              <div className="flex items-center gap-1.5 min-w-0">
-                {state.screen === 'training' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileHeaderOpen(false);
-                      openDashboard();
-                    }}
-                    className="mobile-slim-back"
-                    title={ui.backHomeTitle}
-                    aria-label={ui.backHomeTitle}
-                  >
-                    ←
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setMobileHeaderOpen((prev) => !prev)}
-                  className="flex items-center gap-1.5 min-w-0 bg-transparent border-0 p-0 cursor-pointer text-left"
-                >
-                  <span className="mobile-mini-badge">汉语</span>
-                  <span className="text-xs font-extrabold text-[var(--ink)] truncate">
-                    {levelSpec.label}
-                  </span>
-                  {state.screen === 'training' && (
-                    <span className="text-[11px] font-bold text-[var(--hsk-red)] tabular-nums">
-                      · {formatTime(timerSeconds)}
-                    </span>
-                  )}
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMobileHeaderOpen((prev) => !prev)}
-                  className={`mobile-dropdown-toggle ${mobileHeaderOpen ? 'open' : ''}`}
-                  aria-expanded={mobileHeaderOpen}
-                  aria-label={
-                    mobileHeaderOpen
-                      ? lang === 'en'
-                        ? 'Collapse main bar'
-                        : 'Chiudi barra principale'
-                      : lang === 'en'
-                      ? 'Expand main bar'
-                      : 'Apri barra principale'
-                  }
-                >
-                  <span>
-                    {mobileHeaderOpen
-                      ? lang === 'en'
-                        ? 'Close'
-                        : 'Chiudi'
-                      : lang === 'en'
-                      ? 'Menu'
-                      : 'Barra'}
-                  </span>
-                  {mobileHeaderOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                </button>
-              </div>
-            </div>
-
-            {mobileHeaderOpen && (
-              <>
-                <div
-                  className="mobile-dropdown-backdrop"
-                  onClick={() => setMobileHeaderOpen(false)}
-                />
-                <div className="mobile-dropdown-panel">
-                  <div className="app-container py-3 flex flex-col gap-3">
-                    {/* Row 1: Brand/Home + HSK 1 | HSK 2 Switcher */}
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileHeaderOpen(false);
-                          openDashboard();
-                        }}
-                        className="brand mobile-brand"
-                        title={ui.backHomeTitle}
-                      >
-                        <div className="brand-badge mobile-brand-badge">
-                          <span>汉语</span>
-                          <span>{levelSpec.label}</span>
-                        </div>
-                        <div className="text-left">
-                          <div className="text-xs font-extrabold text-[var(--ink)] leading-tight">
-                            HSK Master Trainer
-                          </div>
-                          <div className="text-[10px] font-semibold text-[var(--muted)]">
-                            {lang === 'en' ? 'Tap for Dashboard' : 'Tocca per Home'}
-                          </div>
-                        </div>
-                      </button>
-
-                      <div
-                        role="group"
-                        aria-label={lang === 'en' ? 'Select HSK Level' : 'Seleziona livello HSK'}
-                        className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-0.5 shrink-0"
-                      >
-                        {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => {
-                          const active = state.level === lvl;
-                          return (
-                            <button
-                              key={lvl}
-                              type="button"
-                              onClick={() => switchLevel(lvl)}
-                              className={`min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
-                                active
-                                  ? 'bg-[var(--hsk-red)] text-white shadow-xs'
-                                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                              }`}
-                            >
-                              {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Row 2: Training Quick Mode Switcher & Study Controls (only when in training) */}
-                    {state.screen === 'training' && (
-                      <div className="pt-2.5 border-t border-[var(--border)]/70 flex flex-col gap-2.5">
-                        <div className="flex items-center justify-between text-[11px] font-extrabold text-[var(--muted)] tabular-nums">
-                          <span>
-                            {lang === 'en' ? 'Training Mode' : 'Sezione Allenamento'}
-                          </span>
-                          <span className="text-[var(--ink)]">
-                            {ui.points}: {state.score} ·{' '}
-                            <span className="text-[var(--hsk-red)]">{formatTime(timerSeconds)}</span>
-                          </span>
-                        </div>
-                        <div className="quick-switch-row">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('listening_gym');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${
-                              state.mode === 'listening_gym' ? 'active-teal' : ''
-                            }`}
-                          >
-                            🎧 {lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('exam', { examSection: 'listen' });
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${
-                              state.mode === 'exam' && state.examSection === 'listen' ? 'active' : ''
-                            }`}
-                          >
-                            {ui.navAudio}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('exam', { examSection: 'read' });
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${
-                              state.mode === 'exam' && state.examSection === 'read' ? 'active' : ''
-                            }`}
-                          >
-                            {ui.navRead}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('exam', { examSection: 'all' });
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${
-                              state.mode === 'exam' && state.examSection === 'all' ? 'active' : ''
-                            }`}
-                          >
-                            {ui.navFull}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('quiz');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'quiz' ? 'active-teal' : ''}`}
-                          >
-                            {ui.navQuiz}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('sentence');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'sentence' ? 'active-teal' : ''}`}
-                          >
-                            {ui.navSentence}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('flash');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'flash' ? 'active-teal' : ''}`}
-                          >
-                            {ui.navFlash}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('dictation');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'dictation' ? 'active-teal' : ''}`}
-                          >
-                            ✍️ {lang === 'en' ? 'Dictation' : 'Dettato'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('traps');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'traps' ? 'active-teal' : ''}`}
-                          >
-                            ⚖️ {lang === 'en' ? 'Trap Pairs' : 'Coppie Trappola'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('writing');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'writing' ? 'active-teal' : ''}`}
-                          >
-                            🖌️ {lang === 'en' ? 'Writing' : 'Scrittura'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('pronunciation');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${
-                              state.mode === 'pronunciation' ? 'active-teal' : ''
-                            }`}
-                          >
-                            {IS_FREE_OPEN_MODE || isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('challenge');
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'challenge' ? 'active' : ''}`}
-                          >
-                            {IS_FREE_OPEN_MODE || isPro
-                              ? `⚡ ${ui.navChallenge}`
-                              : `🔒 ${ui.navChallenge}`}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              launchActivity('errors', { errorTrackFilter: 'all' });
-                              setMobileHeaderOpen(false);
-                            }}
-                            className={`qswitch-btn ${state.mode === 'errors' ? 'active' : ''}`}
-                          >
-                            {ui.navErrors} ({levelErrorIds.length})
-                          </button>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <div
-                            role="group"
-                            aria-label={lang === 'en' ? 'Audio speed' : 'Velocità audio'}
-                            className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] p-0.5"
-                          >
-                            {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
-                              <button
-                                key={spd}
-                                type="button"
-                                onClick={() => setAudioSpeed(spd)}
-                                className={`min-h-[34px] px-2 py-1 rounded-md text-[11px] font-extrabold tabular-nums transition cursor-pointer ${
-                                  state.audioSpeed === spd
-                                    ? 'bg-[var(--slate-teal)] text-white'
-                                    : 'text-[var(--muted)]'
-                                }`}
-                              >
-                                {spd === 1 ? '1.0x' : `${spd}x`}
-                              </button>
-                            ))}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setState((prev) => ({ ...prev, showPinyin: !prev.showPinyin }))
-                            }
-                            className={`toggle-btn ${!state.showPinyin ? 'active-red' : 'active-teal'}`}
-                          >
-                            <span>
-                              {state.showPinyin
-                                ? 'Pinyin ON'
-                                : lang === 'en'
-                                ? 'Hanzi Only'
-                                : 'Solo Hanzi'}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setState((prev) => ({ ...prev, blindMode: !prev.blindMode }))
-                            }
-                            className={`toggle-btn ${state.blindMode ? 'active-red' : ''}`}
-                          >
-                            <span>{state.blindMode ? ui.blindOn : ui.blindOff}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setState((prev) => ({ ...prev, toneColors: !prev.toneColors }))
-                            }
-                            className={`toggle-btn ${state.toneColors ? 'active-teal' : ''}`}
-                          >
-                            <span>{state.toneColors ? ui.tonesOn : ui.tonesOff}</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Row 3: Display Mode Switcher (Auto / Mobile / PC) */}
-                    <div className="pt-2.5 border-t border-[var(--border)]/70">
-                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)] mb-1.5">
-                        {lang === 'en' ? 'Display Mode' : 'Modalità Visualizzazione'}
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setViewModePreference('auto')}
-                          className={`min-h-[38px] rounded-xl border text-xs font-extrabold transition cursor-pointer ${
-                            !isManualOverride
-                              ? 'bg-[var(--ink)] text-white border-[var(--ink)]'
-                              : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
-                          }`}
-                        >
-                          Auto ({detectedMode === 'mobile' ? 'Tel' : 'PC'})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setViewModePreference('mobile')}
-                          className={`min-h-[38px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
-                            isManualOverride && isMobileView
-                              ? 'bg-[var(--hsk-red)] text-white border-[var(--hsk-red)]'
-                              : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
-                          }`}
-                        >
-                          <Smartphone size={13} />
-                          <span>Mobile</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileHeaderOpen(false);
-                            setViewModePreference('desktop');
-                          }}
-                          className={`min-h-[38px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition cursor-pointer ${
-                            isManualOverride && !isMobileView
-                              ? 'bg-[var(--slate-teal)] text-white border-[var(--slate-teal)]'
-                              : 'bg-[var(--bg-cream)] text-[var(--ink)] border-[var(--border)]'
-                          }`}
-                        >
-                          <Monitor size={13} />
-                          <span>PC</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Row 4: Utilities (Rules, IT/EN, Settings) */}
-                    <div
-                      className={`pt-2.5 border-t border-[var(--border)]/70 grid gap-1.5 ${
-                        IS_FREE_OPEN_MODE ? 'grid-cols-3' : 'grid-cols-2'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileHeaderOpen(false);
-                          setGrammarModalOpen(true);
-                        }}
-                        className="toggle-btn justify-center"
-                      >
-                        <span>📘</span>
-                        <span>{lang === 'en' ? 'Rules' : 'Regole'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={toggleLanguage}
-                        className="toggle-btn justify-center"
-                      >
-                        <span className={lang === 'it' ? 'text-[var(--hsk-red)]' : 'opacity-45'}>
-                          IT
-                        </span>
-                        <span className="opacity-35">/</span>
-                        <span className={lang === 'en' ? 'text-[var(--hsk-red)]' : 'opacity-45'}>
-                          EN
-                        </span>
-                      </button>
-
-                      {!IS_FREE_OPEN_MODE && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileHeaderOpen(false);
-                            if (isPro) {
-                              setSettingsOpen(true);
-                            } else {
-                              openPaywall('exam_prova2_5');
-                            }
-                          }}
-                          className={`toggle-btn justify-center ${
-                            isPro ? 'active-gold' : waitlistUnlocked ? 'active-teal' : 'active-red'
-                          }`}
-                        >
-                          <span>{isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}</span>
-                          <span>
-                            {isPro
-                              ? 'PRO'
-                              : waitlistUnlocked
-                              ? lang === 'en'
-                                ? '10 Free'
-                                : '10 Gratis'
-                              : lang === 'en'
-                              ? 'Free 10 Tests'
-                              : 'Sblocca 10'}
-                          </span>
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileHeaderOpen(false);
-                          setSettingsOpen(true);
-                        }}
-                        className="toggle-btn justify-center"
-                      >
-                        <span>⚙️</span>
-                        <span>{ui.settings}</span>
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setMobileHeaderOpen(false)}
-                      className="w-full min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] text-xs font-extrabold text-[var(--muted)] inline-flex items-center justify-center gap-1 cursor-pointer"
-                    >
-                      <ChevronUp size={14} />
-                      <span>{lang === 'en' ? 'Collapse bar' : 'Riduci barra'}</span>
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        ) : desktopHeaderCollapsed ? (
-          /* COLLAPSED DESKTOP HEADER STRIP (reclaims vertical space in PC mode too) */
-          <div className="app-container mobile-header-slim">
+          <div className="app-container flex items-center justify-between gap-2 py-2.5">
             <div className="flex items-center gap-2 min-w-0">
+              {state.screen === 'training' && (
+                <button
+                  type="button"
+                  onClick={openDashboard}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--ink)] hover:border-[var(--border-strong)] cursor-pointer shrink-0"
+                  title={ui.backHomeTitle}
+                  aria-label={ui.backHomeTitle}
+                >
+                  <ArrowLeft size={15} strokeWidth={1.7} />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={openDashboard}
-                className="flex items-center gap-1.5 bg-transparent border-0 p-0 cursor-pointer"
-                title={ui.backHomeTitle}
+                onClick={() => navigateDashboardTab('home')}
+                className="flex items-baseline gap-1.5 min-w-0 bg-transparent border-0 p-0 cursor-pointer text-left"
               >
-                <span className="mobile-mini-badge">汉语</span>
-                <span className="text-xs font-extrabold text-[var(--ink)]">
-                  HSK Master Trainer · {levelSpec.label}
+                <span className="font-editorial text-[17px] font-semibold tracking-tight text-[var(--ink)] truncate">
+                  HSK Master
                 </span>
+                {state.screen === 'training' && state.mode === 'exam' && (
+                  <span className="text-[12px] font-semibold text-[var(--hsk-red)] tabular-nums shrink-0">
+                    · {formatTime(timerSeconds)}
+                  </span>
+                )}
               </button>
-              {state.screen === 'training' && (
-                <span className="text-xs font-bold text-[var(--hsk-red)] tabular-nums">
-                  · {formatTime(timerSeconds)}
-                </span>
-              )}
             </div>
+
             <div className="flex items-center gap-1.5 shrink-0">
+              <div
+                role="group"
+                aria-label="HSK Level"
+                className="inline-flex items-center rounded border border-[var(--border)] bg-[var(--paper-card)] p-0.5"
+              >
+                {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => switchLevel(lvl)}
+                    className={`px-2 py-1 rounded-[3px] text-[12px] font-semibold transition cursor-pointer ${
+                      state.level === lvl
+                        ? 'bg-[var(--ink)] text-[var(--paper)]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
+                  </button>
+                ))}
+              </div>
+
               <button
                 type="button"
                 onClick={toggleViewMode}
-                className="mobile-dropdown-toggle"
-                title={
-                  lang === 'en'
-                    ? 'Switch manually to Mobile view'
-                    : 'Passa manualmente alla vista Mobile'
-                }
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[12px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                title={lang === 'en' ? 'Switch to PC view' : 'Passa a vista PC'}
+                aria-label={lang === 'en' ? 'Switch to PC view' : 'Passa a vista PC'}
               >
-                <Smartphone size={13} />
-                <span>Mobile</span>
+                <Monitor size={14} strokeWidth={1.6} />
+                <span>PC</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setDesktopHeaderCollapsed(false)}
-                className="mobile-dropdown-toggle"
-                aria-expanded={false}
+                onClick={() => setSettingsOpen(true)}
+                className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                title={ui.settings}
+                aria-label={ui.settings}
               >
-                <span>{lang === 'en' ? 'Expand bar' : 'Apri barra'}</span>
-                <ChevronDown size={14} />
+                <Settings size={15} strokeWidth={1.6} />
               </button>
             </div>
           </div>
         ) : (
-          /* FULL DESKTOP HEADER */
-          <div className="app-container py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3.5 flex-wrap">
+          <div className="app-container flex items-center justify-between gap-4 py-3">
+            {/* Left: Brand + Level Switch */}
+            <div className="flex items-center gap-4 shrink-0">
               <button
                 type="button"
-                onClick={openDashboard}
-                className="brand"
-                title={ui.backHomeTitle}
+                onClick={() => navigateDashboardTab('home')}
+                className="flex items-baseline gap-2 bg-transparent border-0 p-0 cursor-pointer text-left"
               >
-                <div className="brand-badge">
-                  <span>汉语</span>
-                  <span>{levelSpec.label}</span>
-                </div>
-                <div className="brand-title">
-                  <h1>HSK Master Trainer</h1>
-                  <p>
-                    {lang === 'en'
-                      ? 'HSK 1 & 2 · Official-Style Study'
-                      : 'HSK 1 & 2 · Esami e Lessico'}
-                  </p>
-                </div>
+                <span className="font-editorial text-[20px] font-semibold tracking-tight text-[var(--ink)]">
+                  HSK Master
+                </span>
+                <span className="text-[12px] font-medium text-[var(--muted-light)]">3.0</span>
               </button>
 
-              {/* PERSISTENT HSK 1 | HSK 2 LEVEL SWITCHER */}
               <div
                 role="group"
-                aria-label={lang === 'en' ? 'Select HSK Level' : 'Seleziona livello HSK'}
-                className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-1"
+                aria-label="HSK Level"
+                className="inline-flex items-center rounded border border-[var(--border)] bg-[var(--paper-card)] p-0.5"
               >
-                {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => {
-                  const active = state.level === lvl;
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => switchLevel(lvl)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
-                        active
-                          ? 'bg-[var(--hsk-red)] text-white shadow-xs'
-                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                      }`}
-                    >
-                      {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
-                    </button>
-                  );
-                })}
+                {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => switchLevel(lvl)}
+                    className={`px-2.5 py-1 rounded-[3px] text-[13px] font-semibold transition cursor-pointer ${
+                      state.level === lvl
+                        ? 'bg-[var(--ink)] text-[var(--paper)]'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {state.screen === 'training' && (
-                <>
-                  <div className="hidden sm:flex items-center gap-3 px-3 py-1.5 rounded-xl bg-[var(--bg-cream)] border border-[var(--border)] text-xs font-bold text-[var(--ink)] tabular-nums">
-                    <span>
-                      <span className="text-[var(--muted)] font-semibold mr-1">{ui.points}</span>
-                      {state.score}
-                    </span>
-                    <span className="text-[var(--border)]">·</span>
-                    <span className="text-[var(--hsk-red)]">{formatTime(timerSeconds)}</span>
-                  </div>
-
-                  {/* Audio Speed Selector (0.8x / 1.0x / 1.15x) */}
-                  <div
-                    role="group"
-                    aria-label={lang === 'en' ? 'Audio speed' : 'Velocità audio'}
-                    className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] p-0.5"
-                  >
-                    {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
-                      <button
-                        key={spd}
-                        type="button"
-                        onClick={() => setAudioSpeed(spd)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-extrabold tabular-nums transition cursor-pointer ${
-                          state.audioSpeed === spd
-                            ? 'bg-[var(--slate-teal)] text-white'
-                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                        }`}
-                        title={lang === 'en' ? `Audio speed ${spd}x` : `Velocità audio ${spd}x`}
-                      >
-                        {spd === 1 ? '1.0x' : `${spd}x`}
-                      </button>
-                    ))}
-                  </div>
-
+            {/* Center: 4 Main Navigation Tabs */}
+            <nav
+              aria-label={lang === 'en' ? 'Main navigation' : 'Navigazione principale'}
+              className="flex items-center gap-6"
+            >
+              {navTabs.map((t) => {
+                const isActive = state.screen === 'dashboard' && activeTab === t.key;
+                return (
                   <button
+                    key={t.key}
                     type="button"
-                    onClick={() => setState((prev) => ({ ...prev, showPinyin: !prev.showPinyin }))}
-                    className={`toggle-btn ${!state.showPinyin ? 'active-red' : 'active-teal'}`}
-                    title={
-                      lang === 'en'
-                        ? 'Toggle Pinyin visibility (Hanzi-only challenge)'
-                        : 'Attiva/disattiva Pinyin (modalità Solo Hanzi)'
-                    }
+                    onClick={() => navigateDashboardTab(t.key)}
+                    className={`relative py-1.5 text-[14px] font-medium transition cursor-pointer bg-transparent border-0 ${
+                      isActive
+                        ? 'text-[var(--hsk-red)] font-semibold'
+                        : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
                   >
-                    <span>
-                      {state.showPinyin
-                        ? 'Pinyin ON'
-                        : lang === 'en'
-                        ? 'Hanzi Only'
-                        : 'Solo Hanzi'}
-                    </span>
+                    <span>{lang === 'en' ? t.labelEn : t.labelIt}</span>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 right-0 -bottom-[13px] h-[2px] bg-[var(--hsk-red)]"
+                      />
+                    )}
                   </button>
+                );
+              })}
+            </nav>
 
-                  <button
-                    type="button"
-                    onClick={() => setState((prev) => ({ ...prev, blindMode: !prev.blindMode }))}
-                    className={`toggle-btn ${state.blindMode ? 'active-red' : ''}`}
-                  >
-                    <span>{state.blindMode ? ui.blindOn : ui.blindOff}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setState((prev) => ({ ...prev, toneColors: !prev.toneColors }))}
-                    className={`toggle-btn ${state.toneColors ? 'active-teal' : ''}`}
-                  >
-                    <span>{state.toneColors ? ui.tonesOn : ui.tonesOff}</span>
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setGrammarModalOpen(true)}
-                className="toggle-btn"
-                title={ui.goldenRulesTitle}
-              >
-                <span>📘</span>
-                <span>{lang === 'en' ? 'Rules' : 'Regole'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleLanguage}
-                className="toggle-btn"
-                title={
-                  lang === 'it'
-                    ? 'Cambia lingua interfaccia in English'
-                    : 'Switch interface language to Italiano'
-                }
-                aria-label={
-                  lang === 'it' ? 'Cambia lingua in English' : 'Switch language to Italiano'
-                }
-              >
-                <span className={lang === 'it' ? 'text-[var(--hsk-red)]' : 'opacity-45'}>IT</span>
-                <span className="opacity-35">/</span>
-                <span className={lang === 'en' ? 'text-[var(--hsk-red)]' : 'opacity-45'}>EN</span>
-              </button>
-
-              {/* MANUAL MODE SWITCHER BUTTON (PC -> Mobile) */}
+            {/* Right: Device Toggle + Cloud + Settings */}
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={toggleViewMode}
-                className="toggle-btn"
-                title={
-                  lang === 'en'
-                    ? 'Switch manually to Mobile view'
-                    : 'Passa manualmente alla vista Mobile'
-                }
-                aria-label={
-                  lang === 'en' ? 'Switch to Mobile view' : 'Passa a modalità Mobile'
-                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[13px] font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] cursor-pointer transition"
+                title={lang === 'en' ? 'Switch to Phone view' : 'Passa a vista Telefono'}
               >
-                <Smartphone size={14} />
-                <span>Mobile</span>
+                <Smartphone size={14} strokeWidth={1.6} />
+                <span>{lang === 'en' ? 'Phone' : 'Telefono'}</span>
               </button>
 
-              {!IS_FREE_OPEN_MODE && (
+              {cloudUser && (
                 <button
                   type="button"
-                  onClick={() => (isPro ? setSettingsOpen(true) : openPaywall('exam_prova2_5'))}
-                  className={`toggle-btn ${
-                    isPro ? 'active-gold' : waitlistUnlocked ? 'active-teal' : 'active-red'
-                  }`}
+                  onClick={() => setSettingsOpen(true)}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--jade-green)] hover:border-[var(--border-strong)] cursor-pointer"
                   title={
-                    isPro
-                      ? ui.proActive
-                      : waitlistUnlocked
+                    cloudSyncing
                       ? lang === 'en'
-                        ? 'All 10 tests unlocked via Waitlist'
-                        : 'Tutte le 10 Prove sbloccate gratis'
-                      : IS_WAITLIST_LAUNCH
-                      ? ui.proWaitlist
-                      : ui.upgradePro
+                        ? 'Syncing cloud...'
+                        : 'Sincronizzazione cloud...'
+                      : `${lang === 'en' ? 'Cloud synced' : 'Cloud attivo'}: ${cloudUser.email || ''}`
                   }
                 >
-                  <span>{isPro ? '👑' : waitlistUnlocked ? '✓' : '👑'}</span>
-                  <span>
-                    {isPro
-                      ? 'PRO'
-                      : waitlistUnlocked
-                      ? lang === 'en'
-                        ? '10 Tests Free'
-                        : '10 Prove Gratis'
-                      : IS_WAITLIST_LAUNCH
-                      ? lang === 'en'
-                        ? 'Free 10 Tests'
-                        : 'Sblocca 10 Prove'
-                      : ui.upgradePro}
-                  </span>
+                  <Cloud size={15} strokeWidth={1.6} />
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="toggle-btn"
+                className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] cursor-pointer"
                 title={ui.settings}
                 aria-label={ui.settings}
               >
-                <span>⚙️</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDesktopHeaderCollapsed(true)}
-                className="toggle-btn"
-                title={lang === 'en' ? 'Collapse top bar' : 'Riduci barra principale'}
-                aria-label={lang === 'en' ? 'Collapse top bar' : 'Riduci barra principale'}
-              >
-                <ChevronUp size={14} />
-                <span>{lang === 'en' ? 'Hide' : 'Riduci'}</span>
+                <Settings size={15} strokeWidth={1.6} />
               </button>
             </div>
           </div>
@@ -3069,980 +2807,66 @@ export default function App() {
       </header>
 
       <main className="app-container app-main">
-        {/* ====================================================================
-            1. CLEAN HOME DASHBOARD (READINESS STRIP + 2 PILLARS)
-            ==================================================================== */}
         {state.screen === 'dashboard' ? (
-          <div className={isMobileView ? 'flex flex-col gap-3.5' : 'flex flex-col gap-5'}>
-            {/* COMPACT HERO & EXAM READINESS STRIP */}
-            <section
-              className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
-                isMobileView ? 'p-4' : 'p-5 sm:p-6'
-              }`}
-            >
-              <div
-                className={
-                  isMobileView
-                    ? 'flex flex-col gap-3.5'
-                    : 'flex flex-col md:flex-row md:items-center md:justify-between gap-4'
-                }
-              >
-                <div className="min-w-0">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--hsk-red)]">
-                    {lang === 'en' ? 'Active Study Path' : 'Percorso Attivo'}
-                  </div>
-                  <h2 className="mt-0.5 text-xl sm:text-2xl font-extrabold text-[var(--ink)] tracking-tight">
-                    {state.level === 'hsk2'
-                      ? lang === 'en'
-                        ? 'HSK 2 · Elementary Mandarin'
-                        : 'HSK 2 · Livello Elementare'
-                      : lang === 'en'
-                      ? 'HSK 1 · Foundation Mandarin'
-                      : 'HSK 1 · Livello Base'}
-                  </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-[var(--muted)] tabular-nums">
-                    {lang === 'en'
-                      ? `5 simulations · ${levelSpec.totalQuestions} questions (${levelSpec.listenCount} audio + ${levelSpec.readCount} reading) · ${activeVocab.length} words · Pass ${levelSpec.passScore}/200`
-                      : `5 simulazioni · ${levelSpec.totalQuestions} quesiti (${levelSpec.listenCount} ascolto + ${levelSpec.readCount} lettura) · ${activeVocab.length} vocaboli · Soglia ${levelSpec.passScore}/200`}
-                  </p>
-                </div>
-
-                <div
-                  className={
-                    isMobileView
-                      ? 'grid grid-cols-1 gap-2 w-full'
-                      : 'flex flex-wrap items-center gap-2.5 shrink-0'
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      launchActivity('exam', {
-                        examTrack: canAccessTrack(
-                          isPro ? 'pro' : 'free',
-                          state.examTrack,
-                          waitlistUnlocked,
-                          state.level
-                        )
-                          ? state.examTrack
-                          : 'prova1',
-                        examSection: 'all',
-                      })
-                    }
-                    className={`rounded-xl bg-[var(--hsk-red)] text-white text-sm font-extrabold hover:bg-[var(--hsk-red-dark)] transition cursor-pointer shadow-xs ${
-                      isMobileView ? 'w-full min-h-[48px] px-4 py-3 text-center' : 'px-4 py-2.5'
-                    }`}
-                  >
-                    {dashboardStats.totalExamAnswered > 0
-                      ? lang === 'en'
-                        ? `Resume ${levelSpec.label} Exam →`
-                        : `Riprendi Esame ${levelSpec.label} →`
-                      : lang === 'en'
-                      ? `Start ${levelSpec.label} Test 1 →`
-                      : `Inizia Prova 1 ${levelSpec.label} →`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPlacementModalOpen(true)}
-                    className={`rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] text-xs sm:text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer ${
-                      isMobileView ? 'w-full min-h-[44px] px-3.5 py-2.5 text-center' : 'px-3.5 py-2.5'
-                    }`}
-                  >
-                    {lang === 'en' ? '2-Min Level Check' : 'Test di Livello (2 min)'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Readiness Progress Bar + Quiet Telemetry */}
-              <div className="mt-5 pt-4 border-t border-[var(--border)]/70">
-                <div className="flex items-center justify-between gap-3 text-xs font-extrabold">
-                  <span className="text-[var(--ink)]">
-                    {lang === 'en'
-                      ? `${levelSpec.label} Exam Readiness`
-                      : `Prontezza esame ${levelSpec.label}`}
-                  </span>
-                  <span className="text-[var(--slate-teal-dark)] tabular-nums">
-                    {readinessStats.readinessPct}%
-                  </span>
-                </div>
-                <div className="mt-1.5 h-2 w-full rounded-full bg-[var(--bg-sand)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${Math.max(readinessStats.readinessPct, 2)}%`,
-                      backgroundColor:
-                        readinessStats.readinessPct >= 60
-                          ? 'var(--forest-green)'
-                          : 'var(--slate-teal)',
-                    }}
-                  />
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-[var(--muted)] tabular-nums">
-                  <span>
-                    {lang === 'en'
-                      ? `Vocab mastered: ${readinessStats.vocabMasteredCount}/${readinessStats.vocabTotal} · Exam questions: ${dashboardStats.totalExamAnswered}/${dashboardStats.totalExamPossible} · Best score: ${dashboardStats.bestPts}/200`
-                      : `Vocaboli appresi: ${readinessStats.vocabMasteredCount}/${readinessStats.vocabTotal} · Quesiti svolti: ${dashboardStats.totalExamAnswered}/${dashboardStats.totalExamPossible} · Miglior punteggio: ${dashboardStats.bestPts}/200`}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-3 font-extrabold">
-                    {srsDueInfo.dueCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => launchActivity('flash')}
-                        className="text-[var(--slate-teal-dark)] hover:underline cursor-pointer"
-                      >
-                        {lang === 'en'
-                          ? `${srsDueInfo.dueCount} SRS cards due today →`
-                          : `${srsDueInfo.dueCount} carte SRS oggi →`}
-                      </button>
-                    )}
-                    {levelErrorIds.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => launchActivity('errors', { errorTrackFilter: 'all' })}
-                        className="text-[var(--hsk-red)] hover:underline cursor-pointer"
-                      >
-                        {lang === 'en'
-                          ? `Review ${levelErrorIds.length} mistakes →`
-                          : `Rivedi ${levelErrorIds.length} errori →`}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* ADAPTIVE DAILY STUDY PLAN (5 / 10 / 20 MIN) */}
-            <DailyStudyPlanCard
-              level={state.level}
-              lang={lang}
-              minutes={state.dailyPlanMinutes || 10}
-              completedLessonIds={state.completedLessonIds}
-              dueFlashCount={srsDueInfo.dueCount}
-              errorCount={levelErrorIds.length}
-              todayLog={ensureTodayLog(state.dailyActivityLog)}
-              isMobileView={isMobileView}
-              toneColors={state.toneColors}
-              diagnosticReport={dashboardDiagnosticReport}
-              focusedReviewCount={dashboardFocusedReviewCount}
-              onChangeMinutes={handleChangeDailyPlanMinutes}
-              onLaunchNextLesson={(lessonId) => openLessonsSection('lesson', lessonId)}
-              onLaunchListening={() => launchActivity('listening_gym')}
-              onLaunchDictation={() => launchActivity('dictation')}
-              onLaunchTraps={() => launchActivity('traps')}
-              onLaunchWriting={() => launchActivity('writing')}
-              onLaunchFlash={() => launchActivity('flash')}
-              onLaunchFocusedReview={() => launchFocusedReview()}
-            />
-
-            {/* DEDICATED LESSONS SECTION (FULL 15-LESSON COURSE FOR BOTH HSK 1 & HSK 2) */}
-            <section
-              className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
-                isMobileView ? 'p-4' : 'p-5 sm:p-6'
-              }`}
-            >
-              {(() => {
-                const levelLessons = getLessonsByLevel(state.level);
-                const levelModules = getLessonModulesByLevel(state.level);
-                const completedSet = new Set(state.completedLessonIds);
-                const completedCount = levelLessons.filter((l) => completedSet.has(l.id)).length;
-                const totalLessons = levelLessons.length;
-                const lessonsPct = Math.round((completedCount / Math.max(1, totalLessons)) * 100);
-                const nextLesson =
-                  levelLessons.find((l) => !completedSet.has(l.id)) || levelLessons[0];
-                return (
-                  <>
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--hsk-red)]">
-                          {lang === 'en'
-                            ? `Guided Course · ${levelSpec.label} Interactive Lessons`
-                            : `Corso Guidato · Sezione Lezioni ${levelSpec.label}`}
-                        </div>
-                        <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)] flex items-center gap-2">
-                          <BookOpen className="h-5 w-5 text-[var(--hsk-red)] shrink-0" />
-                          <span>
-                            {lang === 'en'
-                              ? `${levelSpec.label} Lessons · Rules, Audio & Dialogues`
-                              : `Lezioni ${levelSpec.label} · Regole, Audio e Dialoghi`}
-                          </span>
-                        </h3>
-                        <p className="mt-1 text-xs text-[var(--muted)]">
-                          {lang === 'en'
-                            ? '15 step-by-step lessons in 5 modules with visual grammar blocks, 2-voice dialogues, Tianzige character writing, and mini-quizzes.'
-                            : '15 lezioni progressive in 5 moduli con schemi grammaticali visivi, dialoghi a 2 voci, scrittura caratteri Tianzige e verifiche lampo.'}
-                        </p>
-                      </div>
-
-                      <div
-                        className={
-                          isMobileView
-                            ? 'grid grid-cols-1 gap-2 w-full'
-                            : 'flex flex-wrap items-center gap-2 shrink-0'
-                        }
-                      >
-                        <button
-                          type="button"
-                          onClick={() => openLessonsSection('lesson', nextLesson.id)}
-                          className={`rounded-xl bg-[var(--hsk-red)] text-white text-xs sm:text-sm font-extrabold hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap ${
-                            isMobileView ? 'w-full min-h-[44px] px-4 py-2.5' : 'px-4 py-2.5'
-                          }`}
-                        >
-                          {completedCount === 0
-                            ? lang === 'en'
-                              ? 'Start Lesson 1 →'
-                              : 'Inizia Lezione 1 →'
-                            : completedCount >= totalLessons
-                            ? lang === 'en'
-                              ? 'Review Course →'
-                              : 'Ripassa il Corso →'
-                            : lang === 'en'
-                            ? `Continue Lesson ${nextLesson.number} →`
-                            : `Continua Lezione ${nextLesson.number} →`}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openLessonsSection('map')}
-                          className={`rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] text-xs sm:text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap ${
-                            isMobileView ? 'w-full min-h-[42px] px-3.5 py-2' : 'px-3.5 py-2.5'
-                          }`}
-                        >
-                          {lang === 'en' ? 'All 15 Lessons' : 'Tutte le 15 Lezioni'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Progress + 5 Clickable Modules */}
-                    <div className="mt-4 pt-3.5 border-t border-[var(--border)]/70">
-                      <div className="flex items-center justify-between text-xs font-extrabold mb-1.5">
-                        <span className="text-[var(--muted)]">
-                          {lang === 'en' ? '5 Thematic Modules' : '5 Moduli Tematici'}
-                        </span>
-                        <span className="text-[var(--forest-green)] tabular-nums">
-                          {completedCount}/{totalLessons}{' '}
-                          {lang === 'en' ? 'completed' : 'completate'} ({lessonsPct}%)
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-sand)] overflow-hidden mb-3">
-                        <div
-                          className="h-full rounded-full bg-[var(--forest-green)] transition-all duration-300"
-                          style={{ width: `${Math.max(lessonsPct, 2)}%` }}
-                        />
-                      </div>
-
-                      <div
-                        className={`grid gap-2.5 ${
-                          isMobileView ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'
-                        }`}
-                      >
-                        {levelModules.map((mod) => {
-                          const doneInMod = mod.lessonIds.filter((id) =>
-                            completedSet.has(id)
-                          ).length;
-                          const targetId =
-                            mod.lessonIds.find((id) => !completedSet.has(id)) ||
-                            mod.lessonIds[0];
-                          const allDone = doneInMod === mod.lessonIds.length;
-                          return (
-                            <button
-                              key={mod.id}
-                              type="button"
-                              onClick={() => openLessonsSection('lesson', targetId)}
-                              className={`rounded-xl border p-3 text-left transition cursor-pointer flex flex-col justify-between gap-1.5 hover:shadow-xs ${
-                                allDone
-                                  ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/50'
-                                  : 'border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-white hover:border-[var(--hsk-red)]'
-                              }`}
-                            >
-                              <div>
-                                <div className="flex items-center justify-between text-[11px] font-extrabold tabular-nums">
-                                  <span className="text-[var(--hsk-red)]">
-                                    {lang === 'en' ? `Mod. ${mod.number}` : `Modulo ${mod.number}`}
-                                  </span>
-                                  <span
-                                    className={
-                                      allDone ? 'text-[var(--forest-green)]' : 'text-[var(--muted)]'
-                                    }
-                                  >
-                                    {doneInMod}/3 {allDone ? '✓' : ''}
-                                  </span>
-                                </div>
-                                <div className="mt-0.5 text-xs font-extrabold text-[var(--ink)] leading-snug">
-                                  {lang === 'en' ? mod.titleEn : mod.titleIt}
-                                </div>
-                              </div>
-                              <div className="text-[11px] font-bold text-[var(--slate-teal-dark)]">
-                                {lang === 'en'
-                                  ? `L${(mod.number - 1) * 3 + 1}–L${mod.number * 3} →`
-                                  : `Lez. ${(mod.number - 1) * 3 + 1}–${mod.number * 3} →`}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-            </section>
-
-            {/* NEW INTERACTIVE LABS: DICTATION, TRAP PAIRS & TIANZIGE WRITING */}
-            <section
-              className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
-                isMobileView ? 'p-4' : 'p-5 sm:p-6'
-              }`}
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
-                    {lang === 'en'
-                      ? `Interactive Skill Labs · ${levelSpec.label}`
-                      : `Laboratori Interattivi · ${levelSpec.label}`}
-                  </div>
-                  <h3 className="mt-0.5 text-lg font-extrabold text-[var(--ink)]">
-                    {lang === 'en'
-                      ? 'Dictation, Trap Pairs & Tianzige Writing'
-                      : 'Dettato Audio, Coppie Trappola & Scrittura Caratteri'}
-                  </h3>
-                </div>
-              </div>
-
-              <div
-                className={`grid gap-3 ${
-                  isMobileView ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-3'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => launchActivity('dictation')}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 p-4 text-left hover:bg-white hover:border-[var(--slate-teal)] transition cursor-pointer flex flex-col justify-between gap-2.5"
-                >
-                  <div>
-                    <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
-                      ✍️ {lang === 'en' ? '2 Modes · Pinyin ON/OFF' : '2 Modalità · Pinyin ON/OFF'}
-                    </div>
-                    <div className="mt-1 text-base font-extrabold text-[var(--ink)]">
-                      {lang === 'en' ? 'Audio Dictation' : 'Dettato Audio con Pinyin'}
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--muted)] m-0 leading-relaxed">
-                      {lang === 'en'
-                        ? 'Listen and rebuild sentences with clickable word tiles or test exact Pinyin & tone marks.'
-                        : 'Ascolta e ricomponi le frasi con tessere cliccabili oppure affronta la sfida su Pinyin e toni.'}
-                    </p>
-                  </div>
-                  <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
-                    {lang === 'en' ? 'Start Dictation →' : 'Avvia Dettato →'}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => launchActivity('traps')}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 p-4 text-left hover:bg-white hover:border-[var(--hsk-red)] transition cursor-pointer flex flex-col justify-between gap-2.5"
-                >
-                  <div>
-                    <div className="text-xs font-extrabold text-[var(--hsk-red)]">
-                      ⚖️ {lang === 'en' ? '12 Minimal Pairs + Ear Quiz' : '12 Coppie + Quiz Orecchio'}
-                    </div>
-                    <div className="mt-1 text-base font-extrabold text-[var(--ink)]">
-                      {lang === 'en' ? 'False Friends & Trap Pairs' : 'Falsi Amici & Coppie Trappola'}
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--muted)] m-0 leading-relaxed">
-                      {lang === 'en'
-                        ? 'Compare 买/卖, 哪儿/那儿, 就/才, 了/过 side by side with A/B audio and ear drills.'
-                        : 'Confronta audio A vs B su 买/卖, 哪儿/那儿, 就/才, 了/过 e allena l’orecchio sulle trappole tipiche.'}
-                    </p>
-                  </div>
-                  <div className="text-xs font-extrabold text-[var(--hsk-red)]">
-                    {lang === 'en' ? 'Open Trap Lab →' : 'Apri Coppie Trappola →'}
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => launchActivity('writing')}
-                  className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 p-4 text-left hover:bg-white hover:border-[var(--ink)] transition cursor-pointer flex flex-col justify-between gap-2.5"
-                >
-                  <div>
-                    <div className="text-xs font-extrabold text-[var(--ink)] tabular-nums">
-                      🖌️ {(state.practicedChars || []).length}{' '}
-                      {lang === 'en' ? 'chars practiced' : 'caratteri praticati'}
-                    </div>
-                    <div className="mt-1 text-base font-extrabold text-[var(--ink)]">
-                      {lang === 'en' ? 'Tianzige Writing Studio' : 'Scrittura Caratteri (Tianzige)'}
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--muted)] m-0 leading-relaxed">
-                      {lang === 'en'
-                        ? 'Animated stroke order, ghost tracing guide, and real stroke verification on traditional 田字格 paper.'
-                        : 'Griglia 田字格 con animazione ordine tratti, carattere fantasma ON/OFF e verifica guidata.'}
-                    </p>
-                  </div>
-                  <div className="text-xs font-extrabold text-[var(--ink)]">
-                    {lang === 'en' ? 'Open Writing Studio →' : 'Apri Laboratorio Scrittura →'}
-                  </div>
-                </button>
-              </div>
-            </section>
-
-            {/* NEW: PALESTRA SOLO ASCOLTO (60 ESERCIZI PER LIVELLO: FACILE / MEDIO / DIFFICILE) */}
-            <section
-              className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
-                isMobileView ? 'p-4' : 'p-5 sm:p-6'
-              }`}
-            >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
-                    {lang === 'en'
-                      ? `Dedicated Audio Lab · ${levelSpec.label}`
-                      : `Nuovo · Palestra Solo Ascolto ${levelSpec.label}`}
-                  </div>
-                  <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)]">
-                    🎧{' '}
-                    {lang === 'en'
-                      ? 'Listening Gym · 3 Difficulty Levels'
-                      : 'Allenamento Solo Ascolto · 3 Livelli di Difficoltà'}
-                  </h3>
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    {lang === 'en'
-                      ? `${listeningGymStats.totalPossibleAll} listening drills per HSK level (90 Easy, 50 Medium, 25 Hard) across all 4 official exam formats (L1–L4), playable in 10, 20, or full-set sessions.`
-                      : `${listeningGymStats.totalPossibleAll} esercizi di ascolto per livello (90 Facili, 50 Medi, 25 Difficili) in tutti e 4 i formati d’esame (L1–L4), in sessioni da 10, 20 o set completo.`}
-                  </p>
-                </div>
-                <span className="text-xs font-extrabold text-[var(--slate-teal-dark)] tabular-nums">
-                  {listeningGymStats.totalAnsweredAll}/{listeningGymStats.totalPossibleAll}{' '}
-                  {lang === 'en' ? 'completed' : 'svolti'}
-                </span>
-              </div>
-
-              <div
-                className={`mt-4 grid gap-3 ${
-                  isMobileView ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-3'
-                }`}
-              >
-                {listeningGymStats.perDifficulty.map((tier) => (
-                  <button
-                    key={tier.key}
-                    type="button"
-                    onClick={() =>
-                      launchActivity('listening_gym', {
-                        listeningDifficulty: tier.key,
-                        listeningSubPart: 'all',
-                      })
-                    }
-                    className="rounded-xl border p-3.5 text-left transition hover:shadow-sm cursor-pointer flex flex-col justify-between gap-2"
-                    style={{
-                      backgroundColor: tier.accentBg,
-                      borderColor: tier.accentBorder,
-                    }}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="text-sm font-extrabold"
-                          style={{ color: tier.badgeColor }}
-                        >
-                          {tier.key === 'easy'
-                            ? '🟢'
-                            : tier.key === 'medium'
-                            ? '🟡'
-                            : '🔴'}{' '}
-                          {lang === 'en' ? tier.labelEn : tier.labelIt}
-                        </span>
-                        <span className="text-[11px] font-extrabold text-[var(--ink)] tabular-nums">
-                          {tier.speedLabel}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-[var(--ink)]/80 leading-snug">
-                        {lang === 'en' ? tier.shortDescEn : tier.shortDescIt}
-                      </p>
-                    </div>
-                    <div className="pt-2 border-t border-black/10 flex items-center justify-between text-xs font-extrabold tabular-nums">
-                      <span className="text-[var(--ink)]">
-                        {tier.answeredCount}/{tier.total}{' '}
-                        {lang === 'en' ? 'done' : 'svolti'}
-                        {tier.answeredCount > 0 ? ` · ${tier.accuracyPct}%` : ''}
-                      </span>
-                      <span style={{ color: tier.badgeColor }}>
-                        {lang === 'en' ? 'Start →' : 'Inizia →'}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* TWO DOMINANT PILLAR CARDS */}
-            <div
-              className={
-                isMobileView
-                  ? 'grid grid-cols-1 gap-3.5'
-                  : 'grid grid-cols-1 lg:grid-cols-2 items-stretch gap-5'
+          <EditorialHub
+            activeTab={activeTab}
+            level={state.level}
+            lang={lang}
+            isMobileView={isMobileView}
+            toneColors={state.toneColors}
+            readinessPct={readinessStats.readinessPct}
+            learnedVocab={readinessStats.vocabMasteredCount}
+            vocabTotal={readinessStats.vocabTotal}
+            examDone={dashboardStats.totalExamAnswered}
+            examTotal={dashboardStats.totalExamPossible}
+            bestScore={dashboardStats.bestPts}
+            maxScore={levelSpec.maxScore}
+            passScore={levelSpec.passScore}
+            errorCount={levelErrorIds.length}
+            dueFlashCount={srsDueInfo.dueCount}
+            completedLessonIds={state.completedLessonIds}
+            activeTrack={state.examTrack}
+            trackSummaries={hubTrackSummaries}
+            dailyPlanMinutes={state.dailyPlanMinutes ?? 10}
+            todayLog={todayActivityLog}
+            diagnosticReport={dashboardDiagnosticReport}
+            focusedReviewCount={dashboardFocusedReviewCount}
+            onChangeDailyPlanMinutes={handleChangeDailyPlanMinutes}
+            onResumeExam={() =>
+              launchActivity('exam', {
+                examTrack: state.examTrack,
+                examSection: 'all',
+              })
+            }
+            onOpenPlacement={() => setPlacementModalOpen(true)}
+            onOpenGrammar={() => setGrammarModalOpen(true)}
+            onOpenExamReport={(track) => {
+              if (track) {
+                setState((prev) => ({ ...prev, examTrack: track }));
               }
-            >
-              {/* PILLAR 1: SIMULAZIONE ESAME */}
-              <section
-                className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs flex flex-col justify-between ${
-                  isMobileView ? 'p-4' : 'p-5 sm:p-6'
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--hsk-red)]">
-                        {lang === 'en' ? 'Pillar 1 · Exam Simulator' : 'Pilastro 1 · Simulazione'}
-                      </div>
-                      <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)]">
-                        {lang === 'en'
-                          ? `${levelSpec.label} Exam Simulations`
-                          : `Simulazione Esame ${levelSpec.label}`}
-                      </h3>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        {lang === 'en'
-                          ? `2x listening audio, real ${levelSpec.fullMinutes}-min countdown & diagnostic score report.`
-                          : `Ascolto 2x stile esame, timer reale (${levelSpec.fullMinutes} min) e report diagnostico.`}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Primary Full Exam CTA + 2 Section Triggers */}
-                  <div className="mt-4 flex flex-col gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('exam', { examSection: 'all' })}
-                      className="w-full flex items-center justify-between gap-3 rounded-xl bg-[var(--hsk-red)] px-4 py-3.5 text-left text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
-                    >
-                      <div>
-                        <div className="text-sm font-extrabold">
-                          {lang === 'en'
-                            ? `Full ${levelSpec.label} Simulation`
-                            : `Esame Completo ${levelSpec.label}`}
-                        </div>
-                        <div className="text-[11px] text-white/85 tabular-nums">
-                          {lang === 'en'
-                            ? `${levelSpec.totalQuestions} questions · ${levelSpec.fullMinutes} min · Scaled /200`
-                            : `${levelSpec.totalQuestions} quesiti · ${levelSpec.fullMinutes} min · Punteggio /200`}
-                        </div>
-                      </div>
-                      <span className="text-sm font-extrabold">→</span>
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => launchActivity('exam', { examSection: 'listen' })}
-                        className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-3.5 py-3 text-left hover:border-[var(--slate-teal)] hover:bg-[var(--slate-teal-light)]/50 transition cursor-pointer"
-                      >
-                        <div className="text-xs font-extrabold text-[var(--ink)]">
-                          🎧 {lang === 'en' ? 'Listening Only' : 'Solo Ascolto'}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
-                          Q1–{levelSpec.listenCount} · {levelSpec.listenMinutes} min
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => launchActivity('exam', { examSection: 'read' })}
-                        className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-3.5 py-3 text-left hover:border-[var(--gold)] hover:bg-[var(--gold-light)]/60 transition cursor-pointer"
-                      >
-                        <div className="text-xs font-extrabold text-[var(--ink)]">
-                          📖 {lang === 'en' ? 'Reading Only' : 'Solo Lettura'}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
-                          Q{levelSpec.listenCount + 1}–{levelSpec.totalQuestions} ·{' '}
-                          {levelSpec.readMinutes} min
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Clean Hairline-Separated 5-Test List */}
-                  <div className="mt-5 pt-3 border-t border-[var(--border)]/80">
-                    <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] mb-1">
-                      <span>
-                        {lang === 'en' ? '5 Original Tests' : 'Le 5 Simulazioni Originali'}
-                      </span>
-                      <span
-                        className={
-                          IS_FREE_OPEN_MODE || state.level === 'hsk1' || isPro || waitlistUnlocked
-                            ? 'text-[var(--forest-green)]'
-                            : ''
-                        }
-                      >
-                        {IS_FREE_OPEN_MODE
-                          ? lang === 'en'
-                            ? 'All 5 Tests Open ✓'
-                            : 'Tutte e 5 Aperte ✓'
-                          : state.level === 'hsk1'
-                          ? lang === 'en'
-                            ? 'All 5 Tests Free ✓'
-                            : 'Tutte e 5 Gratis ✓'
-                          : isPro || waitlistUnlocked
-                          ? lang === 'en'
-                            ? 'All 5 Tests Open ✓'
-                            : 'Tutte e 5 Aperte ✓'
-                          : IS_WAITLIST_LAUNCH
-                          ? lang === 'en'
-                            ? 'Test 1 Open · 2–5 Free via Email'
-                            : 'Prova 1 Aperta · 2–5 Gratis con Email'
-                          : lang === 'en'
-                          ? 'Test 1 Free · 2–5 Pro'
-                          : 'Prova 1 Free · 2–5 Pro'}
-                      </span>
-                    </div>
-                    <div className="divide-y divide-[var(--border)]/70">
-                      {dashboardStats.perTrack.map((tr) => {
-                        const unlocked = canAccessTrack(
-                          isPro ? 'pro' : 'free',
-                          tr.key,
-                          waitlistUnlocked,
-                          state.level
-                        );
-                        const trackLoc = getTrackInfo(lang, tr.key);
-                        return (
-                          <div
-                            key={tr.key}
-                            className={`py-2.5 flex ${
-                              isMobileView
-                                ? 'flex-col gap-2'
-                                : 'items-center justify-between gap-2'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm font-extrabold text-[var(--ink)]">
-                                  {trackLoc.short}
-                                </span>
-                                {!IS_FREE_OPEN_MODE && (
-                                  <span
-                                    className={`text-[11px] font-extrabold ${
-                                      state.level === 'hsk1' ||
-                                      tr.key === 'prova1' ||
-                                      (unlocked && !isPro)
-                                        ? 'text-[var(--forest-green)]'
-                                        : unlocked
-                                        ? 'text-[var(--gold)]'
-                                        : IS_WAITLIST_LAUNCH
-                                        ? 'text-[var(--slate-teal-dark)]'
-                                        : 'text-[var(--muted)]'
-                                    }`}
-                                  >
-                                    {state.level === 'hsk1' || tr.key === 'prova1'
-                                      ? 'Free'
-                                      : isPro
-                                      ? 'Pro'
-                                      : unlocked
-                                      ? lang === 'en'
-                                        ? 'Free ✓'
-                                        : 'Gratis ✓'
-                                      : IS_WAITLIST_LAUNCH
-                                      ? lang === 'en'
-                                        ? '✉️ Free w/ Email'
-                                        : '✉️ Gratis (Email)'
-                                      : '🔒 Pro'}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[11px] text-[var(--muted)] tabular-nums">
-                                {tr.answeredCount}/{tr.totalCount}{' '}
-                                {lang === 'en' ? 'done' : 'svolti'} ·{' '}
-                                <strong className="text-[var(--ink)]">{tr.pts}/200 pt</strong>
-                              </div>
-                            </div>
-                            <div
-                              className={
-                                isMobileView
-                                  ? 'grid grid-cols-3 gap-2 w-full'
-                                  : 'flex items-center gap-1.5 shrink-0'
-                              }
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  launchActivity('exam', {
-                                    examTrack: tr.key,
-                                    examSection: 'listen',
-                                  })
-                                }
-                                className={`rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] text-[11px] font-extrabold text-[var(--ink)] hover:border-[var(--slate-teal)] hover:text-[var(--slate-teal-dark)] transition cursor-pointer ${
-                                  isMobileView ? 'min-h-[40px] px-2 py-2 text-center' : 'px-2.5 py-1.5'
-                                }`}
-                              >
-                                {unlocked ? 'Audio' : IS_WAITLIST_LAUNCH ? 'Audio' : '🔒 Audio'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  launchActivity('exam', {
-                                    examTrack: tr.key,
-                                    examSection: 'read',
-                                  })
-                                }
-                                className={`rounded-lg border border-[var(--border)] bg-[var(--bg-cream)] text-[11px] font-extrabold text-[var(--ink)] hover:border-[var(--slate-teal)] hover:text-[var(--slate-teal-dark)] transition cursor-pointer ${
-                                  isMobileView ? 'min-h-[40px] px-2 py-2 text-center' : 'px-2.5 py-1.5'
-                                }`}
-                              >
-                                {unlocked ? 'Read' : IS_WAITLIST_LAUNCH ? 'Read' : '🔒 Read'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  launchActivity('exam', {
-                                    examTrack: tr.key,
-                                    examSection: 'all',
-                                  })
-                                }
-                                className={`rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                                  isMobileView ? 'min-h-[40px] px-2 py-2 text-center' : 'px-2.5 py-1.5'
-                                } ${
-                                  unlocked
-                                    ? 'bg-[var(--ink)] text-white hover:bg-[#30353C]'
-                                    : 'border border-[var(--border)] bg-white text-[var(--slate-teal-dark)] hover:border-[var(--hsk-red)] hover:text-[var(--hsk-red)]'
-                                }`}
-                              >
-                                {unlocked
-                                  ? ui.miniAll
-                                  : IS_WAITLIST_LAUNCH
-                                  ? `✉️ ${ui.miniAll}`
-                                  : `🔒 ${ui.miniAll}`}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* PILLAR 2: ESERCIZI & ALLENAMENTO */}
-              <section
-                className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs flex flex-col justify-between ${
-                  isMobileView ? 'p-4' : 'p-5 sm:p-6'
-                }`}
-              >
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
-                    {lang === 'en' ? 'Pillar 2 · Practice & Drills' : 'Pilastro 2 · Allenamento'}
-                  </div>
-                  <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)]">
-                    {lang === 'en'
-                      ? `${levelSpec.label} Exercises & Vocabulary`
-                      : `Esercizi e Lessico ${levelSpec.label}`}
-                  </h3>
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    {lang === 'en'
-                      ? 'Focused drills on vocabulary, word order, spaced repetition, and grammar traps.'
-                      : 'Allenamento mirato su lessico, ordine della frase, flashcard SRS e regole grammaticali.'}
-                  </p>
-
-                  {/* Clean Hairline-Divided Interactive Rows */}
-                  <div className="mt-4 divide-y divide-[var(--border)]/70 border-t border-[var(--border)]/70">
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('quiz')}
-                      className="w-full py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-cream)] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg shrink-0">🎯</span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[var(--ink)]">
-                            {ui.vocabTitle}
-                          </div>
-                          <div className="text-xs text-[var(--muted)] tabular-nums">
-                            {lang === 'en'
-                              ? `9 categories · ${activeVocab.length} ${levelSpec.label} words with audio`
-                              : `9 categorie · ${activeVocab.length} vocaboli ${levelSpec.label} con audio`}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-extrabold text-[var(--slate-teal-dark)] shrink-0">
-                        {lang === 'en' ? 'Open →' : 'Apri →'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('sentence')}
-                      className="w-full py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-cream)] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg shrink-0">🧩</span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[var(--ink)]">
-                            {ui.sentenceTitle}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {lang === 'en'
-                              ? 'Subject + Time + Place + Verb word order with distractor traps'
-                              : 'Ordine Soggetto + Tempo + Luogo + Verbo con parole-trappola'}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-extrabold text-[var(--slate-teal-dark)] shrink-0">
-                        {lang === 'en' ? 'Open →' : 'Apri →'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('flash')}
-                      className="w-full py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-cream)] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg shrink-0">🗂️</span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[var(--ink)]">
-                            {ui.flashTitle}
-                          </div>
-                          <div className="text-xs text-[var(--muted)] tabular-nums">
-                            {lang === 'en'
-                              ? `${srsDueInfo.dueCount} cards due today · Spaced repetition (SM-2)`
-                              : `${srsDueInfo.dueCount} carte in scadenza oggi · Algoritmo SRS`}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-extrabold text-[var(--forest-green)] shrink-0">
-                        {lang === 'en' ? 'Review →' : 'Ripassa →'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setGrammarModalOpen(true)}
-                      className="w-full py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-cream)] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg shrink-0">📘</span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[var(--ink)]">
-                            {lang === 'en'
-                              ? `${levelSpec.label} Golden Grammar Rules`
-                              : `Regole d’Oro ${levelSpec.label}`}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {state.level === 'hsk2'
-                              ? lang === 'en'
-                                ? '比, 过/着, 得, 正在…呢, 因为…所以…, 虽然…但是…, 就/才'
-                                : '比, 过/着, 得, 正在…呢, 因为…所以…, 虽然…但是…, 就/才'
-                              : lang === 'en'
-                              ? 'Word order, 不 vs 没, 两 vs 二, 的/吗/呢 & exam traps'
-                              : 'Ordine frase, 不 vs 没, 两 vs 二, 的/吗/呢 e trappole d’esame'}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-extrabold text-[var(--gold)] shrink-0">
-                        {lang === 'en' ? 'Read →' : 'Leggi →'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('errors', { errorTrackFilter: 'all' })}
-                      className="w-full py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-cream)] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg shrink-0">🔁</span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[var(--ink)]">
-                            {ui.errorsTitle}
-                          </div>
-                          <div className="text-xs text-[var(--muted)] tabular-nums">
-                            {lang === 'en'
-                              ? `${levelErrorIds.length} saved mistakes in ${levelSpec.label}`
-                              : `${levelErrorIds.length} errori salvati in ${levelSpec.label}`}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-xs font-extrabold shrink-0 ${
-                          levelErrorIds.length > 0
-                            ? 'text-[var(--hsk-red)]'
-                            : 'text-[var(--forest-green)]'
-                        }`}
-                      >
-                        {levelErrorIds.length > 0
-                          ? lang === 'en'
-                            ? 'Fix →'
-                            : 'Correggi →'
-                          : '0 ✓'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('pronunciation')}
-                      className="w-full py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-cream)] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg shrink-0">🎤</span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[var(--ink)]">
-                            {ui.pronTitle}
-                          </div>
-                          <div className="text-xs text-[var(--muted)]">
-                            {lang === 'en'
-                              ? 'Mandarin speech recognition (zh-CN) & accuracy feedback'
-                              : 'Riconoscimento vocale mandarino (zh-CN) con feedback'}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-xs font-extrabold shrink-0 ${
-                          IS_FREE_OPEN_MODE ? 'text-[var(--slate-teal-dark)]' : 'text-[var(--muted)]'
-                        }`}
-                      >
-                        {IS_FREE_OPEN_MODE
-                          ? lang === 'en'
-                            ? 'Open →'
-                            : 'Apri →'
-                          : isPro
-                          ? 'PRO →'
-                          : '🔒 Pro'}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('challenge')}
-                      className="w-full py-3.5 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-cream)] transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-lg shrink-0">⚡</span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-[var(--ink)]">
-                            {lang === 'en' ? '5-Minute Daily Challenge' : 'Sfida Rapida 5 Minuti'}
-                          </div>
-                          <div className="text-xs text-[var(--muted)] tabular-nums">
-                            {lang === 'en'
-                              ? `10 adaptive items · Daily streak: ${state.dailyChallenge.dailyStreak}d${
-                                  todayChallengeDone ? ' · Done today ✓' : ''
-                                }`
-                              : `10 esercizi adattivi · Serie giornaliera: ${state.dailyChallenge.dailyStreak}g${
-                                  todayChallengeDone ? ' · Completata ✓' : ''
-                                }`}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`text-xs font-extrabold shrink-0 ${
-                          IS_FREE_OPEN_MODE ? 'text-[var(--hsk-red)]' : 'text-[var(--muted)]'
-                        }`}
-                      >
-                        {IS_FREE_OPEN_MODE
-                          ? lang === 'en'
-                            ? 'Start →'
-                            : 'Inizia →'
-                          : isPro
-                          ? 'PRO →'
-                          : '🔒 Pro'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </div>
-          </div>
+              setReportModalOpen(true);
+            }}
+            onStartExam={(track, section) =>
+              launchActivity('exam', {
+                examTrack: track,
+                examSection: section,
+              })
+            }
+            onLaunchNextLesson={(lessonId) => openLessonsSection('lesson', lessonId)}
+            onOpenLessonsHub={() => openLessonsSection('map')}
+            onOpenListeningGym={() => launchActivity('listening_gym')}
+            onOpenDictation={() => launchActivity('dictation')}
+            onOpenTraps={() => launchActivity('traps')}
+            onOpenWriting={() => launchActivity('writing')}
+            onOpenVocabQuiz={() => launchActivity('quiz')}
+            onOpenSentenceBuilder={() => launchActivity('sentence')}
+            onOpenSpeaking={() => launchActivity('pronunciation')}
+            onOpenQuickChallenge={() => launchActivity('challenge')}
+            onOpenErrors={() => launchActivity('errors', { errorTrackFilter: 'all' })}
+            onOpenFlashcards={() => launchActivity('flash')}
+            onLaunchFocusedReview={() => launchFocusedReview()}
+            onNavigateTab={navigateDashboardTab}
+          />
         ) : state.mode === 'lessons' ? (
           <LessonsView
             level={state.level}
@@ -4121,11 +2945,12 @@ export default function App() {
              2. TRAINING & EXAM SIMULATOR VIEW
              ================================================================== */
           <div className="flex flex-col gap-[14px]">
-            {/* SUB-NAV BAR (desktop only — on mobile it lives cleanly inside the top dropdown bar) */}
-            {!isMobileView && (
-              <section className="panel">
-                <div className="subnav-bar">
+            {/* COMPACT TRAINING TOOLBAR: BACK + MODE SWITCHES + STUDY TOGGLES */}
+            <section className="panel">
+              {!isMobileView && (
+                <div className="subnav-bar pb-2.5 mb-2.5 border-b border-[var(--border)]">
                   <button type="button" onClick={openDashboard} className="btn-back-dash">
+                    <ArrowLeft size={14} strokeWidth={1.6} />
                     <span>{ui.backToDash}</span>
                   </button>
 
@@ -4137,7 +2962,7 @@ export default function App() {
                         state.mode === 'listening_gym' ? 'active-teal' : ''
                       }`}
                     >
-                      🎧 {lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'}
+                      {lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'}
                     </button>
                     <button
                       type="button"
@@ -4157,6 +2982,17 @@ export default function App() {
                     >
                       {ui.navRead}
                     </button>
+                    {levelSpec.writeCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => launchActivity('exam', { examSection: 'write' })}
+                        className={`qswitch-btn ${
+                          state.mode === 'exam' && state.examSection === 'write' ? 'active' : ''
+                        }`}
+                      >
+                        {ui.writingLabel}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => launchActivity('exam', { examSection: 'all' })}
@@ -4189,40 +3025,17 @@ export default function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => launchActivity('dictation')}
-                      className="qswitch-btn"
-                    >
-                      ✍️ {lang === 'en' ? 'Dictation' : 'Dettato'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('traps')}
-                      className="qswitch-btn"
-                    >
-                      ⚖️ {lang === 'en' ? 'Trap Pairs' : 'Coppie Trappola'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => launchActivity('writing')}
-                      className="qswitch-btn"
-                    >
-                      🖌️ {lang === 'en' ? 'Writing' : 'Scrittura'}
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => launchActivity('pronunciation')}
                       className={`qswitch-btn ${state.mode === 'pronunciation' ? 'active-teal' : ''}`}
                     >
-                      {IS_FREE_OPEN_MODE || isPro ? `🎤 ${ui.navPron}` : `🔒 ${ui.navPron}`}
+                      {ui.navPron}
                     </button>
                     <button
                       type="button"
                       onClick={() => launchActivity('challenge')}
                       className={`qswitch-btn ${state.mode === 'challenge' ? 'active' : ''}`}
                     >
-                      {IS_FREE_OPEN_MODE || isPro
-                        ? `⚡ ${ui.navChallenge}`
-                        : `🔒 ${ui.navChallenge}`}
+                      {ui.navChallenge}
                     </button>
                     <button
                       type="button"
@@ -4233,8 +3046,85 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-              </section>
-            )}
+              )}
+
+              {/* STUDY TOGGLES STRIP (Pinyin, Blind Mode, Tone Colors, Speed, Auto-audio) */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({ ...prev, showPinyin: !prev.showPinyin }))
+                    }
+                    className={`toggle-btn ${state.showPinyin ? 'active-teal' : ''}`}
+                    style={{ padding: '4px 9px', fontSize: '0.75rem' }}
+                  >
+                    <span>Pinyin: {state.showPinyin ? 'ON' : 'OFF'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({ ...prev, blindMode: !prev.blindMode }))
+                    }
+                    className={`toggle-btn ${state.blindMode ? 'active-gold' : ''}`}
+                    style={{ padding: '4px 9px', fontSize: '0.75rem' }}
+                  >
+                    <span>
+                      {lang === 'en' ? 'Blind' : 'Cieca'}: {state.blindMode ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({ ...prev, toneColors: !prev.toneColors }))
+                    }
+                    className={`toggle-btn ${state.toneColors ? 'active-teal' : ''}`}
+                    style={{ padding: '4px 9px', fontSize: '0.75rem' }}
+                  >
+                    <span>
+                      {lang === 'en' ? 'Tones' : 'Toni'}: {state.toneColors ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleAutoAudio}
+                    className={`toggle-btn ${state.autoAudio ? 'active-green' : ''}`}
+                    style={{ padding: '4px 9px', fontSize: '0.75rem' }}
+                  >
+                    <Volume2 size={13} strokeWidth={1.6} />
+                    <span>Auto: {state.autoAudio ? 'ON' : 'OFF'}</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label={lang === 'en' ? 'Audio speed' : 'Velocità audio'}
+                    className="inline-flex items-center rounded border border-[var(--border)] bg-[var(--paper)] p-0.5"
+                  >
+                    {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => setAudioSpeed(spd)}
+                        className={`px-2 py-0.5 rounded-[3px] text-[12px] font-semibold tabular-nums cursor-pointer transition ${
+                          state.audioSpeed === spd
+                            ? 'bg-[var(--ink)] text-[var(--paper)]'
+                            : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                        }`}
+                      >
+                        {spd === 1 ? '1.0x' : `${spd}x`}
+                      </button>
+                    ))}
+                  </div>
+                  {state.mode === 'exam' && (
+                    <span className="text-[12px] font-semibold text-[var(--ink)] tabular-nums">
+                      {formatTime(timerSeconds)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
 
             {/* FILTER & EXAM CONTROL PANEL */}
             {state.mode !== 'errors' && state.mode !== 'challenge' && (
@@ -4246,11 +3136,9 @@ export default function App() {
                     className="mobile-filter-summary-btn"
                   >
                     <div className="min-w-0 text-left">
-                      <div className="text-xs font-extrabold text-[var(--ink)] truncate">
+                      <div className="text-[13px] font-semibold text-[var(--ink)] truncate">
                         {state.mode === 'listening_gym'
-                          ? `🎧 ${
-                              lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'
-                            } · ${
+                          ? `${lang === 'en' ? 'Listening Gym' : 'Palestra Ascolto'} · ${
                               lang === 'en'
                                 ? LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelEn
                                 : LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelIt
@@ -4263,15 +3151,15 @@ export default function App() {
                             )}`
                           : `${getCategoryLabelLocalized(lang, state.category)}`}
                       </div>
-                      <div className="text-[11px] font-bold text-[var(--muted)] tabular-nums">
+                      <div className="text-[12px] font-medium text-[var(--muted)] tabular-nums">
                         {state.mode === 'listening_gym'
                           ? `${listeningGymStats.answeredInSession}/${listeningGymStats.sessionQuestions.length} · ${listeningGymStats.accuracyInSession}%`
                           : state.mode === 'exam'
-                          ? `${trackScoreboard.answeredInTrack}/${levelSpec.totalQuestions} · ${trackScoreboard.totalPts}/200 pt`
+                          ? `${trackScoreboard.answeredInTrack}/${levelSpec.totalQuestions} · ${trackScoreboard.totalPts}/${levelSpec.maxScore} pt`
                           : `${currentPool.length} ${lang === 'en' ? 'items' : 'elementi'}`}
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--slate-teal-dark)] shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--hsk-red)] shrink-0">
                       <span>
                         {mobileFiltersOpen
                           ? lang === 'en'
@@ -4280,10 +3168,10 @@ export default function App() {
                           : state.mode === 'listening_gym'
                           ? lang === 'en'
                             ? 'Levels & Grid'
-                            : 'Livelli & Griglia'
+                            : 'Livelli e Griglia'
                           : lang === 'en'
                           ? 'Tests & Grid'
-                          : 'Prove & Griglia'}
+                          : 'Prove e Griglia'}
                       </span>
                       {mobileFiltersOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                     </span>
@@ -4296,17 +3184,17 @@ export default function App() {
                     <div className="filter-header">
                       <span>
                         {lang === 'en'
-                          ? `🎧 ${levelSpec.label} Listening Gym — Choose Difficulty`
-                          : `🎧 Palestra Solo Ascolto ${levelSpec.label} — Scegli Difficoltà`}
+                          ? `${levelSpec.label} Listening Gym — Choose Difficulty`
+                          : `Palestra Ascolto ${levelSpec.label} — Scegli Difficoltà`}
                       </span>
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
                           onClick={() => setListeningGymSummaryOpen((prev) => !prev)}
                           className="toggle-btn active-teal"
-                          style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                          style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                         >
-                          <span>📊</span>
+                          <BarChart3 size={13} strokeWidth={1.6} />
                           <span>
                             {listeningGymSummaryOpen
                               ? lang === 'en'
@@ -4360,11 +3248,6 @@ export default function App() {
                           }`}
                         >
                           <span>
-                            {tier.key === 'easy'
-                              ? '🟢'
-                              : tier.key === 'medium'
-                              ? '🟡'
-                              : '🔴'}{' '}
                             {lang === 'en' ? tier.labelEn : tier.labelIt} ({tier.speedLabel})
                           </span>
                           <span className="pill-num">
@@ -4379,13 +3262,13 @@ export default function App() {
                       style={{
                         marginTop: '10px',
                         paddingTop: '10px',
-                        borderTop: '1px dashed var(--border)',
+                        borderTop: '1px solid var(--border)',
                       }}
                     >
                       <span>
                         {lang === 'en'
-                          ? 'Session Length & Official Exam Format (L1–L4)'
-                          : 'Sessione di Allenamento e Formato d’Esame (L1–L4)'}
+                          ? 'Session Length & Exam Format (Parts 1–4)'
+                          : 'Lunghezza sessione e formato esame (Parti 1–4)'}
                       </span>
                       {listeningSessionSize !== 'all' &&
                         activeListeningFilteredPool.length > listeningSessionSize && (
@@ -4393,9 +3276,9 @@ export default function App() {
                             type="button"
                             onClick={() => startFreshListeningSession(listeningSessionSize, true)}
                             className="toggle-btn"
-                            style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                            style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                           >
-                            <span>↻</span>
+                            <RotateCcw size={13} strokeWidth={1.6} />
                             <span>
                               {lang === 'en' ? 'New Session' : 'Nuova Sessione'}
                             </span>
@@ -4488,7 +3371,7 @@ export default function App() {
                       <div className="score-summary-bar">
                         <div className="score-chips">
                           <span className="s-chip">
-                            🎧 {lang === 'en' ? 'Session' : 'Sessione'}:{' '}
+                            {lang === 'en' ? 'Session' : 'Sessione'}:{' '}
                             {listeningGymStats.answeredInSession} /{' '}
                             {listeningGymStats.sessionQuestions.length}
                           </span>
@@ -4501,18 +3384,18 @@ export default function App() {
                                 : ''
                             }`}
                           >
-                            ✓ {lang === 'en' ? 'Accuracy' : 'Precisione'}:{' '}
+                            {lang === 'en' ? 'Accuracy' : 'Precisione'}:{' '}
                             {listeningGymStats.correctInSession}/
                             {listeningGymStats.answeredInSession} (
                             {listeningGymStats.accuracyInSession}%)
                           </span>
                           <span className="s-chip">
-                            📚 {lang === 'en' ? 'Tier total' : 'Totale fascia'}:{' '}
+                            {lang === 'en' ? 'Tier total' : 'Totale fascia'}:{' '}
                             {listeningGymStats.answeredInSet}/
                             {listeningGymStats.activeSetQuestions.length}
                           </span>
                         </div>
-                        <span className="text-[11px] font-bold text-[var(--muted)]">
+                        <span className="text-[12px] font-medium text-[var(--muted)]">
                           {ui.jumpPrompt}
                         </span>
                       </div>
@@ -4556,7 +3439,41 @@ export default function App() {
                   <div className={isMobileView ? 'mt-3 pt-3 border-t border-[var(--border)]/70' : ''}>
                     <div className="filter-header">
                       <span>{ui.selectTestHeader}</span>
-                      <div className="flex items-center gap-3 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stopAudio(() => setIsSpeaking2x(false));
+                            setIsResolved(false);
+                            setFeedback(null);
+                            setState((prev) => ({
+                              ...prev,
+                              examDeferredGrading: prev.examDeferredGrading === false ? true : false,
+                            }));
+                          }}
+                          className={`toggle-btn ${isExamDeferred ? 'active-teal' : ''}`}
+                          style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                          title={
+                            lang === 'en'
+                              ? 'Toggle between Authentic Exam Mode (results grouped 5-by-5 at the end) and Study Mode (instant feedback)'
+                              : 'Passa tra Esame Reale (risultati alla fine di 5 in 5) e Modalità Studio (feedback immediato)'
+                          }
+                        >
+                          {isExamDeferred ? (
+                            <FileCheck2 size={13} strokeWidth={1.6} />
+                          ) : (
+                            <BookOpen size={13} strokeWidth={1.6} />
+                          )}
+                          <span>
+                            {isExamDeferred
+                              ? lang === 'en'
+                                ? 'Real Exam'
+                                : 'Esame Reale'
+                              : lang === 'en'
+                              ? 'Study Mode'
+                              : 'Modalità Studio'}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -4574,18 +3491,20 @@ export default function App() {
                             setReportModalOpen(true);
                           }}
                           className="toggle-btn active-teal"
-                          style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                          style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                         >
-                          <span>📊</span>
-                          <span>{ui.reportBtn}</span>
+                          <BarChart3 size={13} strokeWidth={1.6} />
+                          <span>
+                            {lang === 'en' ? '5-by-5 Results' : 'Risultati 5 in 5'}
+                          </span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setTimerRunning((prev) => !prev)}
                           className={`toggle-btn ${timerRunning ? 'active-gold' : ''}`}
-                          style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                          style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                         >
-                          <span>⏱️</span>
+                          <Timer size={13} strokeWidth={1.6} />
                           <span>
                             {timerSeconds === 0
                               ? ui.timeUp
@@ -4666,7 +3585,7 @@ export default function App() {
                     </div>
 
                     <div className="pill-row mb-2">
-                      {EXAM_SECTIONS.map((sec) => (
+                      {getExamSectionsForLevel(state.level).map((sec) => (
                         <button
                           key={sec.key}
                           type="button"
@@ -4690,7 +3609,7 @@ export default function App() {
                     </div>
 
                     <div className="pill-row">
-                      {(EXAM_SUBPARTS[state.examSection] || []).map((sp) => (
+                      {getExamSubPartsForLevel(state.level, state.examSection).map((sp) => (
                         <button
                           key={sp.key}
                           type="button"
@@ -4709,40 +3628,115 @@ export default function App() {
 
                     {/* SCOREBOARD & QUESTION NAVIGATOR */}
                     <div className="exam-dashboard">
-                      <div className="score-summary-bar">
-                        <div className="score-chips">
-                          <span className="s-chip">
-                            🎧 {ui.listeningLabel}: {trackScoreboard.listenPts} / 100 (
-                            {trackScoreboard.listenOk}/{levelSpec.listenCount})
-                          </span>
-                          <span className="s-chip">
-                            📖 {ui.readingLabel}: {trackScoreboard.readPts} / 100 (
-                            {trackScoreboard.readOk}/{levelSpec.readCount})
-                          </span>
-                          <span
-                            className={`s-chip ${
-                              trackScoreboard.answeredInTrack > 0
-                                ? trackScoreboard.totalPts >= 120
-                                  ? 'pass'
-                                  : 'fail'
-                                : ''
-                            }`}
-                          >
-                            🏆 {ui.totalLabel}: {trackScoreboard.totalPts} / 200 ({ui.thresholdShort})
-                          </span>
+                      {isExamDeferred &&
+                      (trackDraftCount > 0 || trackScoreboard.answeredInTrack === 0) ? (
+                        <div className="score-summary-bar">
+                          <div className="score-chips">
+                            <span className="s-chip">
+                              {lang === 'en'
+                                ? `Real Exam · Answered: ${poolDraftCount}/${currentPool.length}`
+                                : `Esame Reale · Compilate: ${poolDraftCount}/${currentPool.length}`}
+                            </span>
+                            {trackDraftCount > poolDraftCount && (
+                              <span className="s-chip">
+                                {lang === 'en'
+                                  ? `Total test: ${trackDraftCount}/${trackExamQuestions.length}`
+                                  : `Totale prova: ${trackDraftCount}/${trackExamQuestions.length}`}
+                              </span>
+                            )}
+                            <span className="text-[12px] font-medium text-[var(--muted)]">
+                              {lang === 'en'
+                                ? 'No right/wrong clues during the exam — review 5-by-5 on submit'
+                                : 'Nessun indizio durante la prova · Correzione finale di 5 in 5'}
+                            </span>
+                          </div>
+                          {trackDraftCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={submitDeferredExam}
+                              className="inline-flex items-center gap-1.5 rounded bg-[var(--hsk-red)] px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--hsk-red-dark)] cursor-pointer tabular-nums"
+                            >
+                              <Check size={14} strokeWidth={2} />
+                              <span>
+                                {lang === 'en'
+                                  ? `Submit & Grade (${trackDraftCount})`
+                                  : `Consegna e Correggi (${trackDraftCount})`}
+                              </span>
+                            </button>
+                          )}
                         </div>
-                        <span className="text-[11px] font-bold text-[var(--muted)]">
-                          {ui.jumpPrompt}
-                        </span>
-                      </div>
+                      ) : (
+                        <div className="score-summary-bar">
+                          <div className="score-chips">
+                            <span className="s-chip">
+                              {ui.listeningLabel}: {trackScoreboard.listenPts} / 100 (
+                              {trackScoreboard.listenOk}/{levelSpec.listenCount})
+                            </span>
+                            <span className="s-chip">
+                              {ui.readingLabel}: {trackScoreboard.readPts} / 100 (
+                              {trackScoreboard.readOk}/{levelSpec.readCount})
+                            </span>
+                            {levelSpec.writeCount > 0 && (
+                              <span className="s-chip">
+                                {ui.writingLabel}: {trackScoreboard.writePts} / 100 (
+                                {trackScoreboard.writeOk}/{levelSpec.writeCount})
+                              </span>
+                            )}
+                            <span
+                              className={`s-chip ${
+                                trackScoreboard.answeredInTrack > 0
+                                  ? trackScoreboard.totalPts >= levelSpec.passScore
+                                    ? 'pass'
+                                    : 'fail'
+                                  : ''
+                              }`}
+                            >
+                              {ui.totalLabel}: {trackScoreboard.totalPts} / {levelSpec.maxScore} (
+                              {lang === 'en'
+                                ? `Pass ≥ ${levelSpec.passScore}`
+                                : `Soglia ≥ ${levelSpec.passScore}`}
+                              )
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {isExamDeferred && trackScoreboard.answeredInTrack > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setReportModalOpen(true)}
+                                className="inline-flex items-center gap-1 rounded bg-[var(--ink)] px-2.5 py-1 text-[12px] font-semibold text-[var(--paper)] hover:opacity-90 cursor-pointer"
+                              >
+                                <BarChart3 size={13} strokeWidth={1.6} />
+                                <span>
+                                  {lang === 'en' ? 'Open 5-by-5 Review' : 'Apri Revisione 5 in 5'}
+                                </span>
+                              </button>
+                            )}
+                            <span className="text-[12px] font-medium text-[var(--muted)]">
+                              {ui.jumpPrompt}
+                            </span>
+                          </div>
+                        </div>
+                      )}
 
                       <div className="q-grid-40">
                         {trackScoreboard.visibleCells.map((q) => {
                           const ans = state.examAnswers[q.id];
+                          const isDraft = Boolean(examDrafts[q.id]);
+                          const hideGrading =
+                            isExamDeferred &&
+                            (trackDraftCount > 0 || trackScoreboard.answeredInTrack === 0);
                           const isCurrent = currentItem?.id === q.id;
                           const cellClass = [
                             'q-cell',
-                            ans ? (ans.isCorrect ? 'ok' : 'err') : '',
+                            hideGrading
+                              ? isDraft
+                                ? 'draft'
+                                : ''
+                              : ans
+                              ? ans.isCorrect
+                                ? 'ok'
+                                : 'err'
+                              : '',
                             isCurrent ? 'current' : '',
                           ]
                             .filter(Boolean)
@@ -4753,7 +3747,11 @@ export default function App() {
                               type="button"
                               className={cellClass}
                               title={`${ui.questionWord} ${q.num} (${
-                                q.section === 'listen' ? ui.listeningLabel : ui.readingLabel
+                                q.section === 'listen'
+                                  ? ui.listeningLabel
+                                  : q.section === 'write'
+                                  ? ui.writingLabel
+                                  : ui.readingLabel
                               })`}
                               onClick={() => {
                                 const idx = currentPool.findIndex((it) => it.id === q.id);
@@ -4953,8 +3951,8 @@ export default function App() {
                       </h2>
                       <p className="mt-1 text-xs sm:text-sm text-[var(--muted)]">
                         {lang === 'en'
-                          ? `Session results across L1–L4 · Overall progress in this tier: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} completed (${listeningGymStats.accuracyInSet}%).`
-                          : `Risultati di questa sessione sui formati L1–L4 · Progresso totale nella fascia: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} svolti (${listeningGymStats.accuracyInSet}%).`}
+                          ? `Session results across Parts 1–4 · Overall progress in this tier: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} completed (${listeningGymStats.accuracyInSet}%).`
+                          : `Risultati di questa sessione sulle Parti 1–4 · Progresso totale nella fascia: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} svolti (${listeningGymStats.accuracyInSet}%).`}
                       </p>
                     </div>
 
@@ -5166,7 +4164,7 @@ export default function App() {
                                 }
                                 className={`btn-play-2x ${isSpeaking2x ? 'speaking' : ''}`}
                               >
-                                <span>🔊</span>
+                                <Volume2 size={16} strokeWidth={1.7} />
                                 <span>
                                   {isSpeaking2x && listeningPhase
                                     ? `${lang === 'en' ? 'Playing' : 'In corso'} · ${listeningPhase.stepLabel}`
@@ -5179,7 +4177,7 @@ export default function App() {
                                 <div
                                   role="group"
                                   aria-label={lang === 'en' ? 'Playback speed' : 'Velocità audio'}
-                                  className="inline-flex items-center rounded-xl border border-[var(--border)] bg-white p-0.5"
+                                  className="inline-flex items-center rounded border border-[var(--border)] bg-[var(--paper-card)] p-0.5"
                                 >
                                   {([0.8, 1, 1.15] as AudioSpeed[]).map((spd) => (
                                     <button
@@ -5198,9 +4196,9 @@ export default function App() {
                                           }
                                         );
                                       }}
-                                      className={`px-2 py-1.5 rounded-lg text-xs font-extrabold tabular-nums transition cursor-pointer ${
+                                      className={`px-2 py-1.5 rounded-[3px] text-[12px] font-semibold tabular-nums transition cursor-pointer ${
                                         state.audioSpeed === spd
-                                          ? 'bg-[var(--slate-teal)] text-white'
+                                          ? 'bg-[var(--ink)] text-[var(--paper)]'
                                           : 'text-[var(--muted)] hover:text-[var(--ink)]'
                                       }`}
                                     >
@@ -5213,7 +4211,7 @@ export default function App() {
                                   onClick={toggleAutoAudio}
                                   className={`toggle-btn ${state.autoAudio ? 'active-green' : ''}`}
                                 >
-                                  <span>{state.autoAudio ? '🔊' : '🔇'}</span>
+                                  <Volume2 size={14} strokeWidth={1.6} />
                                   <span>
                                     {isMobileView
                                       ? state.autoAudio
@@ -5237,7 +4235,7 @@ export default function App() {
                             <div className="blind-script-box">
                               {!blindRevealed ? (
                                 <div className="blind-mask">
-                                  <span>🎧</span>
+                                  <Headphones size={16} strokeWidth={1.6} />
                                   <span>
                                     {currentItem.visualPrompt?.layout === 'match5'
                                       ? lang === 'en'
@@ -5265,6 +4263,88 @@ export default function App() {
                               )}
                             </div>
                           </div>
+                        ) : currentItem.section === 'write' && currentItem.writingPrompt ? (
+                          <div className="reading-passage-box">
+                            <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)] mb-2">
+                              <PenTool size={14} strokeWidth={1.6} />
+                              <span>
+                                {currentItem.writingPrompt.kind === 'complete_char'
+                                  ? lang === 'en'
+                                    ? 'Choose the missing component (A–F)'
+                                    : 'Scegli la parte mancante del carattere (A–F)'
+                                  : lang === 'en'
+                                  ? 'Choose the missing character from the pinyin clue'
+                                  : 'Scegli il carattere mancante dal pinyin'}
+                              </span>
+                            </div>
+
+                            {currentItem.writingPrompt.kind === 'complete_char' ? (
+                              <div className="flex flex-col items-center gap-2 py-2">
+                                <div className="inline-flex items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--paper-card)] px-6 py-3 font-chinese text-4xl font-semibold text-[var(--ink)] tracking-wider">
+                                  {currentItem.passageZh || `${currentItem.writingPrompt.basePart || ''} + ___`}
+                                </div>
+                                <div className="text-[14px] font-medium text-[var(--muted)]">
+                                  <PinyinText
+                                    text={currentItem.writingPrompt.pinyinHint}
+                                    toneColors={state.toneColors}
+                                  />
+                                  {currentItem.passageIt && (
+                                    <>
+                                      {' · '}
+                                      <span>{currentItem.passageIt}</span>
+                                    </>
+                                  )}
+                                </div>
+                                {isResolved && (
+                                  <div className="text-xl font-chinese font-semibold text-[var(--jade-green)]">
+                                    {currentItem.writingPrompt.targetChar}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex flex-col items-center gap-2 py-1">
+                                <div className="hanzi-reading-main">
+                                  {currentItem.passageZh}
+                                </div>
+                                <div className="inline-flex items-center gap-2 rounded border border-[var(--border)] bg-[var(--paper-card)] px-3 py-1 text-[14px] font-semibold text-[var(--ink)]">
+                                  <span className="text-[12px] font-medium text-[var(--muted)]">
+                                    Pinyin:
+                                  </span>
+                                  <PinyinText
+                                    text={currentItem.writingPrompt.pinyinHint}
+                                    toneColors={state.toneColors}
+                                  />
+                                </div>
+                                {pinyinVisible && currentItem.passagePy && (
+                                  <div className="script-py">
+                                    <PinyinText
+                                      text={currentItem.passagePy}
+                                      toneColors={state.toneColors}
+                                    />
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="mt-2.5 flex justify-center gap-2 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  speakSingleText(
+                                    currentItem.writingPrompt?.targetChar ||
+                                      currentItem.passageZh ||
+                                      '',
+                                    0.9 * state.audioSpeed
+                                  )
+                                }
+                                className="btn-audio"
+                                style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+                              >
+                                <Volume2 size={14} strokeWidth={1.6} />
+                                <span>{lang === 'en' ? 'Listen' : 'Ascolta'}</span>
+                              </button>
+                            </div>
+                          </div>
                         ) : (
                           <div className="reading-passage-box">
                             <div className="hanzi-reading-main">{currentItem.passageZh}</div>
@@ -5280,7 +4360,7 @@ export default function App() {
                               <div className="reading-question-line">
                                 <div>{currentItem.questionZh}</div>
                                 {pinyinVisible && currentItem.questionPy && (
-                                  <div className="text-xs font-extrabold text-[var(--slate-teal-dark)] mt-1">
+                                  <div className="text-xs font-bold text-[var(--slate-teal-dark)] mt-1">
                                     <PinyinText
                                       text={currentItem.questionPy}
                                       toneColors={state.toneColors}
@@ -5299,17 +4379,18 @@ export default function App() {
                                   )
                                 }
                                 className="btn-audio"
-                                style={{ padding: '6px 12px', fontSize: '0.76rem' }}
+                                style={{ padding: '6px 12px', fontSize: '0.78rem' }}
                               >
-                                🔊 {lang === 'en' ? 'Listen' : 'Ascolta frase'}
+                                <Volume2 size={14} strokeWidth={1.6} />
+                                <span>{lang === 'en' ? 'Listen' : 'Ascolta frase'}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => speakSingleText(currentItem.passageZh || '', 0.72)}
                                 className="btn-audio-slow"
-                                style={{ padding: '6px 11px', fontSize: '0.76rem' }}
+                                style={{ padding: '6px 11px', fontSize: '0.78rem' }}
                               >
-                                🐢 0.8x
+                                0.8x
                               </button>
                             </div>
                           </div>
@@ -5330,11 +4411,23 @@ export default function App() {
                           onSelect={resolveExamQuestion}
                         />
                       ) : (
-                        <div className="exam-options-grid">
+                        <div
+                          className={
+                            currentItem.section === 'write'
+                              ? `grid gap-2.5 ${
+                                  examOpts.length > 3
+                                    ? 'grid-cols-2 sm:grid-cols-3'
+                                    : 'grid-cols-1 sm:grid-cols-3'
+                                }`
+                              : 'exam-options-grid'
+                          }
+                        >
                           {examOpts.map((opt, idx) => {
-                            const letters = ['A', 'B', 'C'];
+                            const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
                             let stateCls = '';
-                            let badgeText = letters[idx];
+                            let badgeText = letters[idx] || String(idx + 1);
+                            const isNeutralSelected = !isResolved && selectedExamOptIdx === idx;
+                            const isWriteOpt = currentItem.section === 'write';
 
                             if (isResolved) {
                               if (opt.isCorrect) {
@@ -5346,6 +4439,8 @@ export default function App() {
                               } else {
                                 stateCls = 'dimmed';
                               }
+                            } else if (isNeutralSelected) {
+                              stateCls = 'selected-neutral';
                             }
 
                             return (
@@ -5353,28 +4448,60 @@ export default function App() {
                                 key={idx}
                                 type="button"
                                 disabled={isResolved}
+                                aria-pressed={isNeutralSelected}
                                 onClick={() => resolveExamQuestion(idx)}
                                 className={`exam-opt-btn ${stateCls}`}
                               >
                                 <span className="opt-letter">{badgeText}</span>
-                                <div className="opt-content">
-                                  <span
-                                    className="opt-py"
-                                    style={{
-                                      fontSize: isResolved ? '0.88rem' : '1.04rem',
-                                      fontWeight: 800,
-                                      color: 'var(--ink)',
-                                    }}
-                                  >
-                                    <PinyinText text={opt.py || ''} toneColors={state.toneColors} />
-                                  </span>
-                                  {isResolved && (
+                                <div className="opt-content flex-1">
+                                  {isWriteOpt ? (
                                     <>
-                                      {opt.zh && <span className="opt-zh text-sm">{opt.zh}</span>}
-                                      <span className="opt-it">{opt.it}</span>
+                                      <span className="font-chinese text-2xl font-semibold text-[var(--ink)] leading-tight">
+                                        {opt.zh || opt.py}
+                                      </span>
+                                      {isResolved && (
+                                        <>
+                                          {opt.py && (
+                                            <span className="opt-py text-xs">
+                                              <PinyinText
+                                                text={opt.py}
+                                                toneColors={state.toneColors}
+                                              />
+                                            </span>
+                                          )}
+                                          {opt.it && <span className="opt-it">{opt.it}</span>}
+                                        </>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span
+                                        className="opt-py"
+                                        style={{
+                                          fontSize: isResolved ? '0.88rem' : '1.04rem',
+                                          fontWeight: 800,
+                                          color: 'var(--ink)',
+                                        }}
+                                      >
+                                        <PinyinText
+                                          text={opt.py || ''}
+                                          toneColors={state.toneColors}
+                                        />
+                                      </span>
+                                      {isResolved && (
+                                        <>
+                                          {opt.zh && <span className="opt-zh text-sm">{opt.zh}</span>}
+                                          <span className="opt-it">{opt.it}</span>
+                                        </>
+                                      )}
                                     </>
                                   )}
                                 </div>
+                                {isNeutralSelected && (
+                                  <span className="shrink-0 text-[11px] font-bold text-[var(--slate-teal-dark)]">
+                                    {lang === 'en' ? 'Selected' : 'Scelta'}
+                                  </span>
+                                )}
                               </button>
                             );
                           })}
@@ -5398,7 +4525,7 @@ export default function App() {
                                 !state.flashAudioOnly ? 'active-teal' : ''
                               }`}
                             >
-                              👁️ Modalità Visiva
+                              {lang === 'en' ? 'Visual Mode' : 'Modalità Visiva'}
                             </button>
                             <button
                               type="button"
@@ -5409,7 +4536,7 @@ export default function App() {
                                 state.flashAudioOnly ? 'active-red' : ''
                               }`}
                             >
-                              🎧 Solo Ascolto (Dettato)
+                              {lang === 'en' ? 'Audio Only' : 'Solo Ascolto'}
                             </button>
                             <button
                               type="button"
@@ -5421,25 +4548,31 @@ export default function App() {
                                 }));
                               }}
                               className={`filter-pill ${state.flashSrsSort ? 'active-gold' : ''}`}
-                              title="Prioritizza le carte in scadenza SRS oggi"
+                              title="Prioritizza le carte da imparare oggi"
                             >
                               {state.flashSrsSort
-                                ? `🧠 Coda SRS (${srsDueInfo.dueCount} oggi)`
-                                : 'Ordine Standard'}
+                                ? lang === 'en'
+                                  ? `To learn (${srsDueInfo.dueCount})`
+                                  : `Da imparare (${srsDueInfo.dueCount})`
+                                : lang === 'en'
+                                ? 'Standard order'
+                                : 'Ordine standard'}
                             </button>
-                            <span className="text-[11px] font-bold text-[var(--muted)]">
+                            <span className="text-[12px] font-medium text-[var(--muted)]">
                               {getSrsCardStatus(state.srsCards[currentItem.id]).label}
                             </span>
                           </div>
                         )}
 
                         {effectiveMode === 'flash' && state.flashAudioOnly && !flashRevealed ? (
-                          <div className="mx-auto my-4 max-w-md rounded-2xl border border-dashed border-[#C8C0B2] bg-[var(--bg-cream)] px-6 py-7">
-                            <div className="text-3xl mb-2">🎧</div>
-                            <div className="text-sm font-extrabold text-[var(--ink)]">
+                          <div className="mx-auto my-4 max-w-md rounded border border-dashed border-[var(--border-strong)] bg-[var(--paper)] px-6 py-7">
+                            <div className="flex justify-center mb-2 text-[var(--hsk-red)]">
+                              <Headphones size={26} strokeWidth={1.6} />
+                            </div>
+                            <div className="text-[14px] font-semibold text-[var(--ink)]">
                               Carattere nascosto (Modalità Solo Ascolto)
                             </div>
-                            <p className="mt-1 text-xs text-[var(--muted)]">
+                            <p className="mt-1 text-[13px] text-[var(--muted)]">
                               Ascolta la pronuncia, richiama il significato e poi svela la carta.
                             </p>
                           </div>
@@ -5851,19 +4984,39 @@ export default function App() {
                             📊 {lang === 'en' ? 'Set Summary' : 'Riepilogo Set'}
                           </button>
                         )}
-                      {state.mode === 'exam' && safeIndex === currentPool.length - 1 && isResolved && (
+                      {isExamDeferred && trackDraftCount > 0 && safeIndex < currentPool.length - 1 && (
                         <button
                           type="button"
-                          onClick={() => setReportModalOpen(true)}
+                          onClick={submitDeferredExam}
                           className="btn-prev"
                           style={{
-                            borderColor: 'var(--slate-teal)',
-                            color: 'var(--slate-teal-dark)',
+                            borderColor: 'var(--hsk-red)',
+                            color: 'var(--hsk-red)',
+                            fontWeight: 800,
                           }}
                         >
-                          {ui.seeReportBtn}
+                          ✅{' '}
+                          {lang === 'en'
+                            ? `Submit (${trackDraftCount}/${trackExamQuestions.length})`
+                            : `Consegna (${trackDraftCount}/${trackExamQuestions.length})`}
                         </button>
                       )}
+                      {state.mode === 'exam' &&
+                        !isExamDeferred &&
+                        safeIndex === currentPool.length - 1 &&
+                        isResolved && (
+                          <button
+                            type="button"
+                            onClick={() => setReportModalOpen(true)}
+                            className="btn-prev"
+                            style={{
+                              borderColor: 'var(--slate-teal)',
+                              color: 'var(--slate-teal-dark)',
+                            }}
+                          >
+                            {ui.seeReportBtn}
+                          </button>
+                        )}
                       <button
                         type="button"
                         disabled={safeIndex <= 0}
@@ -5872,10 +5025,39 @@ export default function App() {
                       >
                         {ui.prevBtn}
                       </button>
-                      <button type="button" onClick={goNext} className="btn-next">
-                        <span>{ui.nextBtn}</span>
-                        <span>→</span>
-                      </button>
+                      {isExamDeferred && safeIndex === currentPool.length - 1 ? (
+                        trackDraftCount > 0 ? (
+                          <button
+                            type="button"
+                            onClick={submitDeferredExam}
+                            className="btn-next"
+                            style={{ background: 'var(--hsk-red)' }}
+                          >
+                            <span>
+                              {lang === 'en'
+                                ? `Submit & Grade (${trackDraftCount})`
+                                : `Consegna e Correggi (${trackDraftCount})`}
+                            </span>
+                            <span>→</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setReportModalOpen(true)}
+                            className="btn-next"
+                          >
+                            <span>
+                              {lang === 'en' ? '5-by-5 Results' : 'Risultati 5 in 5'}
+                            </span>
+                            <span>→</span>
+                          </button>
+                        )
+                      ) : (
+                        <button type="button" onClick={goNext} className="btn-next">
+                          <span>{ui.nextBtn}</span>
+                          <span>→</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -5910,28 +5092,51 @@ export default function App() {
                       currentPool.map((item, idx) => {
                         const isExam = item._kind === 'exam';
                         const isLg = item.id.startsWith('lg1_') || item.id.startsWith('lg2_');
+                        const hideDrawerSpoilers =
+                          isExam &&
+                          isExamDeferred &&
+                          (trackDraftCount > 0 || trackScoreboard.answeredInTrack === 0);
+                        const isDraftItem = isExam && Boolean(examDrafts[item.id]);
                         const mastered = isExam
                           ? isLg
                             ? Boolean(state.listeningGymAnswers[item.id]?.isCorrect)
                             : Boolean(state.examAnswers[item.id]?.isCorrect)
                           : state.masteredIds.includes(item.id);
                         const titleZh = isExam
-                          ? item.section === 'listen'
+                          ? hideDrawerSpoilers && item.section === 'listen'
+                            ? lang === 'en'
+                              ? `Listening · Q${item.num} (${item.subPart})`
+                              : `Ascolto · Domanda Q${item.num} (${item.subPart})`
+                            : item.section === 'listen'
                             ? item.scriptZh || ''
                             : item.passageZh || ''
                           : item.hanzi;
                         const titlePy = isExam
-                          ? item.section === 'listen'
+                          ? hideDrawerSpoilers && item.section === 'listen'
+                            ? ''
+                            : item.section === 'listen'
                             ? item.scriptPinyin || ''
                             : item.passagePy || ''
                           : item.pinyin;
                         const correctOpt = isExam ? item.options[item.correctIndex] : null;
                         const subIt = isExam
-                          ? `Q${item.num} (${
-                              item.section === 'listen' ? ui.listeningLabel : ui.readingLabel
-                            }) — ${correctOpt?.zh ? correctOpt.zh + ' ' : ''}${
-                              correctOpt?.it || ''
-                            }`
+                          ? hideDrawerSpoilers
+                            ? `Q${item.num} (${
+                                item.section === 'listen' ? ui.listeningLabel : ui.readingLabel
+                              }) · ${
+                                isDraftItem
+                                  ? lang === 'en'
+                                    ? 'Answered (saved)'
+                                    : 'Risposta salvata'
+                                  : lang === 'en'
+                                  ? 'Not answered yet'
+                                  : 'Da completare'
+                              }`
+                            : `Q${item.num} (${
+                                item.section === 'listen' ? ui.listeningLabel : ui.readingLabel
+                              }) — ${correctOpt?.zh ? correctOpt.zh + ' ' : ''}${
+                                correctOpt?.it || ''
+                              }`
                           : item.meaning;
 
                         return (
@@ -5973,18 +5178,38 @@ export default function App() {
                                   >
                                     {titleZh}
                                   </span>
-                                  <span className="text-xs font-extrabold text-[var(--hsk-red)]">
-                                    <PinyinText text={titlePy} toneColors={state.toneColors} />
-                                  </span>
+                                  {titlePy && (
+                                    <span className="text-xs font-extrabold text-[var(--hsk-red)]">
+                                      <PinyinText text={titlePy} toneColors={state.toneColors} />
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-xs text-[var(--muted)]">{subIt}</div>
                               </div>
                             </div>
                             <span
                               className="shrink-0 text-xs font-extrabold tabular-nums"
-                              style={{ color: mastered ? 'var(--forest-green)' : '#CCC' }}
+                              style={{
+                                color: hideDrawerSpoilers
+                                  ? isDraftItem
+                                    ? 'var(--slate-teal-dark)'
+                                    : '#CCC'
+                                  : mastered
+                                  ? 'var(--forest-green)'
+                                  : '#CCC',
+                              }}
                             >
-                              {mastered ? '✓ OK' : isExam ? `Q${item.num}` : `#${idx + 1}`}
+                              {hideDrawerSpoilers
+                                ? isDraftItem
+                                  ? lang === 'en'
+                                    ? '● Saved'
+                                    : '● Scelta'
+                                  : `Q${item.num}`
+                                : mastered
+                                ? '✓ OK'
+                                : isExam
+                                ? `Q${item.num}`
+                                : `#${idx + 1}`}
                             </span>
                           </div>
                         );
@@ -6001,34 +5226,67 @@ export default function App() {
       <footer className="app-footer">
         <div>
           {lang === 'en'
-            ? 'HSK Master Trainer · HSK 1 & HSK 2 · 10 Original Simulations (500 Questions) · Audio 2x & SRS'
-            : 'HSK Master Trainer · HSK 1 & HSK 2 · 10 Simulazioni Originali (500 Quesiti) · Audio 2x & SRS'}
+            ? 'HSK Master · HSK 3.0 Exam Preparation (HSK 1 & HSK 2)'
+            : 'HSK Master · Preparazione Esame HSK 3.0 (HSK 1 e HSK 2)'}
         </div>
         <div className="disclaimer">{ui.footerDisclaimer}</div>
-        <div className="mt-2 flex items-center justify-center gap-3 text-[11px] font-bold">
+        <div className="mt-2 flex items-center justify-center gap-3 text-[12px] font-medium">
           <button
             type="button"
             onClick={() => openLegal('privacy')}
-            className="text-[var(--slate-teal-dark)] underline hover:text-[var(--ink)] cursor-pointer"
+            className="text-[var(--muted)] underline hover:text-[var(--ink)] cursor-pointer"
           >
             {ui.privacyPolicy}
           </button>
-          <span className="text-[var(--border)]">•</span>
+          <span className="text-[var(--border-strong)]">·</span>
           <button
             type="button"
             onClick={() => openLegal('terms')}
-            className="text-[var(--slate-teal-dark)] underline hover:text-[var(--ink)] cursor-pointer"
+            className="text-[var(--muted)] underline hover:text-[var(--ink)] cursor-pointer"
           >
             {ui.termsOfService}
           </button>
         </div>
       </footer>
 
-      {/* DIAGNOSTIC REPORT MODAL */}
+      {/* MOBILE BOTTOM 4-TAB NAVIGATION BAR */}
+      {isMobileView && (
+        <nav
+          className="mobile-bottom-nav"
+          aria-label={lang === 'en' ? 'Mobile navigation' : 'Menu mobile'}
+        >
+          {navTabs.map((t) => {
+            const isActive = state.screen === 'dashboard' && activeTab === t.key;
+            const Icon =
+              t.key === 'home'
+                ? Home
+                : t.key === 'study'
+                ? BookOpen
+                : t.key === 'practice'
+                ? Dumbbell
+                : FileCheck2;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => navigateDashboardTab(t.key)}
+                className={`mobile-bottom-tab ${isActive ? 'active' : ''}`}
+              >
+                <Icon size={18} strokeWidth={1.6} />
+                <span>{lang === 'en' ? t.labelEn : t.labelIt}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {/* DIAGNOSTIC REPORT & 5-BY-5 REVIEW MODAL */}
       <ExamReportModal
         open={reportModalOpen}
         lang={lang}
         level={state.level}
+        toneColors={state.toneColors}
+        audioSpeed={state.audioSpeed}
         onClose={() => setReportModalOpen(false)}
         trackKey={state.examTrack}
         questions={activeExamBank}
@@ -6038,6 +5296,7 @@ export default function App() {
         onReviewTrackErrors={(track) =>
           launchActivity('errors', { errorTrackFilter: track })
         }
+        onRetakeTrack={retakeExamTrack}
         onJumpToSubPart={(section, subPart) =>
           launchActivity('exam', {
             examTrack: state.examTrack,
