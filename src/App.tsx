@@ -8,6 +8,7 @@ import type {
   DailyPlanMinutes,
   DashboardTab,
   DiagnosticEvent,
+  ExamAttemptEntry,
   ExamOption,
   ExamQuestion,
   ExamSectionKey,
@@ -15,12 +16,14 @@ import type {
   ExamTrackKey,
   FocusedReviewItem,
   HskLevel,
+  HskkAttemptEntry,
   ListeningDifficulty,
   ListeningSubPartKey,
   PlanTier,
   ProFeatureKey,
   SrsCardState,
   SrsRating,
+  ToneDrillCategory,
   TrainingMode,
   VocabCategoryKey,
   VocabItem,
@@ -45,6 +48,7 @@ import { HSK2_VOCAB } from './data/hsk2VocabData';
 import {
   type ListeningPhase,
   playExamListening2x,
+  setPreferredVoiceUri,
   speakSingleText,
   stopAudio,
 } from './utils/audioEngine';
@@ -52,6 +56,7 @@ import { PinyinText } from './utils/toneColor';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, isAdminUser } from './firebase';
 import {
+  deleteUserProgressFromCloud,
   extractCloudProgress,
   loadUserProgressFromCloud,
   mergeLocalAndCloudProgress,
@@ -60,6 +65,7 @@ import {
   signOutCloudAccount,
 } from './utils/cloudSync';
 import {
+  ENABLE_CLOUD_LOGIN,
   ENABLE_PREVIEW_PLAN_SWITCHER,
   HSK1_OPTIONAL_EMAIL_PROMPT_KEY,
   IS_FREE_OPEN_MODE,
@@ -102,7 +108,6 @@ import {
 import { FiveMinuteChallengeView } from './components/FiveMinuteChallengeView';
 import { PlacementTestModal } from './components/PlacementTestModal';
 import { ExamImageChoiceGrid, type ExamImageChoiceItem } from './components/ExamSceneIllustration';
-import { OfficialAudioReferenceBar } from './components/OfficialAudioReferenceBar';
 import { UpdatesSignupBox } from './components/UpdatesSignupBox';
 import { LessonsView } from './components/LessonsView';
 import { DictationView } from './components/DictationView';
@@ -111,6 +116,12 @@ import { WritingStudioView } from './components/WritingStudioView';
 import { WritingQuickModal } from './components/WritingQuickModal';
 import { EditorialHub } from './components/EditorialHub';
 import { FocusedReviewView } from './components/FocusedReviewView';
+import { StoriesView } from './components/StoriesView';
+import { ToneTrainerView } from './components/ToneTrainerView';
+import { RadicalsView } from './components/RadicalsView';
+import { HskkSimulatorView } from './components/HskkSimulatorView';
+import { PinyinCharInput } from './components/PinyinCharInput';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { getDictationByLevel } from './data/dictationData';
 import { getTrapPairsByLevel } from './data/trapPairsData';
 import {
@@ -223,6 +234,14 @@ const DEFAULT_STATE: AppState = {
     cloudEmail: null,
   },
   language: 'it',
+  hsk2IncludeHsk1: false,
+  preferredVoiceUri: '',
+  examHistory: {},
+  completedStoryIds: [],
+  storyQuizBest: {},
+  toneDrillStats: {},
+  masteredRadicalIds: [],
+  hskkHistory: [],
 };
 
 function loadInitialState(): AppState {
@@ -291,6 +310,28 @@ function loadInitialState(): AppState {
         diagnosticEvents: pruneDiagnosticEvents(parsed.diagnosticEvents),
         subscription: mergedSub,
         language: safeLang,
+        hsk2IncludeHsk1: Boolean(parsed.hsk2IncludeHsk1),
+        preferredVoiceUri:
+          typeof parsed.preferredVoiceUri === 'string' ? parsed.preferredVoiceUri : '',
+        examHistory:
+          parsed.examHistory && typeof parsed.examHistory === 'object' && !Array.isArray(parsed.examHistory)
+            ? parsed.examHistory
+            : {},
+        completedStoryIds: Array.isArray(parsed.completedStoryIds)
+          ? parsed.completedStoryIds.filter((id): id is string => typeof id === 'string')
+          : [],
+        storyQuizBest:
+          parsed.storyQuizBest && typeof parsed.storyQuizBest === 'object' && !Array.isArray(parsed.storyQuizBest)
+            ? parsed.storyQuizBest
+            : {},
+        toneDrillStats:
+          parsed.toneDrillStats && typeof parsed.toneDrillStats === 'object' && !Array.isArray(parsed.toneDrillStats)
+            ? parsed.toneDrillStats
+            : {},
+        masteredRadicalIds: Array.isArray(parsed.masteredRadicalIds)
+          ? parsed.masteredRadicalIds.filter((id): id is string => typeof id === 'string')
+          : [],
+        hskkHistory: Array.isArray(parsed.hskkHistory) ? parsed.hskkHistory.slice(-20) : [],
         // Always start on the clear Home Dashboard so the learner chooses their activity
         screen: 'dashboard',
       };
@@ -387,9 +428,11 @@ export default function App() {
   const [flashRevealed, setFlashRevealed] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
-  // Timer state (40 minutes exam countdown)
+  // Timer state (official full or per-section countdown)
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(40 * 60);
+  const [sectionTimerMode, setSectionTimerMode] = useState(false);
+  const [activeTimerSection, setActiveTimerSection] = useState<'listen' | 'read' | 'write'>('listen');
 
   // Drawers, modals & reset confirmation
   const {
@@ -548,7 +591,7 @@ export default function App() {
   // Debounced cloud sync whenever progress changes for a signed-in verified user
   const progressFingerprint = useMemo(
     () =>
-      `${state.score}|${state.streak}|${state.answered}|${state.correct}|${state.masteredIds.length}|${state.errorIds.length}|${Object.keys(state.examAnswers).length}|${Object.keys(state.srsCards).length}|${state.dailyChallenge.totalCompleted}|${state.completedLessonIds.length}|${(state.practicedChars || []).length}|${Object.keys(state.listeningGymAnswers || {}).length}|${(state.diagnosticEvents || []).length}|${state.dailyPlanMinutes ?? 10}|${state.dailyActivityLog?.date ?? ''}`,
+      `${state.score}|${state.streak}|${state.answered}|${state.correct}|${state.masteredIds.length}|${state.errorIds.length}|${Object.keys(state.examAnswers).length}|${Object.keys(state.srsCards).length}|${state.dailyChallenge.totalCompleted}|${state.completedLessonIds.length}|${(state.practicedChars || []).length}|${Object.keys(state.listeningGymAnswers || {}).length}|${(state.diagnosticEvents || []).length}|${state.dailyPlanMinutes ?? 10}|${state.dailyActivityLog?.date ?? ''}|${Object.values(state.examHistory || {}).reduce((acc, arr) => acc + arr.length, 0)}`,
     [
       state.score,
       state.streak,
@@ -565,6 +608,7 @@ export default function App() {
       state.diagnosticEvents,
       state.dailyPlanMinutes,
       state.dailyActivityLog,
+      state.examHistory,
     ]
   );
 
@@ -597,6 +641,15 @@ export default function App() {
     ok: boolean;
     message: string;
   }> => {
+    if (!ENABLE_CLOUD_LOGIN) {
+      return {
+        ok: false,
+        message:
+          stateRef.current.language === 'en'
+            ? 'Google Cloud Sync is coming soon. Your progress stays safely saved on this device.'
+            : 'Il collegamento con Google è in arrivo. I tuoi progressi restano salvati in locale su questo dispositivo.',
+      };
+    }
     try {
       const user = await signInWithGooglePopup();
       return {
@@ -618,6 +671,45 @@ export default function App() {
   const handleDisconnectCloudAccount = useCallback(async () => {
     await signOutCloudAccount();
   }, []);
+
+  const handleDeleteCloudAccountData = useCallback(async (): Promise<{
+    ok: boolean;
+    message: string;
+  }> => {
+    if (!cloudUser || !cloudUser.emailVerified) {
+      return {
+        ok: false,
+        message:
+          stateRef.current.language === 'en'
+            ? 'No verified Google account connected.'
+            : 'Nessun account Google verificato collegato.',
+      };
+    }
+    setCloudSyncing(true);
+    try {
+      await deleteUserProgressFromCloud(cloudUser.uid);
+      hasCloudDocRef.current = false;
+      setLastCloudSyncAt(null);
+      await signOutCloudAccount();
+      return {
+        ok: true,
+        message:
+          stateRef.current.language === 'en'
+            ? 'Your cloud progress has been permanently deleted and the account disconnected. Local browser data remains untouched.'
+            : 'I tuoi dati cloud sono stati eliminati definitivamente e l’account è stato scollegato. I dati locali sul browser restano salvati.',
+      };
+    } catch {
+      return {
+        ok: false,
+        message:
+          stateRef.current.language === 'en'
+            ? 'Could not delete cloud data right now. Please try again.'
+            : 'Impossibile eliminare i dati cloud in questo momento. Riprova tra qualche secondo.',
+      };
+    } finally {
+      setCloudSyncing(false);
+    }
+  }, [cloudUser]);
 
   const handleManualCloudSync = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
     if (!cloudUser || !cloudUser.emailVerified) {
@@ -667,6 +759,11 @@ export default function App() {
     }
   }, [state]);
 
+  // Sync preferred Mandarin TTS voice to audio engine
+  useEffect(() => {
+    setPreferredVoiceUri(state.preferredVoiceUri || '');
+  }, [state.preferredVoiceUri]);
+
   // Countdown interval
   useEffect(() => {
     if (!timerRunning) return;
@@ -686,8 +783,13 @@ export default function App() {
   const activeExamBank = useMemo(() => getExamBankByLevel(state.level), [state.level]);
   const activeListeningGym = useMemo(() => getListeningGymByLevel(state.level), [state.level]);
   const activeVocab = useMemo(
-    () => (state.level === 'hsk2' ? HSK2_VOCAB : RAW_VOCAB),
-    [state.level]
+    () =>
+      state.level === 'hsk2'
+        ? state.hsk2IncludeHsk1
+          ? [...HSK2_VOCAB, ...RAW_VOCAB]
+          : HSK2_VOCAB
+        : RAW_VOCAB,
+    [state.level, state.hsk2IncludeHsk1]
   );
   const levelSpec = useMemo(() => getLevelExamSpec(state.level), [state.level]);
 
@@ -764,6 +866,10 @@ export default function App() {
     if (
       state.mode === 'challenge' ||
       state.mode === 'lessons' ||
+      state.mode === 'stories' ||
+      state.mode === 'radicals' ||
+      state.mode === 'tone_trainer' ||
+      state.mode === 'hskk' ||
       state.mode === 'dictation' ||
       state.mode === 'traps' ||
       state.mode === 'writing'
@@ -1801,6 +1907,39 @@ export default function App() {
           ...newDiagEvents,
         ]);
 
+        // Record exam attempt into examHistory (last 8 attempts per level_track)
+        const spec = getLevelExamSpec(prev.level);
+        let listenOk = 0;
+        let readOk = 0;
+        let writeOk = 0;
+        trackQs.forEach((q) => {
+          if (nextExamAnswers[q.id]?.isCorrect) {
+            if (q.section === 'listen') listenOk += 1;
+            else if (q.section === 'write') writeOk += 1;
+            else readOk += 1;
+          }
+        });
+        const listenPts = Math.round((listenOk / Math.max(1, spec.listenCount)) * 100);
+        const readPts = Math.round((readOk / Math.max(1, spec.readCount)) * 100);
+        const writePts =
+          spec.writeCount > 0 ? Math.round((writeOk / Math.max(1, spec.writeCount)) * 100) : 0;
+        const totalPts = listenPts + readPts + writePts;
+        const historyKey = `${prev.level}_${state.examTrack}`;
+        const prevAttempts = prev.examHistory?.[historyKey] || [];
+        const attemptEntry: ExamAttemptEntry = {
+          ts: Date.now(),
+          totalPts,
+          maxScore: spec.maxScore,
+          listenPts,
+          readPts,
+          ...(spec.writeCount > 0 ? { writePts } : {}),
+          passed: totalPts >= spec.passScore,
+        };
+        const nextExamHistory: Record<string, ExamAttemptEntry[]> = {
+          ...(prev.examHistory || {}),
+          [historyKey]: [...prevAttempts, attemptEntry].slice(-8),
+        };
+
         return {
           ...prev,
           answered: prev.answered + draftedEntries.length,
@@ -1812,6 +1951,7 @@ export default function App() {
           errorKinds: nextErrorKinds,
           examAnswers: nextExamAnswers,
           diagnosticEvents: mergedDiag,
+          examHistory: nextExamHistory,
         };
       });
 
@@ -2191,6 +2331,12 @@ export default function App() {
       diagnosticEvents: state.diagnosticEvents || [],
       dailyPlanMinutes: state.dailyPlanMinutes ?? 10,
       dailyActivityLog: state.dailyActivityLog,
+      examHistory: state.examHistory || {},
+      completedStoryIds: state.completedStoryIds || [],
+      storyQuizBest: state.storyQuizBest || {},
+      toneDrillStats: state.toneDrillStats || {},
+      masteredRadicalIds: state.masteredRadicalIds || [],
+      hskkHistory: state.hskkHistory || [],
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -2273,6 +2419,27 @@ export default function App() {
       const validPlanMin: DailyPlanMinutes | undefined =
         planMin === 5 || planMin === 10 || planMin === 20 ? planMin : undefined;
       const rawLog = parsed.dailyActivityLog as Partial<DailyActivityLog> | undefined;
+      const validExamHistory: Record<string, ExamAttemptEntry[]> = {};
+      if (parsed.examHistory && typeof parsed.examHistory === 'object' && !Array.isArray(parsed.examHistory)) {
+        for (const [k, v] of Object.entries(parsed.examHistory as Record<string, unknown>).slice(0, 20)) {
+          if (k.length <= 32 && Array.isArray(v)) {
+            const list = v
+              .filter(
+                (item): item is ExamAttemptEntry =>
+                  Boolean(item) &&
+                  typeof item === 'object' &&
+                  typeof (item as ExamAttemptEntry).ts === 'number' &&
+                  typeof (item as ExamAttemptEntry).totalPts === 'number' &&
+                  typeof (item as ExamAttemptEntry).maxScore === 'number' &&
+                  typeof (item as ExamAttemptEntry).listenPts === 'number' &&
+                  typeof (item as ExamAttemptEntry).readPts === 'number' &&
+                  typeof (item as ExamAttemptEntry).passed === 'boolean'
+              )
+              .slice(-8);
+            if (list.length > 0) validExamHistory[k] = list;
+          }
+        }
+      }
 
       setState((prev) => ({
         ...prev,
@@ -2301,6 +2468,29 @@ export default function App() {
           rawLog && typeof rawLog.date === 'string'
             ? ensureTodayLog(rawLog as DailyActivityLog)
             : prev.dailyActivityLog,
+        examHistory:
+          Object.keys(validExamHistory).length > 0 ? validExamHistory : prev.examHistory,
+        completedStoryIds: isStrArr(parsed.completedStoryIds)
+          ? parsed.completedStoryIds
+          : prev.completedStoryIds,
+        storyQuizBest:
+          parsed.storyQuizBest &&
+          typeof parsed.storyQuizBest === 'object' &&
+          !Array.isArray(parsed.storyQuizBest)
+            ? (parsed.storyQuizBest as Record<string, number>)
+            : prev.storyQuizBest,
+        toneDrillStats:
+          parsed.toneDrillStats &&
+          typeof parsed.toneDrillStats === 'object' &&
+          !Array.isArray(parsed.toneDrillStats)
+            ? (parsed.toneDrillStats as AppState['toneDrillStats'])
+            : prev.toneDrillStats,
+        masteredRadicalIds: isStrArr(parsed.masteredRadicalIds)
+          ? parsed.masteredRadicalIds
+          : prev.masteredRadicalIds,
+        hskkHistory: Array.isArray(parsed.hskkHistory)
+          ? (parsed.hskkHistory as HskkAttemptEntry[]).slice(-20)
+          : prev.hskkHistory,
         dailyChallenge:
           dc && typeof dc.dailyStreak === 'number' && typeof dc.totalCompleted === 'number'
             ? {
@@ -2316,6 +2506,77 @@ export default function App() {
     }
   }, []);
 
+  const handleAddVocabToSrs = useCallback((vocabId: string) => {
+    setState((prev) => {
+      if (prev.srsCards[vocabId]) return prev;
+      return {
+        ...prev,
+        srsCards: {
+          ...prev.srsCards,
+          [vocabId]: {
+            intervalDays: 0,
+            easeFactor: 2.5,
+            repetitions: 0,
+            lapses: 0,
+            dueAt: Date.now(),
+            lastReviewedAt: 0,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const handleStoryCompleted = useCallback((storyId: string, quizScore: number) => {
+    setState((prev) => {
+      const existingIds = prev.completedStoryIds || [];
+      const nextIds = existingIds.includes(storyId) ? existingIds : [...existingIds, storyId];
+      const prevBest = prev.storyQuizBest?.[storyId] ?? 0;
+      return {
+        ...prev,
+        completedStoryIds: nextIds,
+        storyQuizBest: {
+          ...(prev.storyQuizBest || {}),
+          [storyId]: Math.max(prevBest, quizScore),
+        },
+      };
+    });
+  }, []);
+
+  const handleRecordToneResult = useCallback((category: ToneDrillCategory, isCorrect: boolean) => {
+    setState((prev) => {
+      const currentStats = prev.toneDrillStats || {};
+      const cur = currentStats[category] || { correct: 0, total: 0 };
+      return {
+        ...prev,
+        toneDrillStats: {
+          ...currentStats,
+          [category]: {
+            correct: cur.correct + (isCorrect ? 1 : 0),
+            total: cur.total + 1,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const handleMarkRadicalMastered = useCallback((radicalId: string) => {
+    setState((prev) => {
+      const existing = prev.masteredRadicalIds || [];
+      if (existing.includes(radicalId)) return prev;
+      return {
+        ...prev,
+        masteredRadicalIds: [...existing, radicalId],
+      };
+    });
+  }, []);
+
+  const handleSaveHskkAttempt = useCallback((entry: HskkAttemptEntry) => {
+    setState((prev) => ({
+      ...prev,
+      hskkHistory: [...(prev.hskkHistory || []), entry].slice(-20),
+    }));
+  }, []);
+
   const handleResetScope = useCallback(
     (scope: 'srs' | 'exams' | 'all') => {
       setCurrentIndex(0);
@@ -2324,7 +2585,7 @@ export default function App() {
       } else if (scope === 'exams') {
         setTimerRunning(false);
         setTimerSeconds(levelSpec.fullMinutes * 60);
-        setState((prev) => ({ ...prev, examAnswers: {} }));
+        setState((prev) => ({ ...prev, examAnswers: {}, hskkHistory: [] }));
       } else {
         setTimerRunning(false);
         setTimerSeconds(levelSpec.fullMinutes * 60);
@@ -2341,6 +2602,11 @@ export default function App() {
           listeningGymAnswers: {},
           srsCards: {},
           dailyChallenge: { ...DEFAULT_STATE.dailyChallenge },
+          completedStoryIds: [],
+          storyQuizBest: {},
+          toneDrillStats: {},
+          masteredRadicalIds: [],
+          hskkHistory: [],
         }));
       }
     },
@@ -2353,6 +2619,10 @@ export default function App() {
       if (
         state.screen === 'dashboard' ||
         state.mode === 'lessons' ||
+        state.mode === 'stories' ||
+        state.mode === 'radicals' ||
+        state.mode === 'tone_trainer' ||
+        state.mode === 'hskk' ||
         state.mode === 'dictation' ||
         state.mode === 'traps' ||
         state.mode === 'writing' ||
@@ -2838,6 +3108,8 @@ export default function App() {
                 <span>PC</span>
               </button>
 
+              <PWAInstallButton lang={lang} compact />
+
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
@@ -2945,6 +3217,8 @@ export default function App() {
                 </button>
               )}
 
+              <PWAInstallButton lang={lang} compact />
+
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
@@ -2978,8 +3252,12 @@ export default function App() {
             errorCount={levelErrorIds.length}
             dueFlashCount={srsDueInfo.dueCount}
             completedLessonIds={state.completedLessonIds}
+            completedStoryIds={state.completedStoryIds || []}
+            masteredRadicalIds={state.masteredRadicalIds || []}
+            hskkHistory={state.hskkHistory || []}
             activeTrack={state.examTrack}
             trackSummaries={hubTrackSummaries}
+            examHistory={state.examHistory || {}}
             dailyPlanMinutes={state.dailyPlanMinutes ?? 10}
             todayLog={todayActivityLog}
             diagnosticReport={dashboardDiagnosticReport}
@@ -3007,6 +3285,10 @@ export default function App() {
             }
             onLaunchNextLesson={(lessonId) => openLessonsSection('lesson', lessonId)}
             onOpenLessonsHub={() => openLessonsSection('map')}
+            onOpenStories={() => launchActivity('stories')}
+            onOpenRadicals={() => launchActivity('radicals')}
+            onOpenToneTrainer={() => launchActivity('tone_trainer')}
+            onOpenHskk={() => launchActivity('hskk')}
             onOpenListeningGym={() => launchActivity('listening_gym')}
             onOpenDictation={() => launchActivity('dictation')}
             onOpenTraps={() => launchActivity('traps')}
@@ -3019,6 +3301,49 @@ export default function App() {
             onOpenFlashcards={() => launchActivity('flash')}
             onLaunchFocusedReview={() => launchFocusedReview()}
             onNavigateTab={navigateDashboardTab}
+          />
+        ) : state.mode === 'stories' ? (
+          <StoriesView
+            level={state.level}
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            showPinyin={state.showPinyin}
+            toneColors={state.toneColors}
+            allVocab={[...RAW_VOCAB, ...HSK2_VOCAB]}
+            srsCards={state.srsCards}
+            completedStoryIds={state.completedStoryIds || []}
+            storyQuizBest={state.storyQuizBest || {}}
+            onBack={openDashboard}
+            onAddVocabToSrs={handleAddVocabToSrs}
+            onOpenWritingModal={(target) => setFlashWritingTarget(target)}
+            onStoryCompleted={handleStoryCompleted}
+          />
+        ) : state.mode === 'radicals' ? (
+          <RadicalsView
+            lang={lang}
+            toneColors={state.toneColors}
+            masteredRadicalIds={state.masteredRadicalIds || []}
+            onMarkRadicalMastered={handleMarkRadicalMastered}
+            onOpenWritingModal={(target) => setFlashWritingTarget(target)}
+            onBack={openDashboard}
+          />
+        ) : state.mode === 'tone_trainer' ? (
+          <ToneTrainerView
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            toneDrillStats={state.toneDrillStats || {}}
+            onRecordResult={handleRecordToneResult}
+            onBack={openDashboard}
+          />
+        ) : state.mode === 'hskk' ? (
+          <HskkSimulatorView
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            hskkHistory={state.hskkHistory || []}
+            onSaveAttempt={handleSaveHskkAttempt}
+            onBack={openDashboard}
           />
         ) : state.mode === 'lessons' ? (
           <LessonsView
@@ -3272,7 +3597,21 @@ export default function App() {
                   </div>
                   {state.mode === 'exam' && (
                     <span className="text-[12px] font-semibold text-[var(--ink)] tabular-nums">
-                      {formatTime(timerSeconds)}
+                      {sectionTimerMode && state.examSection === 'all'
+                        ? `${
+                            activeTimerSection === 'listen'
+                              ? lang === 'en'
+                                ? 'Listen'
+                                : 'Ascolto'
+                              : activeTimerSection === 'read'
+                              ? lang === 'en'
+                                ? 'Read'
+                                : 'Lettura'
+                              : lang === 'en'
+                              ? 'Write'
+                              : 'Scrittura'
+                          } · ${formatTime(timerSeconds)}`
+                        : formatTime(timerSeconds)}
                     </span>
                   )}
                 </div>
@@ -3692,6 +4031,43 @@ export default function App() {
                               : ui.examTimerOff}
                           </span>
                         </button>
+                        {state.examSection === 'all' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextMode = !sectionTimerMode;
+                              setSectionTimerMode(nextMode);
+                              setTimerRunning(false);
+                              if (nextMode) {
+                                const currentSec =
+                                  currentItem && currentItem._kind === 'exam'
+                                    ? currentItem.section
+                                    : 'listen';
+                                setActiveTimerSection(currentSec);
+                                setTimerSeconds(getExamDurationSeconds(state.level, currentSec));
+                              } else {
+                                setTimerSeconds(getExamDurationSeconds(state.level, 'all'));
+                              }
+                            }}
+                            className={`toggle-btn ${sectionTimerMode ? 'active-teal' : ''}`}
+                            style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                            title={
+                              lang === 'en'
+                                ? 'Switch between full exam clock and official per-section countdowns'
+                                : 'Alterna tra cronometro unico e timer ufficiale per singola sezione'
+                            }
+                          >
+                            <span>
+                              {sectionTimerMode
+                                ? lang === 'en'
+                                  ? 'Section Timer: ON'
+                                  : 'Timer Sezione: ON'
+                                : lang === 'en'
+                                ? 'Section Timer'
+                                : 'Timer per Sezione'}
+                            </span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={handleResetClick}
@@ -3701,6 +4077,71 @@ export default function App() {
                         </button>
                       </div>
                     </div>
+
+                    {sectionTimerMode && state.examSection === 'all' && timerSeconds === 0 && (() => {
+                      const nextSec: 'read' | 'write' | null =
+                        activeTimerSection === 'listen'
+                          ? 'read'
+                          : activeTimerSection === 'read' && levelSpec.writeCount > 0
+                          ? 'write'
+                          : null;
+                      const finishedLabel =
+                        activeTimerSection === 'listen'
+                          ? lang === 'en'
+                            ? 'Listening'
+                            : 'Ascolto'
+                          : activeTimerSection === 'read'
+                          ? lang === 'en'
+                            ? 'Reading'
+                            : 'Lettura'
+                          : lang === 'en'
+                          ? 'Writing'
+                          : 'Scrittura';
+                      const nextLabel =
+                        nextSec === 'read'
+                          ? lang === 'en'
+                            ? `Reading (${levelSpec.readMinutes} min)`
+                            : `Lettura (${levelSpec.readMinutes} min)`
+                          : nextSec === 'write'
+                          ? lang === 'en'
+                            ? `Writing (${levelSpec.writeMinutes} min)`
+                            : `Scrittura (${levelSpec.writeMinutes} min)`
+                          : '';
+                      return (
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[4px] border border-[var(--hsk-red)]/40 bg-[#FAF7F1] px-3.5 py-2.5">
+                          <span className="text-[13px] font-semibold text-[var(--ink)]">
+                            {lang === 'en'
+                              ? `${finishedLabel} time is up.`
+                              : `Tempo ${finishedLabel} terminato.`}
+                          </span>
+                          {nextSec ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const targetIdx = currentPool.findIndex(
+                                  (item) => item._kind === 'exam' && item.section === nextSec
+                                );
+                                if (targetIdx >= 0) setCurrentIndex(targetIdx);
+                                setActiveTimerSection(nextSec);
+                                setTimerSeconds(getExamDurationSeconds(state.level, nextSec));
+                                setTimerRunning(true);
+                              }}
+                              className="rounded-[4px] bg-[var(--hsk-red)] px-3 py-1.5 text-[12px] font-semibold text-[#FAF7F1] hover:bg-[var(--hsk-red-dark)] cursor-pointer"
+                            >
+                              {lang === 'en' ? `Go to ${nextLabel}` : `Passa a ${nextLabel}`}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={submitDeferredExam}
+                              className="rounded-[4px] bg-[var(--hsk-red)] px-3 py-1.5 text-[12px] font-semibold text-[#FAF7F1] hover:bg-[var(--hsk-red-dark)] cursor-pointer"
+                            >
+                              {lang === 'en' ? 'Submit Exam' : 'Consegna Esame'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     <div className="pill-row mb-2.5">
                       {EXAM_TRACKS.map((tr) => {
@@ -3771,6 +4212,7 @@ export default function App() {
                           onClick={() => {
                             setCurrentIndex(0);
                             setTimerRunning(false);
+                            setSectionTimerMode(false);
                             setTimerSeconds(getExamDurationSeconds(state.level, sec.key));
                             setState((prev) => ({
                               ...prev,
@@ -3956,9 +4398,49 @@ export default function App() {
                   <div className={isMobileView ? 'mt-3 pt-3 border-t border-[var(--border)]/70' : ''}>
                     <div className="filter-header">
                       <span>{ui.filterCategoryHeader}</span>
-                      <button type="button" onClick={handleResetClick} className="reset-link">
-                        {resetConfirm ? ui.confirmResetText : ui.resetProgress}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {state.level === 'hsk2' && (
+                          <div
+                            className="inline-flex rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] p-0.5 text-[12px]"
+                            role="group"
+                            aria-label={
+                              lang === 'en' ? 'HSK 2 vocabulary scope' : 'Ambito lessico HSK 2'
+                            }
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCurrentIndex(0);
+                                setState((prev) => ({ ...prev, hsk2IncludeHsk1: false }));
+                              }}
+                              className={`rounded-[3px] px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                                !state.hsk2IncludeHsk1
+                                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              {lang === 'en' ? '200 new HSK 2' : 'Solo 200 nuove'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCurrentIndex(0);
+                                setState((prev) => ({ ...prev, hsk2IncludeHsk1: true }));
+                              }}
+                              className={`rounded-[3px] px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                                state.hsk2IncludeHsk1
+                                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              {lang === 'en' ? 'All 500 (HSK 1+2)' : 'Tutte 500 (HSK 1+2)'}
+                            </button>
+                          </div>
+                        )}
+                        <button type="button" onClick={handleResetClick} className="reset-link">
+                          {resetConfirm ? ui.confirmResetText : ui.resetProgress}
+                        </button>
+                      </div>
                     </div>
                     <div className="pill-row">
                       {CATEGORIES.map((cat) => {
@@ -4409,13 +4891,6 @@ export default function App() {
                               </div>
                             </div>
 
-                            {state.level === 'hsk1' && state.mode === 'exam' && (
-                              <OfficialAudioReferenceBar
-                                lang={lang}
-                                activeSubPart={currentItem.subPart}
-                              />
-                            )}
-
                             <div className="blind-script-box">
                               {!blindRevealed ? (
                                 <div className="blind-mask">
@@ -4619,33 +5094,20 @@ export default function App() {
                         currentItem.writingPrompt?.kind === 'fill_hanzi' &&
                         !w2AssistedMode ? (
                         <div className="flex flex-col items-center gap-3 pt-1">
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              resolveExamWrittenChar(w2TypedChar);
-                            }}
-                            className="flex flex-wrap items-center justify-center gap-2.5 w-full"
-                          >
-                            <input
-                              type="text"
-                              value={w2TypedChar}
-                              disabled={isResolved}
-                              maxLength={4}
-                              onChange={(e) => setW2TypedChar(e.target.value)}
-                              placeholder="汉字"
-                              aria-label={
-                                lang === 'en'
-                                  ? 'Type missing Chinese character'
-                                  : 'Scrivi il carattere cinese mancante'
-                              }
-                              className="h-14 w-36 rounded-[4px] border border-[var(--border-strong)] bg-[var(--paper-card)] px-3 text-center font-chinese text-3xl font-semibold text-[var(--ink)] placeholder:text-[var(--muted-light)] focus:border-[var(--hsk-red)] focus:outline-none disabled:opacity-70"
-                            />
-                            <button
-                              type="submit"
-                              disabled={isResolved || !w2TypedChar.trim()}
-                              className="min-h-[56px] rounded-[4px] bg-[var(--hsk-red)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--hsk-red-dark)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
-                            >
-                              {state.mode === 'exam' && state.examDeferredGrading !== false
+                          <PinyinCharInput
+                            value={w2TypedChar}
+                            onChange={setW2TypedChar}
+                            onSubmit={(val) => resolveExamWrittenChar(val)}
+                            disabled={isResolved}
+                            questionId={currentItem.id}
+                            lang={lang}
+                            savedDraftChar={
+                              state.mode === 'exam' && state.examDeferredGrading !== false
+                                ? examDrafts[currentItem.id]?.selectedZh
+                                : undefined
+                            }
+                            submitLabel={
+                              state.mode === 'exam' && state.examDeferredGrading !== false
                                 ? examDrafts[currentItem.id]
                                   ? lang === 'en'
                                     ? 'Update'
@@ -4655,33 +5117,18 @@ export default function App() {
                                   : 'Salva risposta'
                                 : lang === 'en'
                                 ? 'Check'
-                                : 'Verifica'}
-                            </button>
-                          </form>
-                          {state.mode === 'exam' &&
-                            state.examDeferredGrading !== false &&
-                            examDrafts[currentItem.id]?.selectedZh && (
-                              <div className="text-xs font-semibold text-[var(--ink)]">
-                                {lang === 'en' ? 'Saved:' : 'Risposta salvata:'}{' '}
-                                <span className="font-chinese text-base">
-                                  {examDrafts[currentItem.id].selectedZh}
-                                </span>
-                              </div>
-                            )}
+                                : 'Verifica'
+                            }
+                          />
                           <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--muted)]">
-                            <span>
-                              {lang === 'en'
-                                ? 'Use a Chinese Pinyin keyboard or switch to assisted mode.'
-                                : 'Usa una tastiera cinese Pinyin oppure passa alla modalità assistita.'}
-                            </span>
                             <button
                               type="button"
                               onClick={() => setW2AssistedMode(true)}
                               className="font-semibold text-[var(--hsk-red)] underline underline-offset-4 hover:text-[var(--hsk-red-dark)] cursor-pointer"
                             >
                               {lang === 'en'
-                                ? 'Assisted mode (A/B/C)'
-                                : 'Modalità assistita (A/B/C)'}
+                                ? 'Switch to assisted mode (A/B/C)'
+                                : 'Passa alla modalità assistita (A/B/C)'}
                             </button>
                           </div>
                         </div>
@@ -5674,12 +6121,18 @@ export default function App() {
         lastCloudSyncAt={lastCloudSyncAt}
         onConnectCloudAccount={handleConnectCloudAccount}
         onDisconnectCloudAccount={handleDisconnectCloudAccount}
+        onDeleteCloudAccountData={handleDeleteCloudAccountData}
         onManualCloudSync={handleManualCloudSync}
         onChangePreviewPlan={handleChangePreviewPlan}
         onOpenPaywall={() => openPaywall('exam_prova2_5')}
         onExportBackup={handleExportBackup}
         onImportBackup={handleImportBackup}
         onResetScope={handleResetScope}
+        preferredVoiceUri={state.preferredVoiceUri || ''}
+        audioSpeed={state.audioSpeed}
+        onChangePreferredVoiceUri={(uri) =>
+          setState((prev) => ({ ...prev, preferredVoiceUri: uri }))
+        }
         statsSummary={{
           examAnswered: Object.keys(state.examAnswers).length,
           srsReviewed: Object.keys(state.srsCards).length,
@@ -5695,6 +6148,9 @@ export default function App() {
         onChangeTab={setLegalTab}
         onClose={() => setLegalModalOpen(false)}
       />
+
+      {/* NON-INTRUSIVE OFFLINE STATUS INDICATOR */}
+      <OfflineIndicator lang={lang} />
     </div>
   );
 }

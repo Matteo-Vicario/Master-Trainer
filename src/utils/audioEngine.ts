@@ -13,7 +13,15 @@ export interface ExamAudioOptions {
   onPhaseChange?: (phase: ListeningPhase | null) => void;
 }
 
+export interface MandarinVoiceOption {
+  voiceURI: string;
+  name: string;
+  lang: string;
+  localService: boolean;
+}
+
 let zhVoices: SpeechSynthesisVoice[] = [];
+let preferredVoiceUri = '';
 let voicesChecked = false;
 let nativeSpeechBroken = false;
 let speechSessionToken = 0;
@@ -21,6 +29,7 @@ let pendingTimerId: number | null = null;
 let watchdogTimerId: number | null = null;
 // Keep a strong reference to active SpeechSynthesisUtterance to prevent Chrome/Safari GC bug
 let activeUtterance: SpeechSynthesisUtterance | null = null;
+const voiceChangeListeners = new Set<() => void>();
 
 // Single reusable HTMLAudioElement for reliable iOS/Android multi-step playback
 let sharedAudioEl: HTMLAudioElement | null = null;
@@ -101,11 +110,62 @@ function loadVoices() {
   } catch {
     zhVoices = [];
   }
+  voiceChangeListeners.forEach((cb) => {
+    try {
+      cb();
+    } catch {
+      // ignore listener errors
+    }
+  });
 }
 
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   loadVoices();
   window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+export function getAvailableMandarinVoices(): MandarinVoiceOption[] {
+  if (zhVoices.length === 0) {
+    loadVoices();
+  }
+  const seen = new Set<string>();
+  const out: MandarinVoiceOption[] = [];
+  for (const v of zhVoices) {
+    const uri = v.voiceURI || v.name;
+    if (seen.has(uri)) continue;
+    seen.add(uri);
+    out.push({
+      voiceURI: uri,
+      name: v.name,
+      lang: v.lang,
+      localService: Boolean(v.localService),
+    });
+  }
+  return out;
+}
+
+export function setPreferredVoiceUri(uri: string): void {
+  preferredVoiceUri = typeof uri === 'string' ? uri.trim() : '';
+  nativeSpeechBroken = false;
+}
+
+export function getPreferredVoiceUri(): string {
+  return preferredVoiceUri;
+}
+
+export function subscribeVoicesChanged(cb: () => void): () => void {
+  voiceChangeListeners.add(cb);
+  return () => {
+    voiceChangeListeners.delete(cb);
+  };
+}
+
+export function testMandarinVoice(uri?: string, rate = 0.95): void {
+  if (typeof uri === 'string') {
+    preferredVoiceUri = uri.trim();
+  }
+  nativeSpeechBroken = false;
+  speakSingleText('你好，欢迎来到汉语水平考试练习！', rate, 'f');
 }
 
 function clearTimers() {
@@ -185,6 +245,19 @@ function getVoiceForRole(
       pitch: role === 'm' ? 0.8 : role === 'f' ? 1.14 : 0.98,
       rateFactor: role === 'n' ? 0.96 : 1,
     };
+  }
+
+  if (preferredVoiceUri) {
+    const pinned = zhVoices.find(
+      (v) => v.voiceURI === preferredVoiceUri || v.name === preferredVoiceUri
+    );
+    if (pinned) {
+      return {
+        voice: pinned,
+        pitch: role === 'm' ? 0.88 : role === 'f' ? 1.03 : 0.98,
+        rateFactor: role === 'n' ? 0.96 : 1.0,
+      };
+    }
   }
 
   const femaleVoice =
@@ -432,29 +505,40 @@ function numberToZh(n: number): string {
   return `${tens === 1 ? '' : ZH_DIGITS[tens]}十${ones === 0 ? '' : ZH_DIGITS[ones]}`;
 }
 
-export function speakSingleText(text: string, rate = 0.9, role: 'n' | 'f' | 'm' = 'n') {
+export function speakSingleText(
+  text: string,
+  rate = 0.9,
+  role: 'n' | 'f' | 'm' = 'n',
+  onDone?: () => void
+) {
   const wasSpeakingNative =
     typeof window !== 'undefined' &&
     'speechSynthesis' in window &&
     (window.speechSynthesis.speaking || window.speechSynthesis.pending);
 
   stopAudio();
-  if (typeof window === 'undefined' || !text) return;
+  if (typeof window === 'undefined' || !text) {
+    onDone?.();
+    return;
+  }
 
   const cleaned = text.split('/')[0].replace(/[，。？！（）★]/g, ' ').trim();
-  if (!cleaned) return;
+  if (!cleaned) {
+    onDone?.();
+    return;
+  }
 
   const token = ++speechSessionToken;
+  let finished = false;
+  const finishOnce = () => {
+    if (finished || token !== speechSessionToken) return;
+    finished = true;
+    onDone?.();
+  };
+
   const run = () => {
     if (token !== speechSessionToken) return;
-    speakStepWithFallback(
-      cleaned,
-      role,
-      rate,
-      token,
-      () => {},
-      () => {}
-    );
+    speakStepWithFallback(cleaned, role, rate, token, finishOnce, finishOnce);
   };
 
   // Avoid Chrome/Safari bug where cancel() right before speak() silences the new utterance

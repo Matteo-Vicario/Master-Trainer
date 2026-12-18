@@ -21,6 +21,7 @@ import type {
   DailyPlanMinutes,
   DiagnosticEvent,
   ExamAnswerRecord,
+  ExamAttemptEntry,
   ProFeatureKey,
   SrsCardState,
 } from '../types';
@@ -62,6 +63,7 @@ export interface CloudProgressPayload {
   diagnosticEvents: DiagnosticEvent[];
   dailyPlanMinutes: DailyPlanMinutes;
   dailyActivityLog: DailyActivityLog;
+  examHistory: Record<string, ExamAttemptEntry[]>;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -213,6 +215,46 @@ function sanitizeDiagnosticEvents(events?: DiagnosticEvent[]): DiagnosticEvent[]
     .slice(-200);
 }
 
+function sanitizeExamHistory(
+  raw?: Record<string, ExamAttemptEntry[]>
+): Record<string, ExamAttemptEntry[]> {
+  const out: Record<string, ExamAttemptEntry[]> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const entries = Object.entries(raw).slice(0, 20);
+  for (const [k, list] of entries) {
+    if (k.length > 32 || !Array.isArray(list)) continue;
+    const cleaned: ExamAttemptEntry[] = [];
+    for (const item of list.slice(-8)) {
+      if (
+        item &&
+        typeof item === 'object' &&
+        typeof item.ts === 'number' &&
+        typeof item.totalPts === 'number' &&
+        typeof item.maxScore === 'number' &&
+        typeof item.listenPts === 'number' &&
+        typeof item.readPts === 'number' &&
+        typeof item.passed === 'boolean'
+      ) {
+        cleaned.push({
+          ts: Math.round(item.ts),
+          totalPts: Math.max(0, Math.min(300, Math.round(item.totalPts))),
+          maxScore: Math.max(100, Math.min(300, Math.round(item.maxScore))),
+          listenPts: Math.max(0, Math.min(100, Math.round(item.listenPts))),
+          readPts: Math.max(0, Math.min(100, Math.round(item.readPts))),
+          ...(typeof item.writePts === 'number'
+            ? { writePts: Math.max(0, Math.min(100, Math.round(item.writePts))) }
+            : {}),
+          passed: item.passed,
+        });
+      }
+    }
+    if (cleaned.length > 0) {
+      out[k] = cleaned;
+    }
+  }
+  return out;
+}
+
 export function extractCloudProgress(state: AppState): CloudProgressPayload {
   const safePlan: DailyPlanMinutes =
     state.dailyPlanMinutes === 5 || state.dailyPlanMinutes === 10 || state.dailyPlanMinutes === 20
@@ -244,6 +286,7 @@ export function extractCloudProgress(state: AppState): CloudProgressPayload {
     diagnosticEvents: sanitizeDiagnosticEvents(state.diagnosticEvents),
     dailyPlanMinutes: safePlan,
     dailyActivityLog: sanitizeDailyLog(state.dailyActivityLog),
+    examHistory: sanitizeExamHistory(state.examHistory),
   };
 }
 
@@ -290,6 +333,7 @@ export async function loadUserProgressFromCloud(
         diagnosticEvents: sanitizeDiagnosticEvents(raw.diagnosticEvents),
         dailyPlanMinutes: safePlan,
         dailyActivityLog: sanitizeDailyLog(raw.dailyActivityLog),
+        examHistory: sanitizeExamHistory(raw.examHistory),
       },
     };
   } catch (error) {
@@ -325,6 +369,7 @@ export async function saveUserProgressToCloud(
     diagnosticEvents: progress.diagnosticEvents,
     dailyPlanMinutes: progress.dailyPlanMinutes,
     dailyActivityLog: progress.dailyActivityLog,
+    examHistory: progress.examHistory,
   };
 
   if (docKnownToExist) {
@@ -352,6 +397,15 @@ export async function saveUserProgressToCloud(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteUserProgressFromCloud(uid: string): Promise<void> {
+  const path = `users/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -441,6 +495,22 @@ export function mergeLocalAndCloudProgress(
         : cloud.dailyChallenge.lastCompletedDate
       : local.dailyChallenge.lastCompletedDate || cloud.dailyChallenge.lastCompletedDate;
 
+  const mergedExamHistory: Record<string, ExamAttemptEntry[]> = {};
+  const allHistoryKeys = new Set<string>([
+    ...Object.keys(cloud.examHistory || {}),
+    ...Object.keys(local.examHistory || {}),
+  ]);
+  for (const key of Array.from(allHistoryKeys).slice(0, 20)) {
+    const byTs = new Map<number, ExamAttemptEntry>();
+    for (const entry of [...(cloud.examHistory?.[key] || []), ...(local.examHistory?.[key] || [])]) {
+      byTs.set(entry.ts, entry);
+    }
+    const sorted = Array.from(byTs.values())
+      .sort((a, b) => a.ts - b.ts)
+      .slice(-8);
+    if (sorted.length > 0) mergedExamHistory[key] = sorted;
+  }
+
   return {
     score: Math.max(local.score, cloud.score),
     streak: Math.max(local.streak, cloud.streak),
@@ -465,5 +535,6 @@ export function mergeLocalAndCloudProgress(
     diagnosticEvents: mergedDiag,
     dailyPlanMinutes: local.dailyPlanMinutes || cloud.dailyPlanMinutes || 10,
     dailyActivityLog: mergedLog,
+    examHistory: mergedExamHistory,
   };
 }

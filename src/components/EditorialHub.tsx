@@ -2,9 +2,11 @@ import React, { useMemo } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  AudioLines,
   BarChart3,
   BookMarked,
   BookOpen,
+  BookText,
   ChevronRight,
   Compass,
   Headphones,
@@ -15,6 +17,7 @@ import {
   PenTool,
   Puzzle,
   Scale,
+  Shapes,
   Timer,
 } from 'lucide-react';
 import type {
@@ -23,12 +26,16 @@ import type {
   DailyPlanMinutes,
   DashboardTab,
   DiagnosticReport,
+  ExamAttemptEntry,
   ExamSectionKey,
   ExamTrackKey,
   HskLevel,
+  HskkAttemptEntry,
 } from '../types';
 import { EXAM_TRACKS, getLevelExamSpec } from '../data/examBank';
+import { getStoriesByLevel } from '../data/gradedStoriesData';
 import { getLessonModulesByLevel, getLessonsByLevel } from '../data/hsk2LessonsBank';
+import { RADICALS_DATA } from '../data/radicalsData';
 import { getTrackInfo } from '../utils/i18n';
 import { DailyStudyPlanCard } from './DailyStudyPlanCard';
 
@@ -61,8 +68,12 @@ interface EditorialHubProps {
   errorCount: number;
   dueFlashCount: number;
   completedLessonIds: string[];
+  completedStoryIds?: string[];
+  masteredRadicalIds?: string[];
+  hskkHistory?: HskkAttemptEntry[];
   activeTrack: ExamTrackKey;
   trackSummaries: TrackSummaryItem[];
+  examHistory?: Record<string, ExamAttemptEntry[]>;
   // Daily plan & diagnostic
   dailyPlanMinutes: DailyPlanMinutes;
   todayLog: DailyActivityLog;
@@ -77,6 +88,10 @@ interface EditorialHubProps {
   onStartExam: (track: ExamTrackKey, section: ExamSectionKey) => void;
   onLaunchNextLesson: (lessonId: string) => void;
   onOpenLessonsHub: () => void;
+  onOpenStories: () => void;
+  onOpenRadicals: () => void;
+  onOpenToneTrainer: () => void;
+  onOpenHskk: () => void;
   onOpenListeningGym: () => void;
   onOpenDictation: () => void;
   onOpenTraps: () => void;
@@ -108,8 +123,12 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   errorCount,
   dueFlashCount,
   completedLessonIds,
+  completedStoryIds = [],
+  masteredRadicalIds = [],
+  hskkHistory = [],
   activeTrack,
   trackSummaries,
+  examHistory,
   dailyPlanMinutes,
   todayLog,
   diagnosticReport,
@@ -122,6 +141,10 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   onStartExam,
   onLaunchNextLesson,
   onOpenLessonsHub,
+  onOpenStories,
+  onOpenRadicals,
+  onOpenToneTrainer,
+  onOpenHskk,
   onOpenListeningGym,
   onOpenDictation,
   onOpenTraps,
@@ -527,6 +550,54 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
           <div className="divide-y divide-[var(--border)]">
             <button
               type="button"
+              onClick={onOpenStories}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <BookText {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Graded stories' : 'Storie graduate'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                    {(() => {
+                      const levelStories = getStoriesByLevel(level);
+                      const doneStories = levelStories.filter((s) =>
+                        completedStoryIds.includes(s.id)
+                      ).length;
+                      return isEn
+                        ? `${doneStories}/${levelStories.length} read · Tap any word for translation & SRS`
+                        : `${doneStories}/${levelStories.length} lette · Traduzione al tocco e salvataggio SRS`;
+                    })()}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenRadicals}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Shapes {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Radicals & Hanzi anatomy' : 'Guida radicali e struttura Hanzi'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                    {isEn
+                      ? `${masteredRadicalIds.length}/${RADICALS_DATA.length} mastered · Character breakdown & quiz`
+                      : `${masteredRadicalIds.length}/${RADICALS_DATA.length} verificati · Scomposizione caratteri e quiz`}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
               onClick={onOpenDictation}
               className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
             >
@@ -627,6 +698,15 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
           ? '165 exercises total · Parts 1–4'
           : '165 esercizi in totale · Parti 1–4',
         onClick: onOpenListeningGym,
+      },
+      {
+        id: 'tone_trainer',
+        icon: <AudioLines {...iconProps} />,
+        title: isEn ? 'Tone & minimal-pair trainer' : 'Allenatore di toni e suoni',
+        desc: isEn
+          ? '4 tones · 2-syllable pairs · z/zh, c/ch, s/sh, q/x'
+          : '4 toni · coppie di sillabe · suoni difficili z/zh, c/ch, q/x',
+        onClick: onOpenToneTrainer,
       },
       {
         id: 'vocab',
@@ -837,6 +917,97 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                       ? `${spec.totalQuestions} questions · ${spec.fullMinutes} min`
                       : `${spec.totalQuestions} domande · ${spec.fullMinutes} min`}
                   </div>
+                  {(() => {
+                    const attempts = examHistory?.[`${level}_${track.key}`] || [];
+                    if (attempts.length === 0) return null;
+                    const recent = attempts.slice(-4);
+                    const sparkW = 64;
+                    const sparkH = 18;
+                    const pad = 2;
+                    const ptsStr =
+                      attempts.length >= 2
+                        ? attempts
+                            .map((a, i) => {
+                              const x =
+                                pad +
+                                (i / Math.max(1, attempts.length - 1)) * (sparkW - pad * 2);
+                              const ratio = Math.max(
+                                0,
+                                Math.min(1, a.totalPts / Math.max(1, a.maxScore))
+                              );
+                              const y = sparkH - pad - ratio * (sparkH - pad * 2);
+                              return `${x.toFixed(1)},${y.toFixed(1)}`;
+                            })
+                            .join(' ')
+                        : '';
+                    const passY =
+                      sparkH -
+                      pad -
+                      (passScore / Math.max(1, maxScore)) * (sparkH - pad * 2);
+                    const lastAttempt = attempts[attempts.length - 1];
+                    const lastRatio = Math.max(
+                      0,
+                      Math.min(1, lastAttempt.totalPts / Math.max(1, lastAttempt.maxScore))
+                    );
+                    const lastY = sparkH - pad - lastRatio * (sparkH - pad * 2);
+                    return (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[12px] text-[var(--muted)] tabular-nums">
+                        <span>
+                          {isEn ? 'History:' : 'Storico:'}{' '}
+                          {recent.map((a, i) => (
+                            <React.Fragment key={`${a.ts}_${i}`}>
+                              {i > 0 && <span className="mx-1 text-[var(--muted-light)]">→</span>}
+                              <span
+                                className={
+                                  i === recent.length - 1
+                                    ? a.passed
+                                      ? 'font-semibold text-[var(--forest-green)]'
+                                      : 'font-semibold text-[var(--hsk-red)]'
+                                    : ''
+                                }
+                              >
+                                {a.totalPts}
+                              </span>
+                            </React.Fragment>
+                          ))}{' '}
+                          pt
+                        </span>
+                        {attempts.length >= 2 && (
+                          <svg
+                            width={sparkW}
+                            height={sparkH}
+                            viewBox={`0 0 ${sparkW} ${sparkH}`}
+                            aria-hidden="true"
+                            className="overflow-visible shrink-0"
+                          >
+                            <line
+                              x1={pad}
+                              x2={sparkW - pad}
+                              y1={passY}
+                              y2={passY}
+                              stroke="var(--border-strong)"
+                              strokeWidth="0.75"
+                              strokeDasharray="2 2"
+                            />
+                            <polyline
+                              fill="none"
+                              stroke="var(--ink)"
+                              strokeWidth="1.4"
+                              strokeLinejoin="round"
+                              strokeLinecap="round"
+                              points={ptsStr}
+                            />
+                            <circle
+                              cx={sparkW - pad}
+                              cy={lastY}
+                              r="2.2"
+                              fill={lastAttempt.passed ? 'var(--forest-green)' : 'var(--hsk-red)'}
+                            />
+                          </svg>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -887,6 +1058,60 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
           );
         })}
       </div>
+
+      {/* HSKK ELEMENTARY ORAL EXAM SIMULATOR */}
+      <section className="pt-2">
+        <div className="pb-2.5 border-b border-[var(--border)]">
+          <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+            HSKK 初级 · {isEn ? 'Oral Exam' : 'Esame Orale'}
+          </div>
+        </div>
+        <div className="py-4 px-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--border)]">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <Mic className="h-[18px] w-[18px] text-[var(--hsk-red)] shrink-0 mt-0.5" strokeWidth={1.6} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <span className="text-[16px] font-semibold text-[var(--ink)]">
+                  {isEn ? 'HSKK Elementary Oral Simulator' : 'Simulatore Orale HSKK Base'}
+                </span>
+                {hskkHistory.length > 0 && (() => {
+                  const last = hskkHistory[hskkHistory.length - 1];
+                  return (
+                    <span
+                      className={`text-[12px] font-semibold tabular-nums ${
+                        last.passed ? 'text-[var(--forest-green)]' : 'text-[var(--hsk-red)]'
+                      }`}
+                    >
+                      {isEn ? 'Last:' : 'Ultimo:'} {last.totalPts}/100
+                    </span>
+                  );
+                })()}
+              </div>
+              <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                {isEn
+                  ? '27 official items · Part I (15 repeat) · Part II (10 reply) · Part III (2 open) · Pass 60/100'
+                  : '27 prove ufficiali · Parte I (15 ripeti) · Parte II (10 rispondi) · Parte III (2 aperte) · Soglia 60/100'}
+              </div>
+              <div className="text-[12px] text-[var(--muted-light)] mt-0.5">
+                {isEn
+                  ? '2 full tracks (A & B) · Local Mandarin mic check & temporary voice replay · Works without mic too'
+                  : '2 tracce complete (A e B) · Microfono mandarino locale e riascolto voce · Funziona anche senza microfono'}
+              </div>
+            </div>
+          </div>
+
+          <div className="pl-8 sm:pl-0 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenHskk}
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-[5px] bg-[var(--ink)] px-4 py-2 text-[13px] font-semibold text-[#FAF7F1] hover:bg-[#302E2B] transition-colors cursor-pointer"
+            >
+              <span>{isEn ? 'Open HSKK Simulator' : 'Apri Simulatore HSKK'}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

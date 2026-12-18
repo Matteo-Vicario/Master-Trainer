@@ -92,11 +92,11 @@ export const SCENE_META: Record<ExamSceneId, SceneMeta> = {
   reading_newspaper: { zh: '爷爷看报纸', py: 'yéye kàn bàozhǐ', it: 'Il nonno legge il giornale', en: 'Grandpa reading the newspaper' },
   speaking_chinese: { zh: '说汉语', py: 'shuō Hànyǔ', it: 'Parlare cinese fluentemente', en: 'Speaking Chinese fluently' },
   wristwatch: { zh: '手表礼物', py: 'shǒubiǎo lǐwù', it: 'Orologio da polso regalo', en: 'Wristwatch birthday gift' },
-  hotel_room: { zh: '干净的宾馆房间', py: 'gānjìng de bīnguǎn fángjiān', it: 'Camera d’albergo pulita', en: 'Clean hotel room' },
+  hotel_room: { zh: '干净的酒店房间', py: 'gānjìng de jiǔdiàn fángjiān', it: 'Camera d’albergo pulita', en: 'Clean hotel room' },
   overcoat: { zh: '大衣', py: 'dàyī', it: 'Cappotto invernale', en: 'Winter overcoat' },
   office_files: { zh: '整理文件', py: 'zhěnglǐ wénjiàn', it: 'Ordinare documenti in ufficio', en: 'Organizing office files' },
   tall_son_dad: { zh: '弟弟比爸爸高', py: 'dìdi bǐ bàba gāo', it: 'Il fratellino più alto di papà', en: 'Younger brother taller than Dad' },
-  city_bus: { zh: '公共汽车', py: 'gōnggòng qìchē', it: 'Autobus cittadino', en: 'City bus' },
+  city_bus: { zh: '公交车', py: 'gōngjiāochē', it: 'Autobus cittadino', en: 'City bus' },
   lecture_hall: { zh: '听教授讲课', py: 'tīng jiàoshòu jiǎngkè', it: 'Conferenza in aula magna', en: 'Professor lecture in hall' },
   reception_form: { zh: '填表格交前台', py: 'tián biǎogé jiāo qiántái', it: 'Modulo alla reception', en: 'Form at the reception desk' },
 };

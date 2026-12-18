@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Clock,
   Cloud,
   CloudOff,
   Crown,
@@ -14,11 +15,19 @@ import {
   Trash2,
   Upload,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import type { AppLanguage, BillingCycle, PlanTier, SubscriptionState } from '../types';
 import {
+  type MandarinVoiceOption,
+  getAvailableMandarinVoices,
+  subscribeVoicesChanged,
+  testMandarinVoice,
+} from '../utils/audioEngine';
+import {
   COMMERCIAL_MODE,
+  ENABLE_CLOUD_LOGIN,
   ENABLE_PREVIEW_PLAN_SWITCHER,
   IS_FREE_OPEN_MODE,
   PLAN_PRICING,
@@ -30,6 +39,7 @@ import {
   downloadWaitlistCsv,
   fetchWaitlistSignupsAdmin,
 } from '../utils/cloudSync';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
   open: boolean;
@@ -43,12 +53,16 @@ interface SettingsModalProps {
   lastCloudSyncAt: number | null;
   onConnectCloudAccount: () => Promise<{ ok: boolean; message: string }>;
   onDisconnectCloudAccount: () => Promise<void>;
+  onDeleteCloudAccountData: () => Promise<{ ok: boolean; message: string }>;
   onManualCloudSync: () => Promise<{ ok: boolean; message: string }>;
   onChangePreviewPlan: (plan: PlanTier, cycle?: BillingCycle) => void;
   onOpenPaywall: () => void;
   onExportBackup: () => void;
   onImportBackup: (rawJson: string) => { ok: boolean; message: string };
   onResetScope: (scope: 'srs' | 'exams' | 'all') => void;
+  preferredVoiceUri: string;
+  audioSpeed: number;
+  onChangePreferredVoiceUri: (uri: string) => void;
   statsSummary: {
     examAnswered: number;
     srsReviewed: number;
@@ -73,17 +87,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   lastCloudSyncAt,
   onConnectCloudAccount,
   onDisconnectCloudAccount,
+  onDeleteCloudAccountData,
   onManualCloudSync,
   onChangePreviewPlan,
   onOpenPaywall,
   onExportBackup,
   onImportBackup,
   onResetScope,
+  preferredVoiceUri,
+  audioSpeed,
+  onChangePreferredVoiceUri,
   statsSummary,
 }) => {
   const [confirmReset, setConfirmReset] = useState<'srs' | 'exams' | 'all' | null>(null);
+  const [confirmDeleteCloud, setConfirmDeleteCloud] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{ ok: boolean; text: string } | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [mandarinVoices, setMandarinVoices] = useState<MandarinVoiceOption[]>(() =>
+    getAvailableMandarinVoices()
+  );
 
   // Admin Waitlist Viewer state
   const [waitlistEntries, setWaitlistEntries] = useState<WaitlistEntry[]>([]);
@@ -91,6 +113,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setMandarinVoices(getAvailableMandarinVoices());
+    return subscribeVoicesChanged(() => {
+      setMandarinVoices(getAvailableMandarinVoices());
+    });
+  }, [open]);
 
   const loadAdminWaitlist = useCallback(async () => {
     if (!isAdmin) return;
@@ -151,6 +181,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setAuthBusy(true);
     try {
       const res = await onManualCloudSync();
+      setStatusBanner({ ok: res.ok, text: res.message });
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleDeleteCloudData = async () => {
+    if (!confirmDeleteCloud) {
+      setConfirmDeleteCloud(true);
+      return;
+    }
+    setAuthBusy(true);
+    setConfirmDeleteCloud(false);
+    setStatusBanner(null);
+    try {
+      const res = await onDeleteCloudAccountData();
+      if (res.ok) {
+        setWaitlistEntries([]);
+      }
       setStatusBanner({ ok: res.ok, text: res.message });
     } finally {
       setAuthBusy(false);
@@ -306,6 +355,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
+        {/* Mandarin Voice Selector & Audio Test */}
+        <div className="mt-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+                <Volume2 className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.6} />
+                <span>{isEn ? 'Mandarin Voice & Audio Test' : 'Voce Mandarina & Test Audio'}</span>
+              </div>
+              <div className="text-[11px] text-[var(--muted)]">
+                {mandarinVoices.length > 0
+                  ? isEn
+                    ? `${mandarinVoices.length} Mandarin device voices detected`
+                    : `${mandarinVoices.length} voci cinesi rilevate sul dispositivo`
+                  : isEn
+                  ? 'No local zh-CN voice installed — automatic Mandarin MP3 fallback active.'
+                  : 'Nessuna voce zh-CN locale rilevata: attivo il motore MP3 Mandarino automatico.'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => testMandarinVoice(preferredVoiceUri, audioSpeed)}
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--card-white)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:border-[var(--hsk-red)] hover:text-[var(--hsk-red)] transition-colors cursor-pointer"
+            >
+              <Volume2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <span>{isEn ? 'Test Audio' : 'Prova audio'}</span>
+            </button>
+          </div>
+          {mandarinVoices.length > 0 && (
+            <div className="mt-2.5">
+              <select
+                value={preferredVoiceUri}
+                onChange={(e) => onChangePreferredVoiceUri(e.target.value)}
+                aria-label={isEn ? 'Select Mandarin voice' : 'Seleziona voce Mandarina'}
+                className="w-full rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] px-3 py-2 text-xs font-medium text-[var(--ink)] focus:border-[var(--hsk-red)] focus:outline-none"
+              >
+                <option value="">
+                  {isEn
+                    ? 'Automatic (best available male/female alternation)'
+                    : 'Automatica (alternanza migliore uomo/donna)'}
+                </option>
+                {mandarinVoices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
         {statusBanner && (
           <div
             className={`mt-4 rounded-xl border px-3.5 py-2.5 text-xs font-bold ${
@@ -426,15 +525,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <CloudOff className="h-4 w-4 text-[var(--slate-teal)]" />
               )}
               <h3 className="text-sm font-extrabold text-[var(--ink)]">
-                {IS_FREE_OPEN_MODE ? '1.' : '2.'} Account &amp; Sincronizzazione Cloud (Opzionale)
+                {IS_FREE_OPEN_MODE ? '1.' : '2.'}{' '}
+                {isEn
+                  ? 'Account & Cloud Sync'
+                  : 'Account & Sincronizzazione Cloud'}
               </h3>
             </div>
             <span
               className={`text-xs font-bold ${
-                cloudUserEmail ? 'text-[var(--forest-green)]' : 'text-[var(--slate-teal-dark)]'
+                cloudUserEmail
+                  ? 'text-[var(--forest-green)]'
+                  : !ENABLE_CLOUD_LOGIN
+                  ? 'text-[var(--muted)]'
+                  : 'text-[var(--slate-teal-dark)]'
               }`}
             >
-              {cloudUserEmail ? 'Cloud Collegato' : 'Solo Archiviazione Locale'}
+              {cloudUserEmail
+                ? isEn
+                  ? 'Cloud Connected'
+                  : 'Cloud Collegato'
+                : !ENABLE_CLOUD_LOGIN
+                ? isEn
+                  ? 'Coming Soon'
+                  : 'In arrivo'
+                : isEn
+                ? 'Local Storage Only'
+                : 'Solo Archiviazione Locale'}
             </span>
           </div>
 
@@ -459,6 +575,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </>
                 )}
               </>
+            ) : !ENABLE_CLOUD_LOGIN ? (
+              isEn ? (
+                <>
+                  Google Sign-In and cross-device cloud sync are coming soon. Right now no account is
+                  needed: your progress ({statsSummary.examAnswered} exam answers,{' '}
+                  {statsSummary.srsReviewed} SRS cards, {statsSummary.dailyStreak}d streak) stays
+                  saved locally on this device, and you can export or restore a JSON backup below
+                  anytime.
+                </>
+              ) : (
+                <>
+                  L’accesso con Google e la sincronizzazione tra dispositivi arriveranno a breve. Al
+                  momento non serve alcun account: i tuoi progressi ({statsSummary.examAnswered}{' '}
+                  risposte d’esame, {statsSummary.srsReviewed} carte SRS, serie{' '}
+                  {statsSummary.dailyStreak}g) restano salvati in locale su questo dispositivo e
+                  puoi sempre esportarli o ripristinarli con il Backup JSON qui sotto.
+                </>
+              )
             ) : (
               <>
                 Nessun login è obbligatorio per studiare: i tuoi progressi (
@@ -488,10 +622,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] disabled:opacity-60 transition cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  <span>Disconnetti</span>
+                  <span>{isEn ? 'Disconnect' : 'Disconnetti'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={handleDeleteCloudData}
+                  className="rounded-xl border border-[#FCA5A5] bg-[var(--hsk-red-light)] px-3.5 py-2 text-xs font-extrabold text-[var(--hsk-red-dark)] hover:bg-[var(--hsk-red)] hover:text-white disabled:opacity-60 transition cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>
+                    {confirmDeleteCloud
+                      ? isEn
+                        ? 'Confirm permanent cloud deletion?'
+                        : 'Conferma eliminazione dati cloud?'
+                      : isEn
+                      ? 'Delete Cloud Data'
+                      : 'Elimina dati cloud'}
+                  </span>
                 </button>
               </>
-            ) : (
+            ) : ENABLE_CLOUD_LOGIN ? (
               <button
                 type="button"
                 disabled={authBusy}
@@ -501,6 +652,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <LogIn className="h-3.5 w-3.5" />
                 <span>{authBusy ? 'Collegamento...' : 'Collega Account Google (Opzionale)'}</span>
               </button>
+            ) : (
+              <div
+                aria-disabled="true"
+                className="inline-flex items-center gap-1.5 rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-3.5 py-2 text-xs font-semibold text-[var(--muted)]"
+              >
+                <Clock className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <span>
+                  {isEn ? 'Google Sign-In — Coming Soon' : 'Accesso con Google — In arrivo'}
+                </span>
+              </div>
             )}
           </div>
         </section>
@@ -673,11 +834,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </section>
 
-        <div className="mt-5 flex justify-end border-t border-[var(--border)] pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+          <PWAInstallButton lang={lang} />
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-[var(--ink)] px-5 py-2 text-xs font-extrabold text-white hover:bg-[#30353C] cursor-pointer"
+            className="ml-auto rounded-xl bg-[var(--ink)] px-5 py-2 text-xs font-extrabold text-white hover:bg-[#30353C] cursor-pointer"
           >
             {isEn ? 'Close Settings' : 'Chiudi Impostazioni'}
           </button>

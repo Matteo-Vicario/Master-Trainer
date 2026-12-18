@@ -525,7 +525,7 @@ export const UI_STRINGS = {
     hide: 'Nascondi',
     footerLine: 'HSK Master Trainer · Preparazione esame HSK 3.0 (HSK 1 e HSK 2)',
     footerDisclaimer:
-      'Materiale didattico indipendente per lo studio del cinese mandarino (HSK 3.0), non affiliato a enti certificatori.',
+      'App didattica indipendente per la preparazione HSK 3.0. Non affiliata né approvata da CTI, CLEC o Hanban.',
     privacyPolicy: 'Privacy',
     termsOfService: 'Termini',
     dayShort: 'g',
@@ -652,7 +652,7 @@ export const UI_STRINGS = {
     hide: 'Hide',
     footerLine: 'HSK Master Trainer · HSK 3.0 Exam Preparation (HSK 1 & HSK 2)',
     footerDisclaimer:
-      'Independent study material for Mandarin Chinese (HSK 3.0), not affiliated with official testing bodies.',
+      'Independent HSK 3.0 study app. Not affiliated with or endorsed by CTI, CLEC, or Hanban.',
     privacyPolicy: 'Privacy',
     termsOfService: 'Terms',
     dayShort: 'd',

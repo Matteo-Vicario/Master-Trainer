@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Shield, X } from 'lucide-react';
 import type { AppLanguage } from '../types';
+import { ENABLE_CLOUD_LOGIN } from '../utils/entitlements';
 
 export type LegalTab = 'privacy' | 'terms';
 
@@ -11,6 +12,8 @@ interface LegalModalProps {
   onChangeTab: (tab: LegalTab) => void;
   onClose: () => void;
 }
+
+const CONTACT_EMAIL = 'matteo.vicario97@gmail.com';
 
 export const LegalModal: React.FC<LegalModalProps> = ({
   open,
@@ -32,16 +35,23 @@ export const LegalModal: React.FC<LegalModalProps> = ({
       aria-labelledby="legal-modal-title"
     >
       <div
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 shadow-2xl"
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[8px] border border-[var(--border)] bg-[var(--card-white)] p-5 sm:p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]">
-              {tab === 'privacy' ? <Shield className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
+            <div className="flex h-10 w-10 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)]">
+              {tab === 'privacy' ? (
+                <Shield className="h-5 w-5" strokeWidth={1.6} />
+              ) : (
+                <FileText className="h-5 w-5" strokeWidth={1.6} />
+              )}
             </div>
             <div>
-              <h2 id="legal-modal-title" className="text-lg font-extrabold text-[var(--ink)]">
+              <h2
+                id="legal-modal-title"
+                className="font-editorial text-lg font-semibold text-[var(--ink)]"
+              >
                 {tab === 'privacy'
                   ? isEn
                     ? 'Privacy Policy (GDPR)'
@@ -52,8 +62,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               </h2>
               <p className="text-xs text-[var(--muted)]">
                 {isEn
-                  ? 'HSK 1 Master Trainer — Free Launch with Pro Waitlist'
-                  : 'HSK 1 Master Trainer — Versione gratuita con Lista d’attesa Pro'}
+                  ? 'HSK Master — Independent HSK 3.0 Study App (HSK 1 & HSK 2)'
+                  : 'HSK Master — App indipendente di preparazione HSK 3.0 (HSK 1 e HSK 2)'}
               </p>
             </div>
           </div>
@@ -61,20 +71,20 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[var(--border)] p-1.5 text-[var(--muted)] hover:bg-[var(--bg-sand)] hover:text-[var(--ink)] cursor-pointer"
+            className="rounded-[5px] border border-[var(--border)] p-1.5 text-[var(--muted)] hover:bg-[var(--bg-sand)] hover:text-[var(--ink)] cursor-pointer"
             aria-label={isEn ? 'Close legal notice' : 'Chiudi informativa legale'}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.6} />
           </button>
         </div>
 
-        <div className="mt-4 inline-flex rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-1">
+        <div className="mt-4 inline-flex rounded-[5px] border border-[var(--border)] bg-[var(--bg-cream)] p-0.5">
           <button
             type="button"
             onClick={() => onChangeTab('privacy')}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-extrabold cursor-pointer transition ${
+            className={`rounded-[4px] px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition ${
               tab === 'privacy'
-                ? 'bg-[var(--ink)] text-white'
+                ? 'bg-[var(--ink)] text-[#FAF7F1]'
                 : 'text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
@@ -83,9 +93,9 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           <button
             type="button"
             onClick={() => onChangeTab('terms')}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-extrabold cursor-pointer transition ${
+            className={`rounded-[4px] px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition ${
               tab === 'terms'
-                ? 'bg-[var(--ink)] text-white'
+                ? 'bg-[var(--ink)] text-[#FAF7F1]'
                 : 'text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
@@ -95,82 +105,132 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
         {tab === 'privacy' ? (
           <div className="mt-4 space-y-3 text-xs text-[var(--ink)] leading-relaxed">
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-              <h3 className="font-extrabold text-sm">
-                {isEn ? '1. No-Login Local-First Usage' : '1. Uso senza registrazione (Local-First)'}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {isEn ? '1. Data Controller & Contact' : '1. Titolare del trattamento e contatti'}
               </h3>
               <p className="mt-1 text-[var(--muted)]">
-                {isEn
-                  ? 'You can use all free features without creating an account. Your scores, SRS flashcards, and Simulation #1 answers are stored locally in your browser’s localStorage.'
-                  : 'Puoi utilizzare tutte le funzioni gratuite dell’app senza creare un account. I tuoi punteggi, le flashcard SRS e i risultati della Simulazione 1 vengono salvati esclusivamente nel localStorage del tuo browser e non vengono trasmessi a terzi.'}
+                {isEn ? (
+                  <>
+                    This independent educational web app is maintained by{' '}
+                    <strong className="text-[var(--ink)]">Matteo Vicario</strong>. For any GDPR
+                    request (access, correction, or deletion of your email or cloud data), contact{' '}
+                    <a
+                      href={`mailto:${CONTACT_EMAIL}`}
+                      className="font-semibold text-[var(--ink)] underline underline-offset-2"
+                    >
+                      {CONTACT_EMAIL}
+                    </a>
+                    .
+                  </>
+                ) : (
+                  <>
+                    Questa applicazione didattica indipendente è gestita da{' '}
+                    <strong className="text-[var(--ink)]">Matteo Vicario</strong>. Per qualsiasi
+                    richiesta GDPR (accesso, rettifica o cancellazione della tua email o dei dati
+                    cloud) puoi scrivere a{' '}
+                    <a
+                      href={`mailto:${CONTACT_EMAIL}`}
+                      className="font-semibold text-[var(--ink)] underline underline-offset-2"
+                    >
+                      {CONTACT_EMAIL}
+                    </a>
+                    .
+                  </>
+                )}
               </p>
             </section>
 
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-              <h3 className="font-extrabold text-sm">
-                {isEn ? '2. HSK 1 Pro Waitlist' : '2. Lista d’attesa HSK 1 Pro'}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {isEn
+                  ? '2. Local-First Storage & Zero Tracking Cookies'
+                  : '2. Uso locale (Local-First) e nessun cookie pubblicitario'}
               </h3>
               <p className="mt-1 text-[var(--muted)]">
                 {isEn
-                  ? 'If you voluntarily join the Pro Waitlist, we store only your email address, feature of interest, and preferred billing cycle on Google Cloud Firestore. Data is readable solely by the project administrator, never sold, and used only to notify you when Pro launches.'
-                  : 'Se scegli volontariamente di iscriverti alla Lista d’attesa Pro, raccogliamo esclusivamente il tuo indirizzo email, la funzione di interesse e il piano preferito (mensile/annuale) su Google Cloud Firestore. I dati sono accessibili unicamente all’amministratore del progetto, non vengono ceduti né venduti a terzi e saranno usati solo per inviarti un avviso al lancio del piano Pro.'}
+                  ? 'All study tools work without an account. Scores, SRS flashcards, exam answers, attempt history, lessons, and voice preferences stay locally in your browser’s localStorage. The app uses no advertising cookies or third-party behavioral trackers.'
+                  : 'Tutte le funzioni di studio funzionano senza registrazione. Punteggi, flashcard SRS, risposte alle simulazioni, storico dei tentativi, lezioni e preferenze audio restano esclusivamente nel localStorage del tuo browser. L’app non usa cookie pubblicitari né tracker di profilazione.'}
               </p>
             </section>
 
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-              <h3 className="font-extrabold text-sm">
-                {isEn ? '3. Optional Cloud Sync' : '3. Sincronizzazione Cloud Opzionale'}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {ENABLE_CLOUD_LOGIN
+                  ? isEn
+                    ? '3. Optional Google Cloud Sync & Self-Service Deletion'
+                    : '3. Sincronizzazione Cloud Google (opzionale) e cancellazione autonoma'
+                  : isEn
+                  ? '3. Google Cloud Sync (Coming Soon)'
+                  : '3. Sincronizzazione Cloud Google (In arrivo)'}
               </h3>
               <p className="mt-1 text-[var(--muted)]">
-                {isEn
-                  ? 'If you optionally link your Google account in Settings, Firebase Authentication and Cloud Firestore save your study progress under your UID so you can sync across devices. You can disconnect or reset anytime.'
-                  : 'Se attivi volontariamente il collegamento con il tuo account Google dalle Impostazioni, Firebase Authentication e Cloud Firestore memorizzano i tuoi progressi di studio associati al tuo UID per consentirti il ripristino su altri dispositivi. Puoi scollegare l’account o azzerare i dati in qualsiasi momento.'}
+                {ENABLE_CLOUD_LOGIN
+                  ? isEn
+                    ? 'If you explicitly connect a Google account in Settings, Google Firebase Authentication and Cloud Firestore store your study progress under your personal UID so you can sync across phone and desktop. You can export a JSON copy, disconnect, or permanently delete your cloud data at any time directly from Settings.'
+                    : 'Solo se colleghi volontariamente un account Google dalle Impostazioni, Google Firebase Authentication e Cloud Firestore salvano i tuoi progressi associati al tuo UID per sincronizzarli tra telefono e PC. Puoi esportare un backup JSON, scollegare l’account oppure eliminare definitivamente i tuoi dati cloud in autonomia direttamente dalle Impostazioni.'
+                  : isEn
+                  ? 'Google Sign-In and cross-device cloud sync are currently disabled (coming soon). No user account is created and all study progress stays strictly on your device; you can export or import a local JSON backup anytime from Settings.'
+                  : 'L’accesso con Google e la sincronizzazione cloud tra dispositivi sono attualmente disattivati (in arrivo). Non viene creato alcun account utente e tutti i progressi restano esclusivamente sul tuo dispositivo; puoi esportare o importare un backup JSON in locale dalle Impostazioni in qualsiasi momento.'}
               </p>
             </section>
 
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-              <h3 className="font-extrabold text-sm">
-                {isEn ? '4. Audio & Speech Recognition' : '4. Audio e Riconoscimento Vocale'}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {isEn ? '4. Optional Updates Email List' : '4. Iscrizione facoltativa agli aggiornamenti'}
               </h3>
               <p className="mt-1 text-[var(--muted)]">
                 {isEn
-                  ? 'Mandarin text-to-speech and pronunciation checks use your browser’s native Web Speech API. No audio recordings are stored on our servers.'
-                  : 'La sintesi vocale in mandarino e la valutazione della pronuncia utilizzano le API native del browser (Web Speech API). Nessuna registrazione audio viene salvata sui nostri server.'}
+                  ? 'If you voluntarily submit your email for app updates, we store only your email address and consent timestamp on Google Cloud Firestore. It is readable strictly by the administrator, never sold or shared with third parties, and deleted promptly upon request.'
+                  : 'Se lasci volontariamente la tua email per ricevere aggiornamenti sull’app, salviamo esclusivamente indirizzo email e data del consenso su Google Cloud Firestore. Il dato è visibile solo all’amministratore, non viene mai ceduto a terzi e viene rimosso su semplice richiesta.'}
+              </p>
+            </section>
+
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {isEn ? '5. Audio & Speech Recognition' : '5. Audio e Riconoscimento Vocale'}
+              </h3>
+              <p className="mt-1 text-[var(--muted)]">
+                {isEn
+                  ? 'Mandarin audio playback and pronunciation checks run via your browser’s Web Speech API (with automatic Mandarin TTS audio fallback when local voices are unavailable). No microphone recordings are stored on our servers.'
+                  : 'La sintesi vocale in mandarino e la prova di pronuncia utilizzano la Web Speech API del browser (con motore audio Mandarino di riserva se il dispositivo non ha voci locali). Nessuna registrazione vocale viene salvata sui nostri server.'}
               </p>
             </section>
           </div>
         ) : (
           <div className="mt-4 space-y-3 text-xs text-[var(--ink)] leading-relaxed">
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-              <h3 className="font-extrabold text-sm">
-                {isEn ? '1. Independent Educational Purpose' : '1. Finalità didattica e indipendenza'}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {isEn
+                  ? '1. Independent Educational Project (No CTI / CLEC Affiliation)'
+                  : '1. Progetto didattico indipendente (nessuna affiliazione CTI / CLEC)'}
               </h3>
               <p className="mt-1 text-[var(--muted)]">
                 {isEn
-                  ? 'HSK 1 Master Trainer is a 100% original, independent study tool for beginner Mandarin (HSK 1). It is not affiliated with, sponsored by, or endorsed by Hanban, CLEC, or official exam bodies.'
-                  : 'HSK 1 Master Trainer è uno strumento didattico 100% originale e indipendente creato per aiutare studenti italiani nella preparazione al mandarino livello principiante (HSK 1). Non è affiliato, sponsorizzato né approvato da Hanban, CLEC o altri enti certificatori ufficiali.'}
+                  ? 'HSK Master is an independent study application aligned with the HSK 3.0 syllabus for levels 1 and 2. HSK is a registered trademark of Chinese Testing International (CTI) / CLEC. This application is not affiliated with, endorsed by, or sponsored by CTI, CLEC, or Hanban.'
+                  : 'HSK Master è un’applicazione didattica indipendente allineata al programma HSK 3.0 per i livelli 1 e 2. “HSK” è un marchio registrato di Chinese Testing International (CTI) / CLEC. Questa app non è affiliata, approvata né sponsorizzata da CTI, CLEC o Hanban.'}
               </p>
             </section>
 
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-              <h3 className="font-extrabold text-sm">
-                {isEn ? '2. Free Launch Phase (No Payments)' : '2. Fase di lancio gratuita (nessun pagamento)'}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {isEn ? '2. Free Access & No Payments' : '2. Accesso gratuito e assenza di pagamenti'}
               </h3>
               <p className="mt-1 text-[var(--muted)]">
                 {isEn
-                  ? 'The application is currently offered free of charge on the Free plan. Joining the Pro Waitlist is completely free and involves no charge or purchase commitment.'
-                  : 'Attualmente l’applicazione è distribuita gratuitamente nel piano Free. L’iscrizione alla Lista d’attesa Pro è completamente gratuita, non comporta alcun addebito e non costituisce impegno d’acquisto. Eventuali prezzi mostrati nella finestra Pro sono puramente indicativi del futuro lancio commerciale.'}
+                  ? 'The application is currently offered completely free of charge for personal study, with no subscriptions, hidden fees, or payment collection.'
+                  : 'L’applicazione è attualmente offerta gratuitamente per lo studio personale, senza abbonamenti attivi, costi nascosti né raccolta di pagamenti.'}
               </p>
             </section>
 
-            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
-              <h3 className="font-extrabold text-sm">
-                {isEn ? '3. Original Content' : '3. Contenuti originali e proprietà intellettuale'}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+              <h3 className="font-semibold text-[13px] text-[var(--ink)]">
+                {isEn ? '3. Original Content & Personal Use' : '3. Contenuti originali e uso personale'}
               </h3>
               <p className="mt-1 text-[var(--muted)]">
                 {isEn
-                  ? 'All dialogues, reading items, grammar notes, and translations are original and licensed solely for personal study use.'
-                  : 'Tutti i dialoghi, gli esercizi di lettura, le note grammaticali e le traduzioni in italiano presenti nell’app sono originali e concessi esclusivamente per uso personale di studio.'}
+                  ? 'All practice exams, listening dialogues, reading passages, grammar explanations, and Italian/English translations in HSK Master are original educational materials provided strictly for personal study, with no guarantee of official exam outcome.'
+                  : 'Tutte le simulazioni d’esame, i dialoghi di ascolto, i testi di lettura, le spiegazioni grammaticali e le traduzioni presenti in HSK Master sono materiali didattici originali destinati esclusivamente allo studio personale, senza garanzia sull’esito dell’esame ufficiale.'}
               </p>
             </section>
           </div>
@@ -180,9 +240,9 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-[var(--ink)] px-5 py-2 text-xs font-extrabold text-white hover:bg-[#30353C] cursor-pointer"
+            className="rounded-[5px] bg-[var(--ink)] px-5 py-2 text-xs font-semibold text-[#FAF7F1] hover:bg-[#30353C] cursor-pointer"
           >
-            {isEn ? 'Got it' : 'Ho capito'}
+            {isEn ? 'Close' : 'Chiudi'}
           </button>
         </div>
       </div>

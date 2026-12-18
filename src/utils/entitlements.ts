@@ -13,6 +13,12 @@ export const COMMERCIAL_MODE: CommercialMode = 'free_open' as CommercialMode;
 export const IS_FREE_OPEN_MODE = COMMERCIAL_MODE === 'free_open';
 export const IS_WAITLIST_LAUNCH = COMMERCIAL_MODE === 'waitlist';
 
+/**
+ * Toggle Google Cloud Sync sign-in in Settings.
+ * Set to `true` when ready to open Google account linking to public users.
+ */
+export const ENABLE_CLOUD_LOGIN = false;
+
 export const WAITLIST_LOCAL_KEY = 'hsk1_pro_waitlist_joined_email';
 export const HSK1_OPTIONAL_EMAIL_PROMPT_KEY = 'hsk1_optional_email_prompt_seen';
 export const UPDATES_BOX_DISMISSED_KEY = 'hsk_updates_box_dismissed_session';

@@ -182,6 +182,7 @@ service cloud.firestore {
           'diagnosticEvents',
           'dailyPlanMinutes',
           'dailyActivityLog',
+          'examHistory',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -219,6 +220,7 @@ service cloud.firestore {
         (!('diagnosticEvents' in data) || isValidDiagnosticEvents(data.diagnosticEvents)) &&
         (!('dailyPlanMinutes' in data) || (data.dailyPlanMinutes is number && data.dailyPlanMinutes in [5, 10, 20])) &&
         (!('dailyActivityLog' in data) || isValidDailyActivityLog(data.dailyActivityLog)) &&
+        (!('examHistory' in data) || (data.examHistory is map && data.examHistory.size() <= 20)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -275,6 +277,7 @@ service cloud.firestore {
           'diagnosticEvents',
           'dailyPlanMinutes',
           'dailyActivityLog',
+          'examHistory',
           'updatedAt'
         ]);
       allow delete: if isValidId(uid) && (isVerifiedOwner(uid) || isAdmin());

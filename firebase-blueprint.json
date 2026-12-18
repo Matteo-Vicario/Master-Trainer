@@ -133,6 +133,10 @@
           "type": "object",
           "description": "Daily counters for completed activities on the active date."
         },
+        "examHistory": {
+          "type": "object",
+          "description": "Bounded map of simulation track keys (e.g. hsk1_prova1) to recent attempt score arrays (max 8 attempts per track)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

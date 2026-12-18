@@ -252,7 +252,7 @@ const LISTENING: H2ListenSeed[] = [
   {
     num: 23,
     subPart: 'L3',
-    segments: [m('你为什么不坐公共汽车，要走路回去？'), f('就两站路，走路十五分钟顺便消消食。'), n('女的打算怎么回去？')],
+    segments: [m('你为什么不坐公交车，要走路回去？'), f('就两站路，走路十五分钟顺便消消食。'), n('女的打算怎么回去？')],
     zh: '男：为什么不坐公交车？ 女：就两站路，走路十五分钟顺便消食。 问：女的怎么回去？',
     py: 'Nǚ: Jiù liǎng zhàn lù, zǒulù shíwǔ fēnzhōng. Wèn: Nǚ de dǎsuàn zěnme huíqù?',
     it: 'U: Perché non prendi l’autobus? D: Sono solo due fermate, vado a piedi in 15 minuti per digerire.',

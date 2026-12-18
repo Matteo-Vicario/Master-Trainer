@@ -8,6 +8,10 @@ export type TrainingMode =
   | 'exam'
   | 'listening_gym'
   | 'lessons'
+  | 'stories'
+  | 'radicals'
+  | 'tone_trainer'
+  | 'hskk'
   | 'dictation'
   | 'traps'
   | 'writing'
@@ -598,6 +602,117 @@ export type FocusedReviewItem =
       focusReasonEn: string;
     };
 
+export interface ExamAttemptEntry {
+  ts: number;
+  totalPts: number;
+  maxScore: number;
+  listenPts: number;
+  readPts: number;
+  writePts?: number;
+  passed: boolean;
+}
+
+export interface StoryToken {
+  zh: string;
+  py?: string;
+  it?: string;
+  en?: string;
+  /** Optional vocab id if linked directly; runtime also falls back to hanzi lookup across HSK 1+2 */
+  vocabId?: string;
+  /** True for punctuation or spaces that are not tappable words */
+  isPunct?: boolean;
+}
+
+export interface StorySentence {
+  id: string;
+  speaker?: 'f' | 'm' | 'n';
+  tokens: StoryToken[];
+  it: string;
+  en: string;
+}
+
+export interface StoryQuizQuestion {
+  id: string;
+  promptIt: string;
+  promptEn: string;
+  options: { it: string; en: string; zh?: string }[];
+  correctIndex: 0 | 1 | 2;
+  explanationIt: string;
+  explanationEn: string;
+}
+
+export interface GradedStory {
+  id: string;
+  level: HskLevel;
+  order: number;
+  titleZh: string;
+  titlePy: string;
+  titleIt: string;
+  titleEn: string;
+  themeIt: string;
+  themeEn: string;
+  minutes: number;
+  sentences: StorySentence[];
+  quiz: StoryQuizQuestion[];
+}
+
+export type ToneDrillCategory =
+  | 'tones_single'
+  | 'tones_pair'
+  | 'z_zh'
+  | 'c_ch'
+  | 's_sh'
+  | 'j_q_x'
+  | 'bp_dt_ng';
+
+export interface ToneDrillStat {
+  correct: number;
+  total: number;
+}
+
+export type RadicalArea = 'people' | 'nature' | 'actions' | 'objects';
+export type HanziStructureKind = 'left_right' | 'top_bottom' | 'enclosure' | 'single';
+
+export interface RadicalExampleChar {
+  char: string;
+  wordZh: string;
+  py: string;
+  it: string;
+  en: string;
+  level: HskLevel;
+  structure: HanziStructureKind;
+  components: string;
+  noteIt: string;
+  noteEn: string;
+}
+
+export interface RadicalEntry {
+  id: string;
+  radical: string;
+  variants?: string[];
+  pinyin: string;
+  nameIt: string;
+  nameEn: string;
+  meaningIt: string;
+  meaningEn: string;
+  area: RadicalArea;
+  mnemonicIt: string;
+  mnemonicEn: string;
+  examples: RadicalExampleChar[];
+}
+
+export type HskkTrackKey = 'test_a' | 'test_b';
+
+export interface HskkAttemptEntry {
+  ts: number;
+  track: HskkTrackKey;
+  part1Pts: number;
+  part2Pts: number;
+  part3Pts: number;
+  totalPts: number;
+  passed: boolean;
+}
+
 export interface AppState {
   level: HskLevel;
   screen: ScreenView;
@@ -609,8 +724,10 @@ export interface AppState {
   listeningSubPart: ListeningSubPartKey;
   errorTrackFilter: ExamTrackKey | 'all';
   category: VocabCategoryKey;
+  hsk2IncludeHsk1?: boolean;
   autoAudio: boolean;
   audioSpeed: AudioSpeed;
+  preferredVoiceUri?: string;
   blindMode: boolean;
   examDeferredGrading?: boolean;
   showPinyin: boolean;
@@ -625,9 +742,15 @@ export interface AppState {
   errorIds: string[];
   errorKinds: Record<string, 'exam' | 'quiz' | 'sentence'>;
   examAnswers: Record<string, ExamAnswerRecord>;
+  examHistory?: Record<string, ExamAttemptEntry[]>;
   listeningGymAnswers: Record<string, ExamAnswerRecord>;
   completedLessonIds: string[];
   activeLessonId: string;
+  completedStoryIds?: string[];
+  storyQuizBest?: Record<string, number>;
+  toneDrillStats?: Partial<Record<ToneDrillCategory, ToneDrillStat>>;
+  masteredRadicalIds?: string[];
+  hskkHistory?: HskkAttemptEntry[];
   srsCards: Record<string, SrsCardState>;
   dailyChallenge: DailyChallengeState;
   dailyPlanMinutes?: DailyPlanMinutes;

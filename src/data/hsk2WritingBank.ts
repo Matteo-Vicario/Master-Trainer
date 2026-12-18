@@ -283,7 +283,7 @@ export const HSK2_WRITING_BY_TRACK: Record<ExamTrackKey, H2WriteSeed[]> = {
     {
       num: 51,
       subPart: 'W1',
-      passageZh: '王老师 [ 讠 + ？ ] 了我们很多新词。 (gào -> 告诉 / 记 jì)',
+      passageZh: '我 [ 讠 + ？ ] 得他的名字。 (jì · ricordare)',
       passagePy: 'Wǒ jìde tā de míngzi.',
       passageIt: 'Ricordo il suo nome.',
       questionZh: 'Scegli la parte mancante per completare 记 (jì, ricordare)',
@@ -322,9 +322,9 @@ export const HSK2_WRITING_BY_TRACK: Record<ExamTrackKey, H2WriteSeed[]> = {
     {
       num: 54,
       subPart: 'W1',
-      passageZh: '我 [ 辶 + ？ ] 教室的时候，老师已经来了。 (jìn · entrare)',
-      passagePy: 'Wǒ jìn jiàoshì de shíhou, lǎoshī yǐjīng lái le.',
-      passageIt: 'Quando sono entrato in aula, l’insegnante era già arrivato.',
+      passageZh: '机场离我家很 [ 辶 + ？ ]，坐地铁要一个小时。 (yuǎn · lontano)',
+      passagePy: 'Jīchǎng lí wǒ jiā hěn yuǎn, zuò dìtiě yào yígè xiǎoshí.',
+      passageIt: 'L’aeroporto è molto lontano da casa mia, in metro ci vuole un’ora.',
       questionZh: 'Scegli la parte mancante per completare 远 (yuǎn, lontano: 辶 + ?)',
       writingPrompt: { kind: 'complete_char', targetChar: '远', basePart: '辶', pinyinHint: 'yuǎn' },
       options: [opt('元', 'yuán', 'componente fonetico 元'), opt('天', 'tiān', 'cielo'), opt('无', 'wú', 'senza')],
@@ -372,7 +372,7 @@ export const HSK2_WRITING_BY_TRACK: Record<ExamTrackKey, H2WriteSeed[]> = {
     {
       num: 58,
       subPart: 'W2',
-      passageZh: '她每天晚上都 [ tīng -> 帮 bāng ] 妈妈做饭。',
+      passageZh: '她每天晚上都 [ bāng ] 妈妈做饭。',
       passagePy: 'Tā měitiān wǎnshang dōu bāng māma zuòfàn.',
       passageIt: 'Ogni sera aiuta la mamma a cucinare.',
       questionZh: 'Inserisci il carattere mancante per "bāng"',
@@ -563,7 +563,7 @@ export const HSK2_WRITING_BY_TRACK: Record<ExamTrackKey, H2WriteSeed[]> = {
     {
       num: 53,
       subPart: 'W1',
-      passageZh: '我 [ 亻 + ？ ] 你一起去车站吧。 (wèi / 位 · classificatore cortese)',
+      passageZh: '这 [ 亻 + ？ ] 是我们的汉语老师。 (wèi · classificatore cortese)',
       passagePy: 'Zhè wèi shì wǒmen de Hànyǔ lǎoshī.',
       passageIt: 'Questo/a è il nostro insegnante di cinese.',
       questionZh: 'Scegli la parte mancante per completare 位 (wèi)',
@@ -589,7 +589,7 @@ export const HSK2_WRITING_BY_TRACK: Record<ExamTrackKey, H2WriteSeed[]> = {
     {
       num: 55,
       subPart: 'W1',
-      passageZh: '他喜欢在周末 [ 亻 + ？ ] 息，有时候去游泳。 (wàng -> 忘 · dimenticare)',
+      passageZh: '我 [ 亡 + ？ ] 了带伞。 (wàng · dimenticare)',
       passagePy: 'Wǒ wàng le dài sǎn.',
       passageIt: 'Ho dimenticato di portare l’ombrello.',
       questionZh: 'Scegli la parte mancante per completare 忘 (wàng: 亡 + ?)',
