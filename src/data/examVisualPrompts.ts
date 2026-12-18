@@ -344,7 +344,7 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
   ),
 
   // =========================================================================
-  // HSK 2 — LISTENING PART 1 (L1: Q1–Q10 · 3 IMAGES A/B/C)
+  // HSK 2 (HSK 3.0) — LISTENING PART 1 (L1: Q1–Q5 · 3 IMAGES A/B/C)
   // =========================================================================
   // HSK 2 Prova 1
   H2_P1_Q01: grid3('hot_sun', 'cold_winter', 'rain_umbrella'),
@@ -352,11 +352,6 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
   H2_P1_Q03: grid3('open_door', 'locked_door', 'wooden_chair'),
   H2_P1_Q04: grid3('morning_jog', 'sleeping_bed', 'swimming_pool'),
   H2_P1_Q05: grid3('sick_bed', 'soccer_play', 'park_walk'),
-  H2_P1_Q06: grid3('subway_home', 'airplane', 'cruise_ship'),
-  H2_P1_Q07: grid3('speaking_chinese', 'sleeping_bed', 'headphones_music'),
-  H2_P1_Q08: grid3('chopsticks_bowl', 'tea_cup', 'fruit_basket'),
-  H2_P1_Q09: grid3('wristwatch', 'smartphone', 'sunglasses_sun'),
-  H2_P1_Q10: grid3('hotel_room', 'restaurant_table', 'supermarket'),
 
   // HSK 2 Prova 2
   H2_P2_Q01: grid3('cold_winter', 'beach_sea', 'hot_sun'),
@@ -364,11 +359,6 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
   H2_P2_Q03: grid3('tired_clock12', 'morning_jog', 'breakfast_table'),
   H2_P2_Q04: grid3('writing_desk', 'soccer_play', 'cooking_dinner'),
   H2_P2_Q05: grid3('soccer_play', 'swimming_pool', 'bicycle'),
-  H2_P2_Q06: grid3('bank_left', 'hospital', 'cinema_screen'),
-  H2_P2_Q07: grid3('shanghai_travel', 'hospital', 'classroom_exam'),
-  H2_P2_Q08: grid3('classroom_exam', 'park_walk', 'restaurant_table'),
-  H2_P2_Q09: grid3('overcoat', 'fruit_basket', 'two_books'),
-  H2_P2_Q10: grid3('dumplings_plate', 'bicycle', 'birthday_cake'),
 
   // HSK 2 Prova 3
   H2_P3_Q01: grid3('wide_road', 'swimming_pool', 'library_reading'),
@@ -376,11 +366,6 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
   H2_P3_Q03: grid3('sunglasses_sun', 'rain_umbrella', 'snowfall'),
   H2_P3_Q04: grid3('cruise_ship', 'airplane', 'train_station'),
   H2_P3_Q05: grid3('family_photo', 'painting_easel', 'clock_920'),
-  H2_P3_Q06: grid3('swimming_pool', 'cooking_dinner', 'morning_jog'),
-  H2_P3_Q07: grid3('office_files', 'park_walk', 'beach_sea'),
-  H2_P3_Q08: grid3('painting_easel', 'headphones_music', 'soccer_play'),
-  H2_P3_Q09: grid3('breakfast_table', 'cinema_screen', 'train_station'),
-  H2_P3_Q10: grid3('airplane', 'train_station', 'cruise_ship'),
 
   // HSK 2 Prova 4
   H2_P4_Q01: grid3('tall_son_dad', 'white_dog', 'cat_sofa'),
@@ -388,11 +373,6 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
   H2_P4_Q03: grid3('map_directions', 'cooking_dinner', 'birthday_cake'),
   H2_P4_Q04: grid3('airport_gate', 'subway_home', 'bicycle'),
   H2_P4_Q05: grid3('cold_winter', 'hot_sun', 'beach_sea'),
-  H2_P4_Q06: grid3('writing_desk', 'swimming_pool', 'painting_easel'),
-  H2_P4_Q07: grid3('supermarket', 'hospital', 'library_reading'),
-  H2_P4_Q08: grid3('bicycle', 'hospital', 'subway_home'),
-  H2_P4_Q09: grid3('headphones_music', 'rice_veggies', 'clothes_shop'),
-  H2_P4_Q10: grid3('library_reading', 'taxi_station', 'supermarket'),
 
   // HSK 2 Prova 5
   H2_P5_Q01: grid3('headphones_music', 'swimming_pool', 'cooking_dinner'),
@@ -400,9 +380,171 @@ export const EXAM_VISUAL_PROMPTS: Record<string, ExamVisualPrompt> = {
   H2_P5_Q03: grid3('rice_veggies', 'clothes_shop', 'airplane'),
   H2_P5_Q04: grid3('breakfast_table', 'sleeping_bed', 'cinema_screen'),
   H2_P5_Q05: grid3('city_bus', 'airplane', 'cruise_ship'),
-  H2_P5_Q06: grid3('beach_sea', 'cold_winter', 'supermarket'),
-  H2_P5_Q07: grid3('thick_dictionary', 'smartphone', 'wooden_chair'),
-  H2_P5_Q08: grid3('lecture_hall', 'cooking_dinner', 'soccer_play'),
-  H2_P5_Q09: grid3('reception_form', 'bicycle', 'fruit_basket'),
-  H2_P5_Q10: grid3('reading_newspaper', 'white_dog', 'airplane'),
+
+  // =========================================================================
+  // HSK 2 (HSK 3.0) — LISTENING PART 2 (L2: Q6–Q15 · TWO SETS OF 5 IMAGES A–E)
+  // =========================================================================
+  // Prova 1 (Q6-10 & Q11-15)
+  ...match5Block(
+    ['clothes_shop', 'train_station', 'city_bus', 'cooking_dinner', 'sick_bed'],
+    {
+      H2_P1_Q06: 'city_bus',
+      H2_P1_Q07: 'clothes_shop',
+      H2_P1_Q08: 'sick_bed',
+      H2_P1_Q09: 'cooking_dinner',
+      H2_P1_Q10: 'train_station',
+    }
+  ),
+  ...match5Block(
+    ['smartphone', 'rain_umbrella', 'birthday_cake', 'classroom_exam', 'office_files'],
+    {
+      H2_P1_Q11: 'classroom_exam',
+      H2_P1_Q12: 'rain_umbrella',
+      H2_P1_Q13: 'office_files',
+      H2_P1_Q14: 'smartphone',
+      H2_P1_Q15: 'birthday_cake',
+    }
+  ),
+
+  // Prova 2 (Q6-10 & Q11-15)
+  ...match5Block(
+    ['tea_cup', 'overcoat', 'hotel_room', 'shanghai_travel', 'thick_dictionary'],
+    {
+      H2_P2_Q06: 'hotel_room',
+      H2_P2_Q07: 'tea_cup',
+      H2_P2_Q08: 'overcoat',
+      H2_P2_Q09: 'thick_dictionary',
+      H2_P2_Q10: 'shanghai_travel',
+    }
+  ),
+  ...match5Block(
+    ['doctor_patient', 'reading_newspaper', 'clothes_shop', 'coffee_two_books', 'student_computer'],
+    {
+      H2_P2_Q11: 'reading_newspaper',
+      H2_P2_Q12: 'student_computer',
+      H2_P2_Q13: 'doctor_patient',
+      H2_P2_Q14: 'clothes_shop',
+      H2_P2_Q15: 'coffee_two_books',
+    }
+  ),
+
+  // Prova 3 (Q6-10 & Q11-15)
+  ...match5Block(
+    ['smartphone', 'park_walk', 'map_directions', 'single_cup', 'clothes_shop'],
+    {
+      H2_P3_Q06: 'map_directions',
+      H2_P3_Q07: 'smartphone',
+      H2_P3_Q08: 'clothes_shop',
+      H2_P3_Q09: 'single_cup',
+      H2_P3_Q10: 'park_walk',
+    }
+  ),
+  ...match5Block(
+    ['subway_home', 'writing_desk', 'cooking_dinner', 'reception_form', 'office_files'],
+    {
+      H2_P3_Q11: 'reception_form',
+      H2_P3_Q12: 'writing_desk',
+      H2_P3_Q13: 'subway_home',
+      H2_P3_Q14: 'office_files',
+      H2_P3_Q15: 'cooking_dinner',
+    }
+  ),
+
+  // Prova 4 (Q6-10 & Q11-15)
+  ...match5Block(
+    ['fruit_basket', 'airplane', 'clothes_shop', 'supermarket', 'classroom_exam'],
+    {
+      H2_P4_Q06: 'clothes_shop',
+      H2_P4_Q07: 'airplane',
+      H2_P4_Q08: 'classroom_exam',
+      H2_P4_Q09: 'fruit_basket',
+      H2_P4_Q10: 'supermarket',
+    }
+  ),
+  ...match5Block(
+    ['soccer_play', 'black_car', 'reception_form', 'open_door', 'city_bus'],
+    {
+      H2_P4_Q11: 'reception_form',
+      H2_P4_Q12: 'soccer_play',
+      H2_P4_Q13: 'city_bus',
+      H2_P4_Q14: 'open_door',
+      H2_P4_Q15: 'black_car',
+    }
+  ),
+
+  // Prova 5 (Q6-10 & Q11-15)
+  ...match5Block(
+    ['taxi_station', 'overcoat', 'bank_left', 'sick_bed', 'polite_bow'],
+    {
+      H2_P5_Q06: 'bank_left',
+      H2_P5_Q07: 'polite_bow',
+      H2_P5_Q08: 'taxi_station',
+      H2_P5_Q09: 'overcoat',
+      H2_P5_Q10: 'sick_bed',
+    }
+  ),
+  ...match5Block(
+    ['train_station', 'cinema_screen', 'reception_form', 'shanghai_travel', 'office_files'],
+    {
+      H2_P5_Q11: 'cinema_screen',
+      H2_P5_Q12: 'train_station',
+      H2_P5_Q13: 'office_files',
+      H2_P5_Q14: 'shanghai_travel',
+      H2_P5_Q15: 'reception_form',
+    }
+  ),
+
+  // =========================================================================
+  // HSK 2 (HSK 3.0) — READING PART 1 (R1: Q26–Q30 · MATCH 5 IMAGES A–E)
+  // =========================================================================
+  ...match5Block(
+    ['doctor_patient', 'taxi_station', 'bank_left', 'cold_winter', 'polite_bow'],
+    {
+      H2_P1_Q26: 'taxi_station',
+      H2_P1_Q27: 'cold_winter',
+      H2_P1_Q28: 'polite_bow',
+      H2_P1_Q29: 'doctor_patient',
+      H2_P1_Q30: 'bank_left',
+    }
+  ),
+  ...match5Block(
+    ['noodles_water', 'swimming_pool', 'library_reading', 'snowfall', 'office_files'],
+    {
+      H2_P2_Q26: 'swimming_pool',
+      H2_P2_Q27: 'snowfall',
+      H2_P2_Q28: 'office_files',
+      H2_P2_Q29: 'noodles_water',
+      H2_P2_Q30: 'library_reading',
+    }
+  ),
+  ...match5Block(
+    ['fruit_basket', 'two_books', 'headphones_music', 'airplane', 'sleeping_bed'],
+    {
+      H2_P3_Q26: 'two_books',
+      H2_P3_Q27: 'airplane',
+      H2_P3_Q28: 'fruit_basket',
+      H2_P3_Q29: 'sleeping_bed',
+      H2_P3_Q30: 'headphones_music',
+    }
+  ),
+  ...match5Block(
+    ['cat_sofa', 'cooking_dinner', 'classroom_exam', 'lecture_hall', 'clothes_shop'],
+    {
+      H2_P4_Q26: 'classroom_exam',
+      H2_P4_Q27: 'cat_sofa',
+      H2_P4_Q28: 'clothes_shop',
+      H2_P4_Q29: 'lecture_hall',
+      H2_P4_Q30: 'cooking_dinner',
+    }
+  ),
+  ...match5Block(
+    ['supermarket', 'tea_cup', 'park_walk', 'polite_bow', 'rain_umbrella'],
+    {
+      H2_P5_Q26: 'park_walk',
+      H2_P5_Q27: 'rain_umbrella',
+      H2_P5_Q28: 'supermarket',
+      H2_P5_Q29: 'polite_bow',
+      H2_P5_Q30: 'tea_cup',
+    }
+  ),
 };

@@ -101,10 +101,50 @@ service cloud.firestore {
           (dc.lastCompletedDate is string && dc.lastCompletedDate.size() <= 16));
     }
 
-    function isValidStringList(arr) {
+    function isValidBoundedStringList(arr, maxLen) {
       return arr is list &&
-        arr.size() <= 500 &&
+        arr.size() <= maxLen &&
         (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    function isValidDailyActivityLog(log) {
+      return log is map &&
+        log.keys().hasAll([
+          'date',
+          'lessonsDone',
+          'listeningDone',
+          'dictationDone',
+          'trapsDone',
+          'writingDone',
+          'flashDone',
+          'errorsDone'
+        ]) &&
+        log.keys().hasOnly([
+          'date',
+          'lessonsDone',
+          'listeningDone',
+          'dictationDone',
+          'trapsDone',
+          'writingDone',
+          'flashDone',
+          'errorsDone'
+        ]) &&
+        log.date is string &&
+        log.date.size() >= 8 &&
+        log.date.size() <= 16 &&
+        log.lessonsDone is number && log.lessonsDone >= 0 && log.lessonsDone <= 10000 &&
+        log.listeningDone is number && log.listeningDone >= 0 && log.listeningDone <= 10000 &&
+        log.dictationDone is number && log.dictationDone >= 0 && log.dictationDone <= 10000 &&
+        log.trapsDone is number && log.trapsDone >= 0 && log.trapsDone <= 10000 &&
+        log.writingDone is number && log.writingDone >= 0 && log.writingDone <= 10000 &&
+        log.flashDone is number && log.flashDone >= 0 && log.flashDone <= 10000 &&
+        log.errorsDone is number && log.errorsDone >= 0 && log.errorsDone <= 10000;
+    }
+
+    function isValidDiagnosticEvents(arr) {
+      return arr is list &&
+        arr.size() <= 200 &&
+        (arr.size() == 0 || (arr[0] is map && arr[0].id is string && arr[0].id.size() <= 80));
     }
 
     function isValidUserProgress(data) {
@@ -136,6 +176,12 @@ service cloud.firestore {
           'examAnswers',
           'srsCards',
           'dailyChallenge',
+          'completedLessonIds',
+          'practicedChars',
+          'listeningGymAnswers',
+          'diagnosticEvents',
+          'dailyPlanMinutes',
+          'dailyActivityLog',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -158,15 +204,21 @@ service cloud.firestore {
         data.correct is number &&
         data.correct >= 0 &&
         data.correct <= 1000000 &&
-        isValidStringList(data.masteredIds) &&
-        isValidStringList(data.errorIds) &&
+        isValidBoundedStringList(data.masteredIds, 1000) &&
+        isValidBoundedStringList(data.errorIds, 1000) &&
         data.errorKinds is map &&
-        data.errorKinds.size() <= 500 &&
+        data.errorKinds.size() <= 1000 &&
         data.examAnswers is map &&
-        data.examAnswers.size() <= 500 &&
+        data.examAnswers.size() <= 1000 &&
         data.srsCards is map &&
-        data.srsCards.size() <= 500 &&
+        data.srsCards.size() <= 1000 &&
         isValidDailyChallenge(data.dailyChallenge) &&
+        (!('completedLessonIds' in data) || isValidBoundedStringList(data.completedLessonIds, 200)) &&
+        (!('practicedChars' in data) || isValidBoundedStringList(data.practicedChars, 400)) &&
+        (!('listeningGymAnswers' in data) || (data.listeningGymAnswers is map && data.listeningGymAnswers.size() <= 500)) &&
+        (!('diagnosticEvents' in data) || isValidDiagnosticEvents(data.diagnosticEvents)) &&
+        (!('dailyPlanMinutes' in data) || (data.dailyPlanMinutes is number && data.dailyPlanMinutes in [5, 10, 20])) &&
+        (!('dailyActivityLog' in data) || isValidDailyActivityLog(data.dailyActivityLog)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -217,6 +269,12 @@ service cloud.firestore {
           'examAnswers',
           'srsCards',
           'dailyChallenge',
+          'completedLessonIds',
+          'practicedChars',
+          'listeningGymAnswers',
+          'diagnosticEvents',
+          'dailyPlanMinutes',
+          'dailyActivityLog',
           'updatedAt'
         ]);
       allow delete: if isValidId(uid) && (isVerifiedOwner(uid) || isAdmin());

@@ -127,8 +127,8 @@ export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
                 <p className="mt-2 text-xs leading-relaxed text-[var(--ink)]">
                   {formatRuleText(rule.summary)}
                 </p>
-                <div className="mt-2 rounded-lg border border-[#EBD6B3] bg-[var(--gold-light)] px-2.5 py-1.5 text-[11px] font-semibold text-[#6B4409]">
-                  💡 {formatRuleText(rule.watchOut)}
+                <div className="mt-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-sand)]/60 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink)]">
+                  {formatRuleText(rule.watchOut)}
                 </div>
               </div>
 

@@ -217,7 +217,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
       <div className="flex flex-col gap-4">
         {/* Top Course Progress Header */}
         <section
-          className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+          className={`rounded-[6px] border border-[var(--border)] bg-white shadow-xs ${
             isMobileView ? 'p-4' : 'p-5 sm:p-6'
           }`}
         >
@@ -249,7 +249,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
               {onSwitchLevel && (
-                <div className="inline-flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-1 gap-1">
+                <div className="inline-flex items-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-1 gap-1">
                   {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
                     <button
                       key={lvl}
@@ -269,7 +269,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               <button
                 type="button"
                 onClick={() => openLesson(firstUnfinished.id)}
-                className="min-h-[44px] rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] rounded-[4px] bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap"
               >
                 {levelCompletedCount === 0
                   ? isEn
@@ -314,7 +314,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             return (
               <section
                 key={mod.id}
-                className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+                className={`rounded-[6px] border border-[var(--border)] bg-white shadow-xs ${
                   isMobileView ? 'p-4' : 'p-5'
                 }`}
               >
@@ -347,7 +347,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         key={item.id}
                         type="button"
                         onClick={() => openLesson(item.id)}
-                        className={`rounded-xl border text-left transition cursor-pointer overflow-hidden flex flex-col justify-between hover:shadow-sm ${
+                        className={`rounded-[4px] border text-left transition cursor-pointer overflow-hidden flex flex-col justify-between hover:shadow-sm ${
                           done
                             ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/35'
                             : 'border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-white hover:border-[var(--slate-teal)]'
@@ -421,13 +421,13 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   return (
     <div className="flex flex-col gap-3.5">
       {/* Lesson Top Navigation Strip */}
-      <div className="rounded-2xl border border-[var(--border)] bg-white p-3.5 sm:p-4 shadow-xs">
+      <div className="rounded-[6px] border border-[var(--border)] bg-white p-3.5 sm:p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setViewMode('map')}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer shrink-0 whitespace-nowrap"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {isEn ? 'All 15 Lessons' : 'Tutte le 15 Lezioni'}
@@ -471,7 +471,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 key={s.key}
                 type="button"
                 onClick={() => setStep(s.key)}
-                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-[4px] text-xs font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[var(--ink)] text-white'
                     : 'bg-[var(--bg-cream)] text-[var(--ink)] border border-[var(--border)] hover:bg-[var(--bg-sand)]'
@@ -485,13 +485,13 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
       </div>
 
       {/* Main Lesson Card */}
-      <article className="rounded-2xl border border-[var(--border)] bg-white shadow-xs overflow-hidden">
+      <article className="rounded-[6px] border border-[var(--border)] bg-white shadow-xs overflow-hidden">
         <div className={isMobileView ? 'p-4' : 'p-5 sm:p-7'}>
           {/* STEP 1: OVERVIEW */}
           {step === 'overview' && (
             <div className="flex flex-col gap-5">
               <div className="grid grid-cols-1 md:grid-cols-5 gap-5 items-stretch">
-                <div className="md:col-span-2 rounded-2xl overflow-hidden border border-[var(--border)] bg-[var(--bg-cream)] flex items-center justify-center">
+                <div className="md:col-span-2 rounded-[6px] overflow-hidden border border-[var(--border)] bg-[var(--bg-cream)] flex items-center justify-center">
                   <ExamSceneSvg sceneId={lesson.sceneId} />
                 </div>
 
@@ -509,7 +509,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   </div>
 
                   {/* Key Phrase Audio Card */}
-                  <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-4">
+                  <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-4">
                     <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
                       {isEn ? 'Key Sentence' : 'Frase Chiave della Lezione'}
                     </div>
@@ -526,7 +526,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => speakPhrase(lesson.keyPhrase.zh, false)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--slate-teal)] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--slate-teal)] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
                       >
                         <Volume2 className="h-3.5 w-3.5" />
                         {isEn ? 'Listen' : 'Ascolta'}
@@ -534,7 +534,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => speakPhrase(lesson.keyPhrase.zh, true)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
                       >
                         {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
                       </button>
@@ -552,7 +552,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   {(isEn ? lesson.objectivesEn : lesson.objectivesIt).map((obj, idx) => (
                     <li
                       key={idx}
-                      className="rounded-xl border border-[var(--border)]/80 bg-[var(--bg-cream)]/50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--ink)] flex items-start gap-2.5"
+                      className="rounded-[4px] border border-[var(--border)]/80 bg-[var(--bg-cream)]/50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--ink)] flex items-start gap-2.5"
                     >
                       <span className="mt-0.5 text-xs font-extrabold text-[var(--slate-teal-dark)] tabular-nums">
                         0{idx + 1}.
@@ -580,7 +580,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               {lesson.grammarPoints.map((gp, gIdx) => (
                 <section
                   key={gp.id}
-                  className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)]/45 p-4 sm:p-5 flex flex-col gap-3.5"
+                  className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)]/45 p-4 sm:p-5 flex flex-col gap-3.5"
                 >
                   <div>
                     <div className="text-xs font-extrabold text-[var(--hsk-red)] tabular-nums">
@@ -606,7 +606,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                           key={bIdx}
                           type="button"
                           onClick={() => speakPhrase(blk.zh, true)}
-                          className="rounded-xl border px-3 py-2 text-left transition hover:shadow-xs cursor-pointer flex flex-col justify-between min-w-[76px]"
+                          className="rounded-[4px] border px-3 py-2 text-left transition hover:shadow-xs cursor-pointer flex flex-col justify-between min-w-[76px]"
                           style={{ backgroundColor: st.bg, borderColor: st.border }}
                           title={isEn ? 'Click to listen' : 'Clicca per ascoltare'}
                         >
@@ -632,7 +632,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     {gp.examples.map((ex, eIdx) => (
                       <div
                         key={eIdx}
-                        className="rounded-xl border border-[var(--border)] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3"
+                        className="rounded-[4px] border border-[var(--border)] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="hanzi-text text-base sm:text-lg font-bold text-[var(--ink)]">
@@ -679,7 +679,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               )}
 
               {/* Common Italian Learner Mistake Alert */}
-              <section className="rounded-2xl border border-[#E8D2AC] bg-[var(--gold-light)] p-4 sm:p-5">
+              <section className="rounded-[6px] border border-[#E8D2AC] bg-[var(--gold-light)] p-4 sm:p-5">
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="h-5 w-5 text-[var(--gold)] shrink-0 mt-0.5" />
                   <div className="min-w-0 flex-1">
@@ -691,7 +691,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     </h4>
 
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="rounded-xl border border-[#F2C6C6] bg-white p-3">
+                      <div className="rounded-[4px] border border-[#F2C6C6] bg-white p-3">
                         <div className="text-[11px] font-extrabold text-[var(--hsk-red)]">
                           ✗ {isEn ? 'Avoid' : 'Da evitare'}
                         </div>
@@ -703,7 +703,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => speakPhrase(lesson.mistakeAlert.rightZh, false)}
-                        className="rounded-xl border border-[#86EFAC] bg-white p-3 text-left hover:bg-[var(--forest-green-light)]/40 transition cursor-pointer"
+                        className="rounded-[4px] border border-[#86EFAC] bg-white p-3 text-left hover:bg-[var(--forest-green-light)]/40 transition cursor-pointer"
                       >
                         <div className="flex items-center justify-between text-[11px] font-extrabold text-[var(--forest-green)]">
                           <span>✓ {isEn ? 'Correct' : 'Corretto'}</span>
@@ -746,7 +746,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 {lesson.vocab.map((word, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/55 p-3.5 flex items-center justify-between gap-3 hover:bg-white transition"
+                    className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)]/55 p-3.5 flex items-center justify-between gap-3 hover:bg-white transition"
                   >
                     <div className="min-w-0">
                       <div className="flex items-baseline gap-2.5 flex-wrap">
@@ -823,7 +823,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   <button
                     type="button"
                     onClick={toggleDialoguePlayback}
-                    className={`min-h-[40px] inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold text-white transition cursor-pointer ${
+                    className={`min-h-[40px] inline-flex items-center gap-2 rounded-[4px] px-4 py-2 text-xs font-extrabold text-white transition cursor-pointer ${
                       isPlayingDialogue
                         ? 'bg-[var(--hsk-red)] hover:bg-[var(--hsk-red-dark)]'
                         : 'bg-[var(--slate-teal)] hover:bg-[var(--slate-teal-dark)]'
@@ -845,7 +845,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setHideDialoguePy((v) => !v)}
-                    className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                       hideDialoguePy
                         ? 'bg-[var(--ink)] border-[var(--ink)] text-white'
                         : 'bg-[var(--bg-cream)] border-[var(--border)] text-[var(--ink)]'
@@ -858,7 +858,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setHideDialogueTrans((v) => !v)}
-                    className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                       hideDialogueTrans
                         ? 'bg-[var(--ink)] border-[var(--ink)] text-white'
                         : 'bg-[var(--bg-cream)] border-[var(--border)] text-[var(--ink)]'
@@ -877,7 +877,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   return (
                     <div
                       key={idx}
-                      className={`rounded-2xl border p-3.5 sm:p-4 flex items-start justify-between gap-3 ${
+                      className={`rounded-[6px] border p-3.5 sm:p-4 flex items-start justify-between gap-3 ${
                         isFemale
                           ? 'border-[#C3DFE3] bg-[var(--slate-teal-light)]/45'
                           : 'border-[var(--border)] bg-[var(--bg-cream)]/65'
@@ -914,7 +914,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => speakPhrase(line.zh, false, line.speaker)}
-                        className="h-10 w-10 rounded-xl bg-white border border-[var(--border)] text-[var(--slate-teal-dark)] hover:bg-[var(--slate-teal)] hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
+                        className="h-10 w-10 rounded-[4px] bg-white border border-[var(--border)] text-[var(--slate-teal-dark)] hover:bg-[var(--slate-teal)] hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
                         aria-label={`Play line ${idx + 1}`}
                       >
                         <Volume2 className="h-4 w-4" />
@@ -925,7 +925,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               </div>
 
               {/* Cultural Insight Card */}
-              <section className="rounded-2xl border border-[#E8D2AC] bg-[var(--gold-light)]/70 p-4 sm:p-5">
+              <section className="rounded-[6px] border border-[#E8D2AC] bg-[var(--gold-light)]/70 p-4 sm:p-5">
                 <div className="flex items-start gap-2.5">
                   <Sparkles className="h-5 w-5 text-[var(--gold)] shrink-0 mt-0.5" />
                   <div>
@@ -963,7 +963,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setQuizSelections({})}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     {isEn ? 'Retry Quiz' : 'Ripeti quiz'}
@@ -980,7 +980,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   return (
                     <div
                       key={q.id}
-                      className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)]/45 p-4 flex flex-col gap-3"
+                      className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)]/45 p-4 flex flex-col gap-3"
                     >
                       <div className="text-sm font-extrabold text-[var(--ink)]">
                         <span className="text-[var(--slate-teal-dark)] tabular-nums mr-1.5">
@@ -1010,7 +1010,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                               type="button"
                               disabled={resolved}
                               onClick={() => handleSelectQuizOption(q.id, optIdx)}
-                              className={`rounded-xl border-2 px-3.5 py-2.5 text-left transition cursor-pointer disabled:cursor-default flex items-center justify-between gap-2 ${stateCls}`}
+                              className={`rounded-[4px] border-2 px-3.5 py-2.5 text-left transition cursor-pointer disabled:cursor-default flex items-center justify-between gap-2 ${stateCls}`}
                             >
                               <div>
                                 <div className="hanzi-text text-sm sm:text-base font-bold">
@@ -1041,7 +1041,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
                       {resolved && (
                         <div
-                          className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold ${
+                          className={`rounded-[4px] px-3.5 py-2.5 text-xs font-semibold ${
                             isOk
                               ? 'bg-[var(--forest-green-light)] text-[#064E3B]'
                               : 'bg-[var(--hsk-red-light)] text-[#7F1D1D]'
@@ -1067,7 +1067,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               {/* Quiz Result Banner + Bridges + Discreet Email Opt-in */}
               {quizStats.finished && (
                 <div
-                  className={`rounded-2xl border p-4 sm:p-5 ${
+                  className={`rounded-[6px] border p-4 sm:p-5 ${
                     quizStats.passed
                       ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/75'
                       : 'border-[#E8D2AC] bg-[var(--gold-light)]'
@@ -1101,7 +1101,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openLesson(nextLesson.id)}
-                        className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--hsk-red)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+                        className="min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--hsk-red)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
                       >
                         {isEn
                           ? `Next: Lesson ${nextLesson.number} →`
@@ -1111,7 +1111,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     <button
                       type="button"
                       onClick={onJumpToListeningGym}
-                      className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
+                      className="min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
                     >
                       <Headphones className="h-3.5 w-3.5 text-[var(--slate-teal)]" />
                       {isEn ? 'Listening Gym' : 'Palestra Ascolto'}
@@ -1119,7 +1119,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     <button
                       type="button"
                       onClick={onJumpToPronunciation}
-                      className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
+                      className="min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
                     >
                       <Mic className="h-3.5 w-3.5 text-[var(--hsk-red)]" />
                       {isEn ? 'Pronunciation Lab' : 'Pronuncia'}
@@ -1147,7 +1147,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               onClick={() => {
                 if (stepIdx > 0) setStep(STEPS[stepIdx - 1].key);
               }}
-              className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--ink)] hover:bg-[var(--bg-sand)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              className="min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2 text-xs sm:text-sm font-bold text-[var(--ink)] hover:bg-[var(--bg-sand)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
               <ArrowLeft className="h-4 w-4" />
               {isEn ? 'Previous Step' : 'Indietro'}
@@ -1157,7 +1157,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setStep(STEPS[stepIdx + 1].key)}
-                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
+                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
               >
                 {isEn ? STEPS[stepIdx + 1].labelEn : STEPS[stepIdx + 1].labelIt}
                 <ArrowRight className="h-4 w-4" />
@@ -1166,7 +1166,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('map')}
-                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--ink)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[#30353C] transition cursor-pointer"
+                className="min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--ink)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[#30353C] transition cursor-pointer"
               >
                 <BookOpen className="h-4 w-4" />
                 {isEn ? 'Course Map' : 'Mappa Corso'}

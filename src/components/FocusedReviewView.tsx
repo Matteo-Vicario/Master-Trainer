@@ -453,8 +453,8 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
 
   if (completed) {
     return (
-      <section className="w-full max-w-[680px] mx-auto rounded-2xl border border-[#86EFAC] bg-white p-6 sm:p-7 text-center flex flex-col items-center gap-4 shadow-xs">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--forest-green-light)] text-[var(--forest-green)] border border-[#86EFAC]">
+      <section className="w-full max-w-[680px] mx-auto rounded-[6px] border border-[#86EFAC] bg-white p-6 sm:p-7 text-center flex flex-col items-center gap-4 shadow-xs">
+        <div className="flex h-14 w-14 items-center justify-center rounded-[6px] bg-[var(--forest-green-light)] text-[var(--forest-green)] border border-[#86EFAC]">
           <Trophy className="h-7 w-7" />
         </div>
         <div>
@@ -470,7 +470,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
         </div>
 
         <div className="grid grid-cols-3 gap-3 w-full">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
             <div className="text-xs font-bold text-[var(--muted)]">
               {isEn ? 'Mastered' : 'Fissati'}
             </div>
@@ -478,7 +478,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
               {clearedCount}/{initialTotal}
             </div>
           </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
             <div className="text-xs font-bold text-[var(--muted)]">
               {isEn ? 'Retries' : 'Riprove'}
             </div>
@@ -486,7 +486,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
               {retriesCount}
             </div>
           </div>
-          <div className="rounded-xl border border-[#86EFAC] bg-[var(--forest-green-light)] p-3.5">
+          <div className="rounded-[4px] border border-[#86EFAC] bg-[var(--forest-green-light)] p-3.5">
             <div className="text-xs font-bold text-[var(--forest-green)]">
               {isEn ? 'Remaining' : 'Errori residui'}
             </div>
@@ -501,7 +501,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
             <button
               type="button"
               onClick={onStartNewSprint}
-              className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
               <span>{isEn ? 'Start New 5-Min Sprint' : 'Nuova Sfida 5 Minuti'}</span>
@@ -510,7 +510,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
           <button
             type="button"
             onClick={onBackDashboard}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-5 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-5 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>{isEn ? 'Back to Dashboard' : 'Torna alla Dashboard'}</span>
@@ -532,7 +532,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
   return (
     <div className="w-full max-w-[780px] mx-auto flex flex-col gap-4">
       {/* Header Strip */}
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs">
+      <section className="rounded-[6px] border border-[var(--border)] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--muted)]">
@@ -583,13 +583,13 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
       </section>
 
       {/* Main Interactive Card */}
-      <article className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6 shadow-xs flex flex-col gap-4">
+      <article className="rounded-[6px] border border-[var(--border)] bg-white p-5 sm:p-6 shadow-xs flex flex-col gap-4">
         {/* Shared 2x Audio Prompt Box when audio item */}
         {needsAudioBar && (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div
-                className={`h-11 w-11 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors ${
+                className={`h-11 w-11 rounded-[4px] text-white flex items-center justify-center shrink-0 transition-colors ${
                   isSpeaking ? 'bg-[var(--hsk-red)]' : 'bg-[var(--slate-teal)]'
                 }`}
               >
@@ -639,7 +639,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => replayActiveAudio(false)}
-                className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-white transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-extrabold text-white transition cursor-pointer whitespace-nowrap shrink-0 ${
                   isSpeaking
                     ? 'bg-[var(--hsk-red)] hover:bg-[var(--hsk-red-dark)]'
                     : 'bg-[var(--slate-teal)] hover:bg-[var(--slate-teal-dark)]'
@@ -657,7 +657,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
               <button
                 type="button"
                 onClick={() => replayActiveAudio(true)}
-                className="min-h-[42px] rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[42px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
               </button>
@@ -665,7 +665,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowTilePy((v) => !v)}
-                  className="min-h-[42px] inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--ink)] cursor-pointer whitespace-nowrap shrink-0"
+                  className="min-h-[42px] inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-bold text-[var(--ink)] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {showTilePy ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                   Pinyin
@@ -679,7 +679,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
         {(activeItem.kind === 'dictation_tiles' || activeItem.kind === 'sentence') && (
           <div className="flex flex-col gap-4">
             {activeItem.kind === 'sentence' && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-4">
+              <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-4">
                 <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
                   {isEn ? 'Build the Chinese sentence in order' : 'Ricostruisci la frase nell’ordine esatto'}
                 </div>
@@ -693,7 +693,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
             )}
 
             <div
-              className={`min-h-[72px] rounded-2xl border-2 border-dashed p-3 flex flex-wrap items-center gap-2 ${
+              className={`min-h-[72px] rounded-[6px] border-2 border-dashed p-3 flex flex-wrap items-center gap-2 ${
                 resolved
                   ? lastIsOk
                     ? 'border-[var(--forest-green)] bg-[var(--forest-green-light)]/40'
@@ -718,7 +718,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                         prev.map((x) => (x.uid === t.uid ? { ...x, used: false } : x))
                       );
                     }}
-                    className="min-h-[46px] rounded-xl border border-[var(--slate-teal)] bg-white px-3 py-1.5 text-center cursor-pointer disabled:cursor-default"
+                    className="min-h-[46px] rounded-[4px] border border-[var(--slate-teal)] bg-white px-3 py-1.5 text-center cursor-pointer disabled:cursor-default"
                   >
                     <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
                     {(activeItem.kind === 'dictation_tiles' ? showTilePy : showPinyin || resolved) &&
@@ -745,7 +745,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                     );
                     setAnswerTiles((prev) => [...prev, { uid: t.uid, text: t.text, py: t.py }]);
                   }}
-                  className={`min-h-[50px] rounded-xl border px-3.5 py-1.5 text-center transition ${
+                  className={`min-h-[50px] rounded-[4px] border px-3.5 py-1.5 text-center transition ${
                     t.used
                       ? 'border-[var(--border)] bg-[var(--bg-sand)]/50 opacity-35 cursor-default'
                       : 'border-[var(--border)] bg-white hover:border-[var(--slate-teal)] cursor-pointer'
@@ -771,7 +771,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                     setAnswerTiles([]);
                     setBankTiles((prev) => prev.map((x) => ({ ...x, used: false })));
                   }}
-                  className="min-h-[44px] rounded-xl border border-[var(--border)] bg-white px-4 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+                  className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-4 py-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40 cursor-pointer"
                 >
                   {isEn ? 'Clear' : 'Svuota'}
                 </button>
@@ -779,7 +779,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                   type="button"
                   disabled={answerTiles.length === 0}
                   onClick={handleVerifyTilesOrSentence}
-                  className="min-h-[44px] rounded-xl bg-[var(--ink)] px-5 py-2 text-sm font-extrabold text-white hover:bg-[#2C3138] disabled:opacity-40 cursor-pointer"
+                  className="min-h-[44px] rounded-[4px] bg-[var(--ink)] px-5 py-2 text-sm font-extrabold text-white hover:bg-[#2C3138] disabled:opacity-40 cursor-pointer"
                 >
                   {isEn ? 'Check Answer' : 'Verifica Risposta'}
                 </button>
@@ -809,7 +809,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                   type="button"
                   disabled={resolved}
                   onClick={() => handlePickDictationPinyin(cIdx)}
-                  className={`min-h-[52px] rounded-xl border-2 px-4 py-3 text-left flex items-center justify-between gap-3 transition cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`min-h-[52px] rounded-[4px] border-2 px-4 py-3 text-left flex items-center justify-between gap-3 transition cursor-pointer disabled:cursor-default ${cls}`}
                 >
                   <span className="text-base font-bold">
                     <PinyinText text={choice} toneColors={toneColors} />
@@ -846,7 +846,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                     type="button"
                     disabled={resolved}
                     onClick={() => handlePickTrapSide(side)}
-                    className={`min-h-[82px] rounded-xl border-2 p-4 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
+                    className={`min-h-[82px] rounded-[4px] border-2 p-4 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
                   >
                     <div className="hanzi-text text-2xl font-extrabold text-[var(--ink)]">
                       {sideObj.zh}
@@ -868,7 +868,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
         {activeItem.kind === 'exam_mcq' && (
           <div className="flex flex-col gap-4">
             {activeItem.question.section === 'read' && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-4">
+              <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-4">
                 <div className="hanzi-reading-main">{activeItem.question.passageZh}</div>
                 {(showPinyin || resolved) && activeItem.question.passagePy && (
                   <div className="text-sm font-bold text-[var(--hsk-red)] mt-1">
@@ -912,7 +912,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                       type="button"
                       disabled={resolved}
                       onClick={() => handlePickExamOpt(oIdx)}
-                      className={`min-h-[52px] rounded-xl border-2 px-4 py-3 text-left flex items-center justify-between gap-3 transition cursor-pointer disabled:cursor-default ${cls}`}
+                      className={`min-h-[52px] rounded-[4px] border-2 px-4 py-3 text-left flex items-center justify-between gap-3 transition cursor-pointer disabled:cursor-default ${cls}`}
                     >
                       <div className="min-w-0">
                         <div className="text-sm sm:text-base font-extrabold text-[var(--ink)]">
@@ -952,7 +952,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
             <button
               type="button"
               onClick={() => replayActiveAudio(false)}
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer"
             >
               <Volume2 className="h-4 w-4" />
               {isEn ? 'Listen' : 'Ascolta'}
@@ -973,7 +973,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                     type="button"
                     disabled={resolved}
                     onClick={() => handlePickVocab(opt)}
-                    className={`min-h-[50px] rounded-xl border-2 px-4 py-3 text-left text-sm font-bold text-[var(--ink)] transition cursor-pointer disabled:cursor-default ${cls}`}
+                    className={`min-h-[50px] rounded-[4px] border-2 px-4 py-3 text-left text-sm font-bold text-[var(--ink)] transition cursor-pointer disabled:cursor-default ${cls}`}
                   >
                     {opt.meaning}
                   </button>
@@ -986,7 +986,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
         {/* Resolution Feedback Panel */}
         {resolved && (
           <div
-            className={`rounded-2xl border p-4 sm:p-5 ${
+            className={`rounded-[6px] border p-4 sm:p-5 ${
               lastIsOk
                 ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/75'
                 : 'border-[#F2C6C6] bg-[var(--hsk-red-light)]/70'

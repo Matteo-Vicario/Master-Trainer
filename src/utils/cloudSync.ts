@@ -14,7 +14,16 @@ import {
   updateDoc,
   type Timestamp,
 } from 'firebase/firestore';
-import type { AppState, BillingCycle, ProFeatureKey, SrsCardState } from '../types';
+import type {
+  AppState,
+  BillingCycle,
+  DailyActivityLog,
+  DailyPlanMinutes,
+  DiagnosticEvent,
+  ExamAnswerRecord,
+  ProFeatureKey,
+  SrsCardState,
+} from '../types';
 import {
   OperationType,
   auth,
@@ -44,9 +53,15 @@ export interface CloudProgressPayload {
   masteredIds: string[];
   errorIds: string[];
   errorKinds: Record<string, 'exam' | 'quiz' | 'sentence'>;
-  examAnswers: Record<string, { isCorrect: boolean }>;
+  examAnswers: Record<string, ExamAnswerRecord>;
   srsCards: Record<string, SrsCardState>;
   dailyChallenge: AppState['dailyChallenge'];
+  completedLessonIds: string[];
+  practicedChars: string[];
+  listeningGymAnswers: Record<string, ExamAnswerRecord>;
+  diagnosticEvents: DiagnosticEvent[];
+  dailyPlanMinutes: DailyPlanMinutes;
+  dailyActivityLog: DailyActivityLog;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -171,17 +186,48 @@ function trimMap<T>(record: Record<string, T>, maxEntries: number): Record<strin
   return out;
 }
 
+function sanitizeDailyLog(raw?: Partial<DailyActivityLog>): DailyActivityLog {
+  const today = new Date().toISOString().slice(0, 10);
+  const clamp = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(10000, Math.round(v))) : 0;
+  return {
+    date:
+      typeof raw?.date === 'string' && raw.date.length >= 8 && raw.date.length <= 16
+        ? raw.date
+        : today,
+    lessonsDone: clamp(raw?.lessonsDone),
+    listeningDone: clamp(raw?.listeningDone),
+    dictationDone: clamp(raw?.dictationDone),
+    trapsDone: clamp(raw?.trapsDone),
+    writingDone: clamp(raw?.writingDone),
+    flashDone: clamp(raw?.flashDone),
+    errorsDone: clamp(raw?.errorsDone),
+  };
+}
+
+function sanitizeDiagnosticEvents(events?: DiagnosticEvent[]): DiagnosticEvent[] {
+  if (!Array.isArray(events)) return [];
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return events
+    .filter((e) => e && typeof e.id === 'string' && e.id.length <= 80 && e.ts >= cutoff)
+    .slice(-200);
+}
+
 export function extractCloudProgress(state: AppState): CloudProgressPayload {
+  const safePlan: DailyPlanMinutes =
+    state.dailyPlanMinutes === 5 || state.dailyPlanMinutes === 10 || state.dailyPlanMinutes === 20
+      ? state.dailyPlanMinutes
+      : 10;
   return {
     score: Math.max(0, Math.min(10000000, Math.round(state.score))),
     streak: Math.max(0, Math.min(100000, Math.round(state.streak))),
     answered: Math.max(0, Math.min(1000000, Math.round(state.answered))),
     correct: Math.max(0, Math.min(1000000, Math.round(state.correct))),
-    masteredIds: state.masteredIds.slice(0, 500),
-    errorIds: state.errorIds.slice(0, 500),
-    errorKinds: trimMap(state.errorKinds, 500),
-    examAnswers: trimMap(state.examAnswers, 500),
-    srsCards: trimMap(state.srsCards, 500),
+    masteredIds: state.masteredIds.slice(0, 1000),
+    errorIds: state.errorIds.slice(0, 1000),
+    errorKinds: trimMap(state.errorKinds, 1000),
+    examAnswers: trimMap(state.examAnswers, 1000),
+    srsCards: trimMap(state.srsCards, 1000),
     dailyChallenge: {
       dailyStreak: Math.max(0, Math.min(10000, Math.round(state.dailyChallenge.dailyStreak))),
       lastCompletedDate: state.dailyChallenge.lastCompletedDate
@@ -192,6 +238,12 @@ export function extractCloudProgress(state: AppState): CloudProgressPayload {
         Math.min(100000, Math.round(state.dailyChallenge.totalCompleted))
       ),
     },
+    completedLessonIds: (state.completedLessonIds || []).slice(0, 200),
+    practicedChars: (state.practicedChars || []).slice(0, 400),
+    listeningGymAnswers: trimMap(state.listeningGymAnswers || {}, 500),
+    diagnosticEvents: sanitizeDiagnosticEvents(state.diagnosticEvents),
+    dailyPlanMinutes: safePlan,
+    dailyActivityLog: sanitizeDailyLog(state.dailyActivityLog),
   };
 }
 
@@ -205,6 +257,10 @@ export async function loadUserProgressFromCloud(
       return { exists: false, data: null };
     }
     const raw = snap.data() as Partial<CloudProgressPayload>;
+    const safePlan: DailyPlanMinutes =
+      raw.dailyPlanMinutes === 5 || raw.dailyPlanMinutes === 10 || raw.dailyPlanMinutes === 20
+        ? raw.dailyPlanMinutes
+        : 10;
     return {
       exists: true,
       data: {
@@ -225,6 +281,15 @@ export async function loadUserProgressFromCloud(
                 totalCompleted: Number(raw.dailyChallenge.totalCompleted || 0),
               }
             : { dailyStreak: 0, lastCompletedDate: null, totalCompleted: 0 },
+        completedLessonIds: Array.isArray(raw.completedLessonIds) ? raw.completedLessonIds : [],
+        practicedChars: Array.isArray(raw.practicedChars) ? raw.practicedChars : [],
+        listeningGymAnswers:
+          raw.listeningGymAnswers && typeof raw.listeningGymAnswers === 'object'
+            ? raw.listeningGymAnswers
+            : {},
+        diagnosticEvents: sanitizeDiagnosticEvents(raw.diagnosticEvents),
+        dailyPlanMinutes: safePlan,
+        dailyActivityLog: sanitizeDailyLog(raw.dailyActivityLog),
       },
     };
   } catch (error) {
@@ -242,21 +307,30 @@ export async function saveUserProgressToCloud(
   const ref = doc(db, 'users', uid);
 
   const safeEmail = email ? email.slice(0, 160) : null;
+  const payloadFields = {
+    email: safeEmail,
+    score: progress.score,
+    streak: progress.streak,
+    answered: progress.answered,
+    correct: progress.correct,
+    masteredIds: progress.masteredIds,
+    errorIds: progress.errorIds,
+    errorKinds: progress.errorKinds,
+    examAnswers: progress.examAnswers,
+    srsCards: progress.srsCards,
+    dailyChallenge: progress.dailyChallenge,
+    completedLessonIds: progress.completedLessonIds,
+    practicedChars: progress.practicedChars,
+    listeningGymAnswers: progress.listeningGymAnswers,
+    diagnosticEvents: progress.diagnosticEvents,
+    dailyPlanMinutes: progress.dailyPlanMinutes,
+    dailyActivityLog: progress.dailyActivityLog,
+  };
 
   if (docKnownToExist) {
     try {
       await updateDoc(ref, {
-        email: safeEmail,
-        score: progress.score,
-        streak: progress.streak,
-        answered: progress.answered,
-        correct: progress.correct,
-        masteredIds: progress.masteredIds,
-        errorIds: progress.errorIds,
-        errorKinds: progress.errorKinds,
-        examAnswers: progress.examAnswers,
-        srsCards: progress.srsCards,
-        dailyChallenge: progress.dailyChallenge,
+        ...payloadFields,
         updatedAt: serverTimestamp(),
       });
       return;
@@ -272,17 +346,7 @@ export async function saveUserProgressToCloud(
   try {
     await setDoc(ref, {
       uid,
-      email: safeEmail,
-      score: progress.score,
-      streak: progress.streak,
-      answered: progress.answered,
-      correct: progress.correct,
-      masteredIds: progress.masteredIds,
-      errorIds: progress.errorIds,
-      errorKinds: progress.errorKinds,
-      examAnswers: progress.examAnswers,
-      srsCards: progress.srsCards,
-      dailyChallenge: progress.dailyChallenge,
+      ...payloadFields,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -299,10 +363,19 @@ export function mergeLocalAndCloudProgress(
   const errorSet = new Set<string>([...local.errorIds, ...cloud.errorIds]);
   masteredSet.forEach((id) => errorSet.delete(id));
 
-  const mergedExamAnswers: Record<string, { isCorrect: boolean }> = { ...cloud.examAnswers };
+  const mergedExamAnswers: Record<string, ExamAnswerRecord> = { ...cloud.examAnswers };
   for (const [k, v] of Object.entries(local.examAnswers)) {
     if (!mergedExamAnswers[k] || v.isCorrect) {
       mergedExamAnswers[k] = v;
+    }
+  }
+
+  const mergedListeningAnswers: Record<string, ExamAnswerRecord> = {
+    ...cloud.listeningGymAnswers,
+  };
+  for (const [k, v] of Object.entries(local.listeningGymAnswers)) {
+    if (!mergedListeningAnswers[k] || v.isCorrect) {
+      mergedListeningAnswers[k] = v;
     }
   }
 
@@ -313,6 +386,53 @@ export function mergeLocalAndCloudProgress(
       mergedSrs[k] = v;
     }
   }
+
+  const mergedLessons = Array.from(
+    new Set<string>([...(cloud.completedLessonIds || []), ...(local.completedLessonIds || [])])
+  ).slice(0, 200);
+
+  const mergedChars = Array.from(
+    new Set<string>([...(cloud.practicedChars || []), ...(local.practicedChars || [])])
+  ).slice(0, 400);
+
+  const diagMap = new Map<string, DiagnosticEvent>();
+  for (const ev of [...(cloud.diagnosticEvents || []), ...(local.diagnosticEvents || [])]) {
+    if (ev && ev.id) diagMap.set(ev.id, ev);
+  }
+  const mergedDiag = sanitizeDiagnosticEvents(
+    Array.from(diagMap.values()).sort((a, b) => a.ts - b.ts)
+  );
+
+  const mergedLog: DailyActivityLog =
+    local.dailyActivityLog.date === cloud.dailyActivityLog.date
+      ? {
+          date: local.dailyActivityLog.date,
+          lessonsDone: Math.max(
+            local.dailyActivityLog.lessonsDone,
+            cloud.dailyActivityLog.lessonsDone
+          ),
+          listeningDone: Math.max(
+            local.dailyActivityLog.listeningDone,
+            cloud.dailyActivityLog.listeningDone
+          ),
+          dictationDone: Math.max(
+            local.dailyActivityLog.dictationDone,
+            cloud.dailyActivityLog.dictationDone
+          ),
+          trapsDone: Math.max(local.dailyActivityLog.trapsDone, cloud.dailyActivityLog.trapsDone),
+          writingDone: Math.max(
+            local.dailyActivityLog.writingDone,
+            cloud.dailyActivityLog.writingDone
+          ),
+          flashDone: Math.max(local.dailyActivityLog.flashDone, cloud.dailyActivityLog.flashDone),
+          errorsDone: Math.max(
+            local.dailyActivityLog.errorsDone,
+            cloud.dailyActivityLog.errorsDone
+          ),
+        }
+      : local.dailyActivityLog.date > cloud.dailyActivityLog.date
+      ? local.dailyActivityLog
+      : cloud.dailyActivityLog;
 
   const lastDate =
     local.dailyChallenge.lastCompletedDate && cloud.dailyChallenge.lastCompletedDate
@@ -326,11 +446,11 @@ export function mergeLocalAndCloudProgress(
     streak: Math.max(local.streak, cloud.streak),
     answered: Math.max(local.answered, cloud.answered),
     correct: Math.max(local.correct, cloud.correct),
-    masteredIds: Array.from(masteredSet).slice(0, 500),
-    errorIds: Array.from(errorSet).slice(0, 500),
-    errorKinds: trimMap({ ...cloud.errorKinds, ...local.errorKinds }, 500),
-    examAnswers: trimMap(mergedExamAnswers, 500),
-    srsCards: trimMap(mergedSrs, 500),
+    masteredIds: Array.from(masteredSet).slice(0, 1000),
+    errorIds: Array.from(errorSet).slice(0, 1000),
+    errorKinds: trimMap({ ...cloud.errorKinds, ...local.errorKinds }, 1000),
+    examAnswers: trimMap(mergedExamAnswers, 1000),
+    srsCards: trimMap(mergedSrs, 1000),
     dailyChallenge: {
       dailyStreak: Math.max(local.dailyChallenge.dailyStreak, cloud.dailyChallenge.dailyStreak),
       lastCompletedDate: lastDate,
@@ -339,5 +459,11 @@ export function mergeLocalAndCloudProgress(
         cloud.dailyChallenge.totalCompleted
       ),
     },
+    completedLessonIds: mergedLessons,
+    practicedChars: mergedChars,
+    listeningGymAnswers: trimMap(mergedListeningAnswers, 500),
+    diagnosticEvents: mergedDiag,
+    dailyPlanMinutes: local.dailyPlanMinutes || cloud.dailyPlanMinutes || 10,
+    dailyActivityLog: mergedLog,
   };
 }

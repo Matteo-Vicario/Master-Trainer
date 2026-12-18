@@ -130,6 +130,7 @@ import {
   BarChart3,
   BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Cloud,
@@ -144,6 +145,7 @@ import {
   Smartphone,
   Timer,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useDeviceViewMode } from './utils/deviceMode';
 
@@ -366,6 +368,8 @@ export default function App() {
   // Shuffled options & selections for current question
   const [examOpts, setExamOpts] = useState<ShuffledExamOpt[]>([]);
   const [selectedExamOptIdx, setSelectedExamOptIdx] = useState<number | null>(null);
+  const [w2AssistedMode, setW2AssistedMode] = useState(false);
+  const [w2TypedChar, setW2TypedChar] = useState('');
   const [examDrafts, setExamDrafts] = useState<Record<string, ExamDraftEntry>>({});
   const examDraftsRef = useRef<Record<string, ExamDraftEntry>>({});
   useEffect(() => {
@@ -544,7 +548,7 @@ export default function App() {
   // Debounced cloud sync whenever progress changes for a signed-in verified user
   const progressFingerprint = useMemo(
     () =>
-      `${state.score}|${state.streak}|${state.answered}|${state.correct}|${state.masteredIds.length}|${state.errorIds.length}|${Object.keys(state.examAnswers).length}|${Object.keys(state.srsCards).length}|${state.dailyChallenge.totalCompleted}`,
+      `${state.score}|${state.streak}|${state.answered}|${state.correct}|${state.masteredIds.length}|${state.errorIds.length}|${Object.keys(state.examAnswers).length}|${Object.keys(state.srsCards).length}|${state.dailyChallenge.totalCompleted}|${state.completedLessonIds.length}|${(state.practicedChars || []).length}|${Object.keys(state.listeningGymAnswers || {}).length}|${(state.diagnosticEvents || []).length}|${state.dailyPlanMinutes ?? 10}|${state.dailyActivityLog?.date ?? ''}`,
     [
       state.score,
       state.streak,
@@ -555,6 +559,12 @@ export default function App() {
       state.examAnswers,
       state.srsCards,
       state.dailyChallenge.totalCompleted,
+      state.completedLessonIds.length,
+      state.practicedChars,
+      state.listeningGymAnswers,
+      state.diagnosticEvents,
+      state.dailyPlanMinutes,
+      state.dailyActivityLog,
     ]
   );
 
@@ -702,11 +712,15 @@ export default function App() {
 
   const activeListeningFilteredPool = useMemo(() => {
     let list = activeListeningGym.filter((q) => q.difficulty === state.listeningDifficulty);
-    if (state.listeningSubPart !== 'all') {
-      list = list.filter((q) => q.subPart === state.listeningSubPart);
+    const effectiveSubPart =
+      state.level === 'hsk2' && state.listeningSubPart === 'L4'
+        ? 'all'
+        : state.listeningSubPart;
+    if (effectiveSubPart !== 'all') {
+      list = list.filter((q) => q.subPart === effectiveSubPart);
     }
     return list;
-  }, [activeListeningGym, state.listeningDifficulty, state.listeningSubPart]);
+  }, [activeListeningGym, state.level, state.listeningDifficulty, state.listeningSubPart]);
 
   useEffect(() => {
     const nextIds = pickListeningSessionIds(
@@ -933,8 +947,17 @@ export default function App() {
       if (useCache) {
         const existingDraft = examDraftsRef.current[currentItem.id];
         if (existingDraft) {
-          setSelectedExamOptIdx(existingDraft.selectedIdx);
+          setSelectedExamOptIdx(existingDraft.selectedIdx >= 0 ? existingDraft.selectedIdx : null);
+          if (currentItem.writingPrompt?.kind === 'fill_hanzi' && existingDraft.selectedZh) {
+            setW2TypedChar(existingDraft.selectedZh);
+          } else {
+            setW2TypedChar('');
+          }
+        } else {
+          setW2TypedChar('');
         }
+      } else {
+        setW2TypedChar('');
       }
 
       if (currentItem.section === 'listen' && autoAudioRef.current && currentItem.segments) {
@@ -1638,6 +1661,86 @@ export default function App() {
     ]
   );
 
+  const resolveExamWrittenChar = useCallback(
+    (rawInput: string) => {
+      if (!currentItem || currentItem._kind !== 'exam' || !currentItem.writingPrompt) return;
+      const cleaned = rawInput.trim();
+      if (!cleaned) return;
+      const target = currentItem.writingPrompt.targetChar.trim();
+      const isCorrect = cleaned === target;
+      const pinyinHint = currentItem.writingPrompt.pinyinHint;
+
+      if (state.mode === 'exam' && state.examDeferredGrading !== false) {
+        setSelectedExamOptIdx(-1);
+        setExamDrafts((prev) => ({
+          ...prev,
+          [currentItem.id]: {
+            selectedIdx: -1,
+            isCorrect,
+            selectedZh: cleaned,
+            selectedPy: pinyinHint,
+            selectedIt: cleaned,
+            selectedEn: cleaned,
+          },
+        }));
+        return;
+      }
+
+      if (isResolved) return;
+
+      setIsResolved(true);
+      setSelectedExamOptIdx(-1);
+      stopAudio(() => setIsSpeaking2x(false));
+
+      updateProgressStats(currentItem.id, isCorrect, 'exam', {
+        selectedZh: cleaned,
+        selectedPy: pinyinHint,
+        selectedIt: cleaned,
+        selectedEn: cleaned,
+      });
+
+      const examText = `${currentItem.passageZh || ''}${target}`;
+      handleRecordDiagnosticEvent(
+        createDiagnosticEvent({
+          level: state.level,
+          source: 'exam',
+          isCorrect,
+          topic: detectTopicFromText(examText),
+          mistakeType: isCorrect ? undefined : 'comprehension',
+          itemId: currentItem.id,
+          sampleZh: currentItem.passageZh,
+        })
+      );
+
+      setFeedback({
+        isOk: isCorrect,
+        title: isCorrect
+          ? state.language === 'en'
+            ? `Correct character: ${target}`
+            : `Carattere esatto: ${target}`
+          : state.language === 'en'
+          ? `Expected: ${target} (${pinyinHint}) · You wrote: ${cleaned}`
+          : `Atteso: ${target} (${pinyinHint}) · Hai scritto: ${cleaned}`,
+        subtitle: `${levelSpec.label} · ${currentItem.examName} · Q${currentItem.num}`,
+        zh: (currentItem.passageZh || '').replace('___', target),
+        py: currentItem.passagePy || pinyinHint,
+        it: currentItem.passageIt || '',
+        note: currentItem.note,
+      });
+    },
+    [
+      isResolved,
+      currentItem,
+      levelSpec.label,
+      state.mode,
+      state.examDeferredGrading,
+      state.language,
+      state.level,
+      updateProgressStats,
+      handleRecordDiagnosticEvent,
+    ]
+  );
+
   const submitDeferredExam = useCallback(() => {
     const trackQs = activeExamBank.filter((q) => q.exam === state.examTrack);
     const draftedEntries = trackQs
@@ -2070,7 +2173,7 @@ export default function App() {
 
   const handleExportBackup = useCallback(() => {
     const payload = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       score: state.score,
       streak: state.streak,
@@ -2082,12 +2185,18 @@ export default function App() {
       examAnswers: state.examAnswers,
       srsCards: state.srsCards,
       dailyChallenge: state.dailyChallenge,
+      completedLessonIds: state.completedLessonIds,
+      practicedChars: state.practicedChars || [],
+      listeningGymAnswers: state.listeningGymAnswers || {},
+      diagnosticEvents: state.diagnosticEvents || [],
+      dailyPlanMinutes: state.dailyPlanMinutes ?? 10,
+      dailyActivityLog: state.dailyActivityLog,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `hsk1-master-trainer-backup-${getLocalDateKey()}.json`;
+    a.download = `hsk-master-backup-${getLocalDateKey()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }, [state]);
@@ -2101,14 +2210,25 @@ export default function App() {
       const isStrArr = (v: unknown): v is string[] =>
         Array.isArray(v) && v.every((x) => typeof x === 'string' && x.length <= 64);
 
-      const validExamAnswers: Record<string, { isCorrect: boolean }> = {};
-      if (parsed.examAnswers && typeof parsed.examAnswers === 'object' && !Array.isArray(parsed.examAnswers)) {
-        for (const [k, v] of Object.entries(parsed.examAnswers as Record<string, unknown>)) {
-          if (k.length <= 32 && v && typeof v === 'object' && typeof (v as { isCorrect?: unknown }).isCorrect === 'boolean') {
-            validExamAnswers[k] = { isCorrect: (v as { isCorrect: boolean }).isCorrect };
+      const parseAnswerMap = (raw: unknown): Record<string, { isCorrect: boolean }> => {
+        const out: Record<string, { isCorrect: boolean }> = {};
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+            if (
+              k.length <= 40 &&
+              v &&
+              typeof v === 'object' &&
+              typeof (v as { isCorrect?: unknown }).isCorrect === 'boolean'
+            ) {
+              out[k] = { isCorrect: (v as { isCorrect: boolean }).isCorrect };
+            }
           }
         }
-      }
+        return out;
+      };
+
+      const validExamAnswers = parseAnswerMap(parsed.examAnswers);
+      const validListeningAnswers = parseAnswerMap(parsed.listeningGymAnswers);
 
       const validSrs: Record<string, SrsCardState> = {};
       if (parsed.srsCards && typeof parsed.srsCards === 'object' && !Array.isArray(parsed.srsCards)) {
@@ -2136,7 +2256,23 @@ export default function App() {
         }
       }
 
+      const validDiagnosticEvents: DiagnosticEvent[] = Array.isArray(parsed.diagnosticEvents)
+        ? pruneDiagnosticEvents(
+            (parsed.diagnosticEvents as DiagnosticEvent[]).filter(
+              (e) =>
+                e &&
+                typeof e.id === 'string' &&
+                typeof e.ts === 'number' &&
+                typeof e.isCorrect === 'boolean'
+            )
+          )
+        : [];
+
       const dc = parsed.dailyChallenge as Partial<AppState['dailyChallenge']> | undefined;
+      const planMin = parsed.dailyPlanMinutes;
+      const validPlanMin: DailyPlanMinutes | undefined =
+        planMin === 5 || planMin === 10 || planMin === 20 ? planMin : undefined;
+      const rawLog = parsed.dailyActivityLog as Partial<DailyActivityLog> | undefined;
 
       setState((prev) => ({
         ...prev,
@@ -2147,7 +2283,24 @@ export default function App() {
         masteredIds: isStrArr(parsed.masteredIds) ? parsed.masteredIds : prev.masteredIds,
         errorIds: isStrArr(parsed.errorIds) ? parsed.errorIds : prev.errorIds,
         examAnswers: Object.keys(validExamAnswers).length > 0 ? validExamAnswers : prev.examAnswers,
+        listeningGymAnswers:
+          Object.keys(validListeningAnswers).length > 0
+            ? validListeningAnswers
+            : prev.listeningGymAnswers,
         srsCards: Object.keys(validSrs).length > 0 ? validSrs : prev.srsCards,
+        completedLessonIds: isStrArr(parsed.completedLessonIds)
+          ? parsed.completedLessonIds
+          : prev.completedLessonIds,
+        practicedChars: isStrArr(parsed.practicedChars)
+          ? parsed.practicedChars
+          : prev.practicedChars,
+        diagnosticEvents:
+          validDiagnosticEvents.length > 0 ? validDiagnosticEvents : prev.diagnosticEvents,
+        dailyPlanMinutes: validPlanMin ?? prev.dailyPlanMinutes,
+        dailyActivityLog:
+          rawLog && typeof rawLog.date === 'string'
+            ? ensureTodayLog(rawLog as DailyActivityLog)
+            : prev.dailyActivityLog,
         dailyChallenge:
           dc && typeof dc.dailyStreak === 'number' && typeof dc.totalCompleted === 'number'
             ? {
@@ -2157,7 +2310,7 @@ export default function App() {
               }
             : prev.dailyChallenge,
       }));
-      return { ok: true, message: 'Backup importato e validato con successo!' };
+      return { ok: true, message: 'Backup completo importato e validato con successo.' };
     } catch {
       return { ok: false, message: 'Il file selezionato non è un JSON valido.' };
     }
@@ -3266,7 +3419,11 @@ export default function App() {
                       }}
                     >
                       <span>
-                        {lang === 'en'
+                        {state.level === 'hsk2'
+                          ? lang === 'en'
+                            ? 'Session Length & Exam Format (Parts 1–3)'
+                            : 'Lunghezza sessione e formato esame (Parti 1–3)'
+                          : lang === 'en'
                           ? 'Session Length & Exam Format (Parts 1–4)'
                           : 'Lunghezza sessione e formato esame (Parti 1–4)'}
                       </span>
@@ -3320,34 +3477,56 @@ export default function App() {
                     </div>
 
                     <div className="pill-row mb-2">
-                      {(
-                        [
-                          {
-                            key: 'all' as ListeningSubPartKey,
-                            labelIt: `Tutti i formati (${listeningGymStats.tierSubPartCounts.all})`,
-                            labelEn: `All formats (${listeningGymStats.tierSubPartCounts.all})`,
-                          },
-                          {
-                            key: 'L1' as ListeningSubPartKey,
-                            labelIt: `L1 · 3 Immagini (${listeningGymStats.tierSubPartCounts.L1})`,
-                            labelEn: `L1 · 3 Images (${listeningGymStats.tierSubPartCounts.L1})`,
-                          },
-                          {
-                            key: 'L2' as ListeningSubPartKey,
-                            labelIt: `L2 · Frase → A/B/C (${listeningGymStats.tierSubPartCounts.L2})`,
-                            labelEn: `L2 · Phrase → A/B/C (${listeningGymStats.tierSubPartCounts.L2})`,
-                          },
-                          {
-                            key: 'L3' as ListeningSubPartKey,
-                            labelIt: `L3 · Dialogo → 5 Immagini (${listeningGymStats.tierSubPartCounts.L3})`,
-                            labelEn: `L3 · Dialogue → 5 Images (${listeningGymStats.tierSubPartCounts.L3})`,
-                          },
-                          {
-                            key: 'L4' as ListeningSubPartKey,
-                            labelIt: `L4 · Dialogo + Domanda (${listeningGymStats.tierSubPartCounts.L4})`,
-                            labelEn: `L4 · Dialogue + Question (${listeningGymStats.tierSubPartCounts.L4})`,
-                          },
-                        ] as const
+                      {(state.level === 'hsk2'
+                        ? [
+                            {
+                              key: 'all' as ListeningSubPartKey,
+                              labelIt: `Tutti i formati (${listeningGymStats.tierSubPartCounts.all})`,
+                              labelEn: `All formats (${listeningGymStats.tierSubPartCounts.all})`,
+                            },
+                            {
+                              key: 'L1' as ListeningSubPartKey,
+                              labelIt: `Parte 1 · 3 Immagini (${listeningGymStats.tierSubPartCounts.L1})`,
+                              labelEn: `Part 1 · 3 Images (${listeningGymStats.tierSubPartCounts.L1})`,
+                            },
+                            {
+                              key: 'L2' as ListeningSubPartKey,
+                              labelIt: `Parte 2 · Dialogo → 5 Immagini (${listeningGymStats.tierSubPartCounts.L2})`,
+                              labelEn: `Part 2 · Dialogue → 5 Images (${listeningGymStats.tierSubPartCounts.L2})`,
+                            },
+                            {
+                              key: 'L3' as ListeningSubPartKey,
+                              labelIt: `Parte 3 · Dialogo + Domanda (${listeningGymStats.tierSubPartCounts.L3})`,
+                              labelEn: `Part 3 · Dialogue + Question (${listeningGymStats.tierSubPartCounts.L3})`,
+                            },
+                          ]
+                        : [
+                            {
+                              key: 'all' as ListeningSubPartKey,
+                              labelIt: `Tutti i formati (${listeningGymStats.tierSubPartCounts.all})`,
+                              labelEn: `All formats (${listeningGymStats.tierSubPartCounts.all})`,
+                            },
+                            {
+                              key: 'L1' as ListeningSubPartKey,
+                              labelIt: `Parte 1 · 3 Immagini (${listeningGymStats.tierSubPartCounts.L1})`,
+                              labelEn: `Part 1 · 3 Images (${listeningGymStats.tierSubPartCounts.L1})`,
+                            },
+                            {
+                              key: 'L2' as ListeningSubPartKey,
+                              labelIt: `Parte 2 · Frase → A/B/C (${listeningGymStats.tierSubPartCounts.L2})`,
+                              labelEn: `Part 2 · Phrase → A/B/C (${listeningGymStats.tierSubPartCounts.L2})`,
+                            },
+                            {
+                              key: 'L3' as ListeningSubPartKey,
+                              labelIt: `Parte 3 · Dialogo → 5 Immagini (${listeningGymStats.tierSubPartCounts.L3})`,
+                              labelEn: `Part 3 · Dialogue → 5 Images (${listeningGymStats.tierSubPartCounts.L3})`,
+                            },
+                            {
+                              key: 'L4' as ListeningSubPartKey,
+                              labelIt: `Parte 4 · Dialogo + Domanda (${listeningGymStats.tierSubPartCounts.L4})`,
+                              labelEn: `Part 4 · Dialogue + Question (${listeningGymStats.tierSubPartCounts.L4})`,
+                            },
+                          ]
                       ).map((fp) => (
                         <button
                           key={fp.key}
@@ -3562,8 +3741,8 @@ export default function App() {
                               {unlocked
                                 ? trackInfo.label
                                 : IS_WAITLIST_LAUNCH
-                                ? `✉️ ${trackInfo.short} (${lang === 'en' ? 'Free · Email' : 'Gratis · Email'})`
-                                : `🔒 ${trackInfo.short} (Pro)`}
+                                ? `${trackInfo.short} (${lang === 'en' ? 'Free · Email' : 'Gratis · Email'})`
+                                : `${trackInfo.short} (Pro)`}
                             </span>
                             <span className="pill-num">
                               {done}/{targetItems.length}
@@ -3813,8 +3992,9 @@ export default function App() {
             {/* ACTIVE ERROR FILTER BANNER IF FILTERED BY TRACK */}
             {state.mode === 'errors' && state.errorTrackFilter !== 'all' && (
               <section className="panel flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[var(--hsk-red-dark)]">
-                  🔁 {lang === 'en' ? 'Active filter: mistakes from ' : 'Filtro attivo: errori di '}
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--hsk-red-dark)]">
+                  <RotateCcw size={13} strokeWidth={1.6} />
+                  {lang === 'en' ? 'Active filter: mistakes from ' : 'Filtro attivo: errori di '}
                   {getTrackInfo(lang, state.errorTrackFilter).label}
                 </span>
                 <button
@@ -3841,7 +4021,7 @@ export default function App() {
                         ? '5-Minute Quick Challenge'
                         : 'Sfida Rapida 5 Minuti'
                       : state.mode === 'listening_gym'
-                      ? `🎧 ${lang === 'en' ? 'Listening' : 'Ascolto'} · ${
+                      ? `${lang === 'en' ? 'Listening' : 'Ascolto'} · ${
                           lang === 'en'
                             ? LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelEn
                             : LISTENING_DIFFICULTY_MAP[state.listeningDifficulty].labelIt
@@ -3939,7 +4119,9 @@ export default function App() {
                 <div className="workspace-body">
                   <div className="w-full max-w-[680px] py-2 flex flex-col gap-4">
                     <div className="text-center">
-                      <div className="text-3xl">🎧</div>
+                      <div className="inline-flex h-10 w-10 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--hsk-red)]">
+                        <Headphones size={20} strokeWidth={1.6} />
+                      </div>
                       <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
                         {lang === 'en'
                           ? `${levelSpec.label} Listening Gym · ${
@@ -3951,8 +4133,8 @@ export default function App() {
                       </h2>
                       <p className="mt-1 text-xs sm:text-sm text-[var(--muted)]">
                         {lang === 'en'
-                          ? `Session results across Parts 1–4 · Overall progress in this tier: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} completed (${listeningGymStats.accuracyInSet}%).`
-                          : `Risultati di questa sessione sulle Parti 1–4 · Progresso totale nella fascia: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} svolti (${listeningGymStats.accuracyInSet}%).`}
+                          ? `Session results across Parts 1–${state.level === 'hsk2' ? '3' : '4'} · Overall progress in this tier: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} completed (${listeningGymStats.accuracyInSet}%).`
+                          : `Risultati di questa sessione sulle Parti 1–${state.level === 'hsk2' ? '3' : '4'} · Progresso totale nella fascia: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} svolti (${listeningGymStats.accuracyInSet}%).`}
                       </p>
                     </div>
 
@@ -4097,7 +4279,9 @@ export default function App() {
                 </div>
               ) : !currentItem ? (
                 <div className="empty-state">
-                  <div style={{ fontSize: '2.5rem' }}>🎉</div>
+                  <div className="inline-flex h-11 w-11 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--forest-green)]">
+                    <CheckCircle2 size={22} strokeWidth={1.6} />
+                  </div>
                   <h2>{ui.noErrorsTitle}</h2>
                   <p>{ui.noErrorsDesc}</p>
                   <button
@@ -4272,9 +4456,13 @@ export default function App() {
                                   ? lang === 'en'
                                     ? 'Choose the missing component (A–F)'
                                     : 'Scegli la parte mancante del carattere (A–F)'
+                                  : w2AssistedMode
+                                  ? lang === 'en'
+                                    ? 'Assisted mode · Choose the missing character'
+                                    : 'Modalità assistita · Scegli il carattere mancante'
                                   : lang === 'en'
-                                  ? 'Choose the missing character from the pinyin clue'
-                                  : 'Scegli il carattere mancante dal pinyin'}
+                                  ? 'Type the missing Chinese character from the pinyin clue'
+                                  : 'Scrivi il carattere cinese mancante dal pinyin'}
                               </span>
                             </div>
 
@@ -4343,6 +4531,23 @@ export default function App() {
                                 <Volume2 size={14} strokeWidth={1.6} />
                                 <span>{lang === 'en' ? 'Listen' : 'Ascolta'}</span>
                               </button>
+                              {currentItem.writingPrompt.kind === 'fill_hanzi' && isResolved && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setFlashWritingTarget({
+                                      zh: currentItem.writingPrompt!.targetChar,
+                                      py: currentItem.writingPrompt!.pinyinHint,
+                                      it: currentItem.passageIt || '',
+                                    })
+                                  }
+                                  className="btn-audio-slow"
+                                  style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+                                >
+                                  <PenTool size={13} strokeWidth={1.6} />
+                                  <span>{lang === 'en' ? 'Practice on Tianzige' : 'Pratica su Tianzige'}</span>
+                                </button>
+                              )}
                             </div>
                           </div>
                         ) : (
@@ -4410,101 +4615,187 @@ export default function App() {
                           isMobileView={isMobileView}
                           onSelect={resolveExamQuestion}
                         />
-                      ) : (
-                        <div
-                          className={
-                            currentItem.section === 'write'
-                              ? `grid gap-2.5 ${
-                                  examOpts.length > 3
-                                    ? 'grid-cols-2 sm:grid-cols-3'
-                                    : 'grid-cols-1 sm:grid-cols-3'
-                                }`
-                              : 'exam-options-grid'
-                          }
-                        >
-                          {examOpts.map((opt, idx) => {
-                            const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-                            let stateCls = '';
-                            let badgeText = letters[idx] || String(idx + 1);
-                            const isNeutralSelected = !isResolved && selectedExamOptIdx === idx;
-                            const isWriteOpt = currentItem.section === 'write';
-
-                            if (isResolved) {
-                              if (opt.isCorrect) {
-                                stateCls = 'correct';
-                                badgeText = '✓';
-                              } else if (selectedExamOptIdx === idx) {
-                                stateCls = 'wrong';
-                                badgeText = '✗';
-                              } else {
-                                stateCls = 'dimmed';
+                      ) : currentItem.section === 'write' &&
+                        currentItem.writingPrompt?.kind === 'fill_hanzi' &&
+                        !w2AssistedMode ? (
+                        <div className="flex flex-col items-center gap-3 pt-1">
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              resolveExamWrittenChar(w2TypedChar);
+                            }}
+                            className="flex flex-wrap items-center justify-center gap-2.5 w-full"
+                          >
+                            <input
+                              type="text"
+                              value={w2TypedChar}
+                              disabled={isResolved}
+                              maxLength={4}
+                              onChange={(e) => setW2TypedChar(e.target.value)}
+                              placeholder="汉字"
+                              aria-label={
+                                lang === 'en'
+                                  ? 'Type missing Chinese character'
+                                  : 'Scrivi il carattere cinese mancante'
                               }
-                            } else if (isNeutralSelected) {
-                              stateCls = 'selected-neutral';
+                              className="h-14 w-36 rounded-[4px] border border-[var(--border-strong)] bg-[var(--paper-card)] px-3 text-center font-chinese text-3xl font-semibold text-[var(--ink)] placeholder:text-[var(--muted-light)] focus:border-[var(--hsk-red)] focus:outline-none disabled:opacity-70"
+                            />
+                            <button
+                              type="submit"
+                              disabled={isResolved || !w2TypedChar.trim()}
+                              className="min-h-[56px] rounded-[4px] bg-[var(--hsk-red)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--hsk-red-dark)] disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              {state.mode === 'exam' && state.examDeferredGrading !== false
+                                ? examDrafts[currentItem.id]
+                                  ? lang === 'en'
+                                    ? 'Update'
+                                    : 'Aggiorna'
+                                  : lang === 'en'
+                                  ? 'Save answer'
+                                  : 'Salva risposta'
+                                : lang === 'en'
+                                ? 'Check'
+                                : 'Verifica'}
+                            </button>
+                          </form>
+                          {state.mode === 'exam' &&
+                            state.examDeferredGrading !== false &&
+                            examDrafts[currentItem.id]?.selectedZh && (
+                              <div className="text-xs font-semibold text-[var(--ink)]">
+                                {lang === 'en' ? 'Saved:' : 'Risposta salvata:'}{' '}
+                                <span className="font-chinese text-base">
+                                  {examDrafts[currentItem.id].selectedZh}
+                                </span>
+                              </div>
+                            )}
+                          <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-[var(--muted)]">
+                            <span>
+                              {lang === 'en'
+                                ? 'Use a Chinese Pinyin keyboard or switch to assisted mode.'
+                                : 'Usa una tastiera cinese Pinyin oppure passa alla modalità assistita.'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setW2AssistedMode(true)}
+                              className="font-semibold text-[var(--hsk-red)] underline underline-offset-4 hover:text-[var(--hsk-red-dark)] cursor-pointer"
+                            >
+                              {lang === 'en'
+                                ? 'Assisted mode (A/B/C)'
+                                : 'Modalità assistita (A/B/C)'}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-2.5">
+                          <div
+                            className={
+                              currentItem.section === 'write'
+                                ? `grid gap-2.5 ${
+                                    examOpts.length > 3
+                                      ? 'grid-cols-2 sm:grid-cols-3'
+                                      : 'grid-cols-1 sm:grid-cols-3'
+                                  }`
+                                : 'exam-options-grid'
                             }
+                          >
+                            {examOpts.map((opt, idx) => {
+                              const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+                              let stateCls = '';
+                              let badgeText = letters[idx] || String(idx + 1);
+                              const isNeutralSelected = !isResolved && selectedExamOptIdx === idx;
+                              const isWriteOpt = currentItem.section === 'write';
 
-                            return (
-                              <button
-                                key={idx}
-                                type="button"
-                                disabled={isResolved}
-                                aria-pressed={isNeutralSelected}
-                                onClick={() => resolveExamQuestion(idx)}
-                                className={`exam-opt-btn ${stateCls}`}
-                              >
-                                <span className="opt-letter">{badgeText}</span>
-                                <div className="opt-content flex-1">
-                                  {isWriteOpt ? (
-                                    <>
-                                      <span className="font-chinese text-2xl font-semibold text-[var(--ink)] leading-tight">
-                                        {opt.zh || opt.py}
-                                      </span>
-                                      {isResolved && (
-                                        <>
-                                          {opt.py && (
-                                            <span className="opt-py text-xs">
-                                              <PinyinText
-                                                text={opt.py}
-                                                toneColors={state.toneColors}
-                                              />
-                                            </span>
-                                          )}
-                                          {opt.it && <span className="opt-it">{opt.it}</span>}
-                                        </>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span
-                                        className="opt-py"
-                                        style={{
-                                          fontSize: isResolved ? '0.88rem' : '1.04rem',
-                                          fontWeight: 800,
-                                          color: 'var(--ink)',
-                                        }}
-                                      >
-                                        <PinyinText
-                                          text={opt.py || ''}
-                                          toneColors={state.toneColors}
-                                        />
-                                      </span>
-                                      {isResolved && (
-                                        <>
-                                          {opt.zh && <span className="opt-zh text-sm">{opt.zh}</span>}
-                                          <span className="opt-it">{opt.it}</span>
-                                        </>
-                                      )}
-                                    </>
+                              if (isResolved) {
+                                if (opt.isCorrect) {
+                                  stateCls = 'correct';
+                                  badgeText = '✓';
+                                } else if (selectedExamOptIdx === idx) {
+                                  stateCls = 'wrong';
+                                  badgeText = '✗';
+                                } else {
+                                  stateCls = 'dimmed';
+                                }
+                              } else if (isNeutralSelected) {
+                                stateCls = 'selected-neutral';
+                              }
+
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  disabled={isResolved}
+                                  aria-pressed={isNeutralSelected}
+                                  onClick={() => resolveExamQuestion(idx)}
+                                  className={`exam-opt-btn ${stateCls}`}
+                                >
+                                  <span className="opt-letter">{badgeText}</span>
+                                  <div className="opt-content flex-1">
+                                    {isWriteOpt ? (
+                                      <>
+                                        <span className="font-chinese text-2xl font-semibold text-[var(--ink)] leading-tight">
+                                          {opt.zh || opt.py}
+                                        </span>
+                                        {isResolved && (
+                                          <>
+                                            {opt.py && (
+                                              <span className="opt-py text-xs">
+                                                <PinyinText
+                                                  text={opt.py}
+                                                  toneColors={state.toneColors}
+                                                />
+                                              </span>
+                                            )}
+                                            {opt.it && <span className="opt-it">{opt.it}</span>}
+                                          </>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span
+                                          className="opt-py"
+                                          style={{
+                                            fontSize: isResolved ? '0.88rem' : '1.04rem',
+                                            fontWeight: 800,
+                                            color: 'var(--ink)',
+                                          }}
+                                        >
+                                          <PinyinText
+                                            text={opt.py || ''}
+                                            toneColors={state.toneColors}
+                                          />
+                                        </span>
+                                        {isResolved && (
+                                          <>
+                                            {opt.zh && <span className="opt-zh text-sm">{opt.zh}</span>}
+                                            <span className="opt-it">{opt.it}</span>
+                                          </>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                  {isNeutralSelected && (
+                                    <span className="shrink-0 text-[11px] font-bold text-[var(--slate-teal-dark)]">
+                                      {lang === 'en' ? 'Selected' : 'Scelta'}
+                                    </span>
                                   )}
-                                </div>
-                                {isNeutralSelected && (
-                                  <span className="shrink-0 text-[11px] font-bold text-[var(--slate-teal-dark)]">
-                                    {lang === 'en' ? 'Selected' : 'Scelta'}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {currentItem.section === 'write' &&
+                            currentItem.writingPrompt?.kind === 'fill_hanzi' && (
+                              <div className="flex justify-center">
+                                <button
+                                  type="button"
+                                  onClick={() => setW2AssistedMode(false)}
+                                  className="text-xs font-semibold text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)] cursor-pointer"
+                                >
+                                  {lang === 'en'
+                                    ? 'Switch back to free character input'
+                                    : 'Torna a scrittura libera del carattere'}
+                                </button>
+                              </div>
+                            )}
                         </div>
                       )}
                     </div>
@@ -4598,14 +4889,15 @@ export default function App() {
                             }
                             className="btn-audio"
                           >
-                            <span>🔊 {lang === 'en' ? 'Listen' : 'Ascolta'}</span>
+                            <Volume2 size={15} strokeWidth={1.6} />
+                            <span>{lang === 'en' ? 'Listen' : 'Ascolta'}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => speakSingleText(currentItem.hanzi, 0.72)}
                             className="btn-audio-slow"
                           >
-                            <span>🐢 {lang === 'en' ? 'Slow (0.8x)' : 'Lento (0.8x)'}</span>
+                            <span>{lang === 'en' ? 'Slow (0.8x)' : 'Lento (0.8x)'}</span>
                           </button>
                           {effectiveMode === 'flash' && (
                             <button
@@ -4617,9 +4909,9 @@ export default function App() {
                                   it: currentItem.meaning,
                                 })
                               }
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--hsk-red)] hover:border-[var(--hsk-red)] hover:bg-[var(--hsk-red-light)]/40 transition cursor-pointer"
+                              className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] px-3 py-2 text-xs font-semibold text-[var(--hsk-red)] hover:border-[var(--hsk-red)] hover:bg-[var(--hsk-red-light)] transition cursor-pointer"
                             >
-                              <PenTool className="h-3.5 w-3.5" />
+                              <PenTool className="h-3.5 w-3.5" strokeWidth={1.6} />
                               <span>{lang === 'en' ? 'Write (Tianzige)' : 'Scrivi (Tianzige)'}</span>
                             </button>
                           )}
@@ -4629,7 +4921,11 @@ export default function App() {
                             className={`toggle-btn ${state.autoAudio ? 'active-green' : ''}`}
                             style={{ padding: '8px 12px' }}
                           >
-                            <span>{state.autoAudio ? '🔊' : '🔇'}</span>
+                            {state.autoAudio ? (
+                              <Volume2 size={14} strokeWidth={1.6} />
+                            ) : (
+                              <VolumeX size={14} strokeWidth={1.6} />
+                            )}
                             <span>{state.autoAudio ? 'Audio Auto: ON' : 'Audio Auto: OFF'}</span>
                           </button>
                         </div>
@@ -4908,7 +5204,8 @@ export default function App() {
                             className="btn-audio"
                             style={{ padding: '6px 11px', fontSize: '0.75rem' }}
                           >
-                            🔊 Riascolta
+                            <Volume2 size={13} strokeWidth={1.6} />
+                            <span>Riascolta</span>
                           </button>
                           <button
                             type="button"
@@ -4931,7 +5228,7 @@ export default function App() {
                             className="btn-audio-slow"
                             style={{ padding: '6px 10px', fontSize: '0.75rem' }}
                           >
-                            🐢 0.7x
+                            0.7x
                           </button>
                         </div>
                       </div>
@@ -4946,7 +5243,7 @@ export default function App() {
                       </div>
 
                       {feedback.note && (
-                        <div className="trap-note">💡 Nota didattica: {feedback.note}</div>
+                        <div className="trap-note">Nota didattica: {feedback.note}</div>
                       )}
                     </div>
                   )}
@@ -4975,30 +5272,33 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setListeningGymSummaryOpen(true)}
-                            className="btn-prev"
+                            className="btn-prev inline-flex items-center gap-1.5"
                             style={{
                               borderColor: 'var(--slate-teal)',
                               color: 'var(--slate-teal-dark)',
                             }}
                           >
-                            📊 {lang === 'en' ? 'Set Summary' : 'Riepilogo Set'}
+                            <BarChart3 size={14} strokeWidth={1.6} />
+                            <span>{lang === 'en' ? 'Set Summary' : 'Riepilogo Set'}</span>
                           </button>
                         )}
                       {isExamDeferred && trackDraftCount > 0 && safeIndex < currentPool.length - 1 && (
                         <button
                           type="button"
                           onClick={submitDeferredExam}
-                          className="btn-prev"
+                          className="btn-prev inline-flex items-center gap-1.5"
                           style={{
                             borderColor: 'var(--hsk-red)',
                             color: 'var(--hsk-red)',
-                            fontWeight: 800,
+                            fontWeight: 700,
                           }}
                         >
-                          ✅{' '}
-                          {lang === 'en'
-                            ? `Submit (${trackDraftCount}/${trackExamQuestions.length})`
-                            : `Consegna (${trackDraftCount}/${trackExamQuestions.length})`}
+                          <Check size={14} strokeWidth={2} />
+                          <span>
+                            {lang === 'en'
+                              ? `Submit (${trackDraftCount}/${trackExamQuestions.length})`
+                              : `Consegna (${trackDraftCount}/${trackExamQuestions.length})`}
+                          </span>
                         </button>
                       )}
                       {state.mode === 'exam' &&
@@ -5165,7 +5465,7 @@ export default function App() {
                                   }
                                 }}
                               >
-                                🔊
+                                <Volume2 size={14} strokeWidth={1.6} />
                               </button>
                               <div
                                 className="min-w-0 cursor-pointer"

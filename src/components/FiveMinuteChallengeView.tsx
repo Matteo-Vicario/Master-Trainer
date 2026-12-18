@@ -518,7 +518,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
     const elapsedSec = Math.max(1, 5 * 60 - secondsLeft);
     return (
       <div className="w-full max-w-[740px] py-3 text-center flex flex-col items-center gap-4">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--gold-light)] text-[var(--gold)] border border-[#E8D2AC]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-[6px] bg-[var(--gold-light)] text-[var(--gold)] border border-[#E8D2AC]">
           <Trophy className="h-7 w-7" />
         </div>
         <div>
@@ -533,7 +533,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
         </div>
 
         <div className="grid grid-cols-3 gap-3 w-full">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
             <div className="text-[11px] font-bold text-[var(--muted)]">
               {isEn ? 'Accuracy' : 'Precisione'}
             </div>
@@ -543,7 +543,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
             <div className="text-xs font-bold text-[var(--muted)] tabular-nums">{pct}%</div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
             <div className="text-[11px] font-bold text-[var(--muted)]">
               {isEn ? 'Time' : 'Tempo'}
             </div>
@@ -555,7 +555,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--gold-light)] p-3.5">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--gold-light)] p-3.5">
             <div className="text-[11px] font-bold text-[#7C4F0E]">
               {isEn ? 'Daily Streak' : 'Serie Giornaliera'}
             </div>
@@ -584,7 +584,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
           <button
             type="button"
             onClick={onRestartChallenge}
-            className="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer inline-flex items-center gap-1.5"
+            className="min-h-[42px] rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer inline-flex items-center gap-1.5"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>{isEn ? 'New 5-Min Sprint' : 'Nuova Sfida 5 Minuti'}</span>
@@ -592,14 +592,14 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
           <button
             type="button"
             onClick={onReviewErrors}
-            className="min-h-[42px] rounded-xl border border-[var(--slate-teal)] bg-[var(--slate-teal-light)] px-4 py-2 text-xs font-extrabold text-[var(--slate-teal-dark)] hover:bg-[var(--slate-teal)] hover:text-white cursor-pointer"
+            className="min-h-[42px] rounded-[4px] border border-[var(--slate-teal)] bg-[var(--slate-teal-light)] px-4 py-2 text-xs font-extrabold text-[var(--slate-teal-dark)] hover:bg-[var(--slate-teal)] hover:text-white cursor-pointer"
           >
             {isEn ? 'All Saved Mistakes' : 'Tutti gli Errori Salvati'}
           </button>
           <button
             type="button"
             onClick={onBackDashboard}
-            className="min-h-[42px] rounded-xl border border-[var(--border)] bg-white px-4 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
+            className="min-h-[42px] rounded-[4px] border border-[var(--border)] bg-white px-4 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
           >
             {isEn ? 'Back to Dashboard' : 'Torna alla Dashboard'}
           </button>
@@ -644,7 +644,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
   return (
     <div className="w-full max-w-[780px] flex flex-col items-center gap-4">
       {/* Challenge top progress strip */}
-      <div className="w-full flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--ink)]">
           <span>{isEn ? '5-Min Daily Sprint' : 'Sfida Rapida 5 Minuti'}</span>
           <span className="text-[var(--muted)]">·</span>
@@ -908,10 +908,10 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
       {(current.kind === 'dictation' || current.kind === 'sentence') && (
         <div className="sb-wrapper">
           {current.kind === 'dictation' ? (
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`h-11 w-11 rounded-xl text-white flex items-center justify-center shrink-0 ${
+                  className={`h-11 w-11 rounded-[4px] text-white flex items-center justify-center shrink-0 ${
                     isSpeaking ? 'bg-[var(--hsk-red)]' : 'bg-[var(--slate-teal)]'
                   }`}
                 >
@@ -952,7 +952,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                       { onPhaseChange: setListeningPhase }
                     )
                   }
-                  className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer whitespace-nowrap ${
                     isSpeaking
                       ? 'bg-[var(--hsk-red)] hover:bg-[var(--hsk-red-dark)]'
                       : 'bg-[var(--slate-teal)] hover:bg-[var(--slate-teal-dark)]'
@@ -973,7 +973,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                     setListeningPhase(null);
                     speakSingleText(current.dictation.hanzi, 0.68);
                   }}
-                  className="min-h-[42px] rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer whitespace-nowrap"
                 >
                   {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
                 </button>

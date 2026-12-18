@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import { CATEGORIES, RAW_VOCAB } from '../data/vocabData';
 import { HSK2_VOCAB } from '../data/hsk2VocabData';
+import { HSK_HANDWRITING_100, type OfficialHandwritingChar } from '../data/hskHandwriting100';
 import { getCategoryLabelLocalized } from '../utils/i18n';
 import { TianzigeWritingCanvas, extractCjkChars } from './TianzigeWritingCanvas';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
@@ -26,6 +27,18 @@ interface WritingStudioViewProps {
   onSubscribed?: (email: string) => void;
 }
 
+type WritingPoolMode = 'official100' | 'level_vocab';
+type OfficialGroupFilter = 'all' | OfficialHandwritingChar['group'];
+
+const OFFICIAL_GROUP_LABELS: Record<OfficialGroupFilter, { it: string; en: string }> = {
+  all: { it: 'Tutti (100)', en: 'All (100)' },
+  numbers_time: { it: 'Numeri e tempo', en: 'Numbers & time' },
+  people_pronouns: { it: 'Persone', en: 'People' },
+  actions: { it: 'Azioni', en: 'Actions' },
+  places_things: { it: 'Luoghi e cose', en: 'Places & things' },
+  adjectives_grammar: { it: 'Qualità e particelle', en: 'Adjectives & grammar' },
+};
+
 export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
   level,
   lang,
@@ -39,22 +52,25 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
   onSubscribed,
 }) => {
   const isEn = lang === 'en';
+  const [poolMode, setPoolMode] = useState<WritingPoolMode>('official100');
+  const [officialGroup, setOfficialGroup] = useState<OfficialGroupFilter>('all');
   const [category, setCategory] = useState<VocabCategoryKey>('all');
-  const [selectedWordId, setSelectedWordId] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<string>('');
   const [sessionCharsDone, setSessionCharsDone] = useState<string[]>([]);
+
+  const practicedSet = useMemo(() => new Set(practicedChars), [practicedChars]);
+
+  const officialPracticedCount = useMemo(
+    () => HSK_HANDWRITING_100.filter((item) => practicedSet.has(item.char)).length,
+    [practicedSet]
+  );
+
+  const officialPct = Math.round((officialPracticedCount / HSK_HANDWRITING_100.length) * 100);
 
   const vocabPool: VocabItem[] = useMemo(
     () => (level === 'hsk2' ? HSK2_VOCAB : RAW_VOCAB),
     [level]
   );
-
-  const filteredWords = useMemo(() => {
-    const base =
-      category === 'all' ? vocabPool : vocabPool.filter((w) => w.category === category);
-    return base.filter((w) => extractCjkChars(w.hanzi.split('/')[0]).length > 0);
-  }, [vocabPool, category]);
-
-  const practicedSet = useMemo(() => new Set(practicedChars), [practicedChars]);
 
   const totalUniqueCharsInLevel = useMemo(() => {
     const set = new Set<string>();
@@ -74,96 +90,200 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
     return count;
   }, [totalUniqueCharsInLevel, practicedSet]);
 
-  const activeWordIndex = useMemo(() => {
-    const found = filteredWords.findIndex((w) => w.id === selectedWordId);
-    return found >= 0 ? found : 0;
-  }, [filteredWords, selectedWordId]);
+  interface NormalizedEntry {
+    id: string;
+    zh: string;
+    py: string;
+    meaning: string;
+  }
 
-  const activeWord = filteredWords[activeWordIndex];
+  const filteredEntries: NormalizedEntry[] = useMemo(() => {
+    if (poolMode === 'official100') {
+      const list =
+        officialGroup === 'all'
+          ? HSK_HANDWRITING_100
+          : HSK_HANDWRITING_100.filter((c) => c.group === officialGroup);
+      return list.map((c) => ({
+        id: `off_${c.char}`,
+        zh: c.char,
+        py: c.pinyin,
+        meaning: isEn ? c.en : c.it,
+      }));
+    }
+    const base =
+      category === 'all' ? vocabPool : vocabPool.filter((w) => w.category === category);
+    return base
+      .filter((w) => extractCjkChars(w.hanzi.split('/')[0]).length > 0)
+      .map((w) => ({
+        id: w.id,
+        zh: w.hanzi.split('/')[0].trim(),
+        py: w.pinyin.split('/')[0].trim(),
+        meaning: w.meaning,
+      }));
+  }, [poolMode, officialGroup, category, vocabPool, isEn]);
+
+  const activeIndex = useMemo(() => {
+    const found = filteredEntries.findIndex((e) => e.id === selectedId);
+    return found >= 0 ? found : 0;
+  }, [filteredEntries, selectedId]);
+
+  const activeEntry = filteredEntries[activeIndex];
 
   const handleCompleteChar = (char: string) => {
     onCharCompleted(char);
     setSessionCharsDone((prev) => (prev.includes(char) ? prev : [...prev, char]));
   };
 
-  if (!activeWord) return null;
-
-  const cleanZh = activeWord.hanzi.split('/')[0].trim();
-  const cleanPy = activeWord.pinyin.split('/')[0].trim();
+  if (!activeEntry) return null;
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-4">
       {/* Studio Header */}
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-[6px] border border-[var(--border)] bg-[var(--card-white)] p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-[var(--muted)]">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--muted)]">
               <button
                 type="button"
                 onClick={onBackToDashboard}
-                className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)] hover:text-[var(--hsk-red)] cursor-pointer"
+                className="inline-flex items-center gap-1 font-semibold text-[var(--ink)] hover:text-[var(--hsk-red)] cursor-pointer"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Dashboard
+                <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.6} />
+                {isEn ? 'Back' : 'Indietro'}
               </button>
               <span aria-hidden="true">·</span>
               <span>{level.toUpperCase()}</span>
               <span aria-hidden="true">·</span>
-              <span className="tabular-nums text-[var(--forest-green)] font-extrabold">
+              <span className="tabular-nums text-[var(--ink)] font-semibold">
                 {practicedInLevelCount}/{totalUniqueCharsInLevel.size}{' '}
-                {isEn ? 'characters practiced' : 'caratteri praticati'}
+                {isEn ? 'level characters' : 'caratteri del livello'}
               </span>
             </div>
-            <h2 className="mt-0.5 text-lg sm:text-xl font-extrabold text-[var(--ink)] flex items-center gap-2">
-              <PenTool className="h-5 w-5 text-[var(--hsk-red)] shrink-0" />
-              {isEn ? 'Character Writing Studio · Tianzige Grid' : 'Laboratorio Scrittura · Griglia Tianzige'}
+            <h2 className="mt-1 text-lg sm:text-xl font-semibold text-[var(--ink)] flex items-center gap-2">
+              <PenTool className="h-5 w-5 text-[var(--hsk-red)] shrink-0" strokeWidth={1.6} />
+              {isEn ? 'Writing Studio · Tianzige Grid' : 'Scrittura · Griglia Tianzige'}
             </h2>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={activeWordIndex <= 0}
-              onClick={() => setSelectedWordId(filteredWords[activeWordIndex - 1].id)}
-              className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              disabled={activeIndex <= 0}
+              onClick={() => setSelectedId(filteredEntries[activeIndex - 1].id)}
+              className="min-h-[40px] inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.6} />
               {isEn ? 'Prev' : 'Prec.'}
             </button>
             <button
               type="button"
-              disabled={activeWordIndex >= filteredWords.length - 1}
-              onClick={() => setSelectedWordId(filteredWords[activeWordIndex + 1].id)}
-              className="min-h-[40px] inline-flex items-center gap-1 rounded-xl bg-[var(--slate-teal)] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[var(--slate-teal-dark)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              disabled={activeIndex >= filteredEntries.length - 1}
+              onClick={() => setSelectedId(filteredEntries[activeIndex + 1].id)}
+              className="min-h-[40px] inline-flex items-center gap-1 rounded-[4px] bg-[var(--hsk-red)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--hsk-red-dark)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
-              {isEn ? 'Next Word' : 'Prossima'}
-              <ArrowRight className="h-3.5 w-3.5" />
+              {isEn ? 'Next' : 'Prossimo'}
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
             </button>
           </div>
         </div>
 
-        {/* Category Filter Strip */}
-        <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {CATEGORIES.map((cat) => {
-            const active = category === cat.key;
-            return (
-              <button
-                key={cat.key}
-                type="button"
-                onClick={() => {
-                  setCategory(cat.key);
-                  setSelectedWordId('');
-                }}
-                className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-[var(--ink)] text-white'
-                    : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
-                }`}
-              >
-                {getCategoryLabelLocalized(lang, cat.key)}
-              </button>
-            );
-          })}
+        {/* 100 Official Handwriting Characters Progress (HSK 3.0 shared syllabus) */}
+        <div className="mt-4 pt-3.5 border-t border-[var(--border)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[var(--ink)]">
+              {isEn
+                ? 'Official HSK 1–2 Handwriting Target (100 书写字)'
+                : 'Obiettivo ufficiale scrittura HSK 1–2 (100 书写字)'}
+            </span>
+            <span className="tabular-nums font-semibold text-[var(--muted)]">
+              {officialPracticedCount}/100 ({officialPct}%)
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 w-full rounded-[2px] bg-[var(--border)] overflow-hidden">
+            {officialPracticedCount > 0 && (
+              <div
+                className="h-full bg-[var(--hsk-red)] transition-all duration-300"
+                style={{ width: `${Math.min(100, officialPct)}%` }}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Mode Switcher: 100 Official vs Level Vocabulary */}
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPoolMode('official100');
+              setSelectedId('');
+            }}
+            className={`min-h-[36px] rounded-[4px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              poolMode === 'official100'
+                ? 'bg-[var(--ink)] text-white'
+                : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:border-[var(--ink)]'
+            }`}
+          >
+            {isEn ? '100 Official 书写字' : '100 Ufficiali 书写字'} ({officialPracticedCount}/100)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPoolMode('level_vocab');
+              setSelectedId('');
+            }}
+            className={`min-h-[36px] rounded-[4px] px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              poolMode === 'level_vocab'
+                ? 'bg-[var(--ink)] text-white'
+                : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:border-[var(--ink)]'
+            }`}
+          >
+            {isEn ? `${level.toUpperCase()} Vocabulary` : `Lessico ${level.toUpperCase()}`}
+          </button>
+        </div>
+
+        {/* Sub-filter Strip */}
+        <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {poolMode === 'official100'
+            ? (Object.keys(OFFICIAL_GROUP_LABELS) as OfficialGroupFilter[]).map((grp) => {
+                const active = officialGroup === grp;
+                return (
+                  <button
+                    key={grp}
+                    type="button"
+                    onClick={() => {
+                      setOfficialGroup(grp);
+                      setSelectedId('');
+                    }}
+                    className={`min-h-[34px] rounded-[4px] px-2.5 py-1 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'border border-[var(--hsk-red)] bg-[var(--hsk-red-light)] text-[var(--hsk-red)]'
+                        : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {isEn ? OFFICIAL_GROUP_LABELS[grp].en : OFFICIAL_GROUP_LABELS[grp].it}
+                  </button>
+                );
+              })
+            : CATEGORIES.map((cat) => {
+                const active = category === cat.key;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => {
+                      setCategory(cat.key);
+                      setSelectedId('');
+                    }}
+                    className={`min-h-[34px] rounded-[4px] px-2.5 py-1 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'border border-[var(--hsk-red)] bg-[var(--hsk-red-light)] text-[var(--hsk-red)]'
+                        : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--muted)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {getCategoryLabelLocalized(lang, cat.key)}
+                  </button>
+                );
+              })}
         </div>
       </section>
 
@@ -174,12 +294,12 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
         }`}
       >
         {/* Main Focal Tianzige Stage */}
-        <section className="lg:col-span-7 rounded-2xl border border-[var(--border)] bg-white p-4 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+        <section className="lg:col-span-7 rounded-[6px] border border-[var(--border)] bg-[var(--card-white)] p-4 sm:p-6 flex flex-col justify-between gap-4">
           <TianzigeWritingCanvas
             target={{
-              zh: cleanZh,
-              py: cleanPy,
-              it: activeWord.meaning,
+              zh: activeEntry.zh,
+              py: activeEntry.py,
+              it: activeEntry.meaning,
             }}
             lang={lang}
             audioSpeed={audioSpeed}
@@ -189,13 +309,13 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
           />
 
           {sessionCharsDone.length >= 3 && (
-            <div className="pt-3 border-t border-[var(--border)]/70">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--forest-green)]">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <div className="pt-3 border-t border-[var(--border)]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--forest-green)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.6} />
                 <span>
                   {isEn
-                    ? `Great calligraphy session! ${sessionCharsDone.length} characters practiced today.`
-                    : `Ottima sessione di scrittura! ${sessionCharsDone.length} caratteri praticati adesso.`}
+                    ? `${sessionCharsDone.length} characters practiced in this session.`
+                    : `${sessionCharsDone.length} caratteri praticati in questa sessione.`}
                 </span>
               </div>
               <UpdatesSignupBox
@@ -208,45 +328,68 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
           )}
         </section>
 
-        {/* Word Selector Rail */}
-        <aside className="lg:col-span-5 rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs flex flex-col gap-3">
-          <div className="flex items-center justify-between text-xs font-extrabold text-[var(--muted)]">
-            <span>{isEn ? 'Choose a word to write' : 'Scegli una parola da scrivere'}</span>
+        {/* Character / Word Selector Rail */}
+        <aside className="lg:col-span-5 rounded-[6px] border border-[var(--border)] bg-[var(--card-white)] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted)]">
+            <span>
+              {poolMode === 'official100'
+                ? isEn
+                  ? 'Select an official character'
+                  : 'Scegli un carattere ufficiale'
+                : isEn
+                ? 'Choose a word to write'
+                : 'Scegli una parola da scrivere'}
+            </span>
             <span className="tabular-nums">
-              {filteredWords.length} {isEn ? 'words' : 'parole'}
+              {filteredEntries.length}{' '}
+              {poolMode === 'official100'
+                ? isEn
+                  ? 'chars'
+                  : 'caratteri'
+                : isEn
+                ? 'words'
+                : 'parole'}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2 max-h-[420px] overflow-y-auto pr-1">
-            {filteredWords.map((w) => {
-              const zh = w.hanzi.split('/')[0].trim();
-              const wordChars = extractCjkChars(zh);
+          <div
+            className={`grid gap-1.5 max-h-[430px] overflow-y-auto pr-1 ${
+              poolMode === 'official100'
+                ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-3'
+                : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-2'
+            }`}
+          >
+            {filteredEntries.map((entry) => {
+              const wordChars = extractCjkChars(entry.zh);
               const allDone =
                 wordChars.length > 0 && wordChars.every((ch) => practicedSet.has(ch));
-              const isSelected = w.id === activeWord.id;
+              const isSelected = entry.id === activeEntry.id;
               return (
                 <button
-                  key={w.id}
+                  key={entry.id}
                   type="button"
-                  onClick={() => setSelectedWordId(w.id)}
-                  className={`rounded-xl border p-2.5 text-left transition cursor-pointer flex flex-col justify-between gap-1 ${
+                  onClick={() => setSelectedId(entry.id)}
+                  className={`rounded-[4px] border p-2 text-left transition cursor-pointer flex flex-col justify-between gap-0.5 ${
                     isSelected
-                      ? 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)]/50'
+                      ? 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)]'
                       : allDone
-                      ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/40 hover:bg-[var(--forest-green-light)]/65'
-                      : 'border-[var(--border)] bg-[var(--bg-cream)]/55 hover:bg-white hover:border-[var(--slate-teal)]'
+                      ? 'border-[var(--forest-green)]/50 bg-[var(--forest-green-light)]/45 hover:border-[var(--forest-green)]'
+                      : 'border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-[var(--card-white)] hover:border-[var(--ink)]/40'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="hanzi-text text-lg font-extrabold text-[var(--ink)] truncate">
-                      {zh}
+                    <span className="hanzi-text text-lg font-semibold text-[var(--ink)] truncate">
+                      {entry.zh}
                     </span>
                     {allDone && (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--forest-green)] shrink-0" />
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 text-[var(--forest-green)] shrink-0"
+                        strokeWidth={1.6}
+                      />
                     )}
                   </div>
-                  <div className="text-[11px] font-semibold text-[var(--muted)] truncate">
-                    {w.meaning}
+                  <div className="text-[11px] font-medium text-[var(--muted)] truncate">
+                    {entry.meaning}
                   </div>
                 </button>
               );

@@ -108,6 +108,31 @@
           "type": "object",
           "description": "Daily 5-minute challenge streak summary."
         },
+        "completedLessonIds": {
+          "type": "array",
+          "description": "Bounded list of completed guided lesson IDs."
+        },
+        "practicedChars": {
+          "type": "array",
+          "description": "Bounded list of Hanzi characters practiced in the Tianzige studio."
+        },
+        "listeningGymAnswers": {
+          "type": "object",
+          "description": "Map from listening gym item ID to correctness record."
+        },
+        "diagnosticEvents": {
+          "type": "array",
+          "description": "Bounded 7-day rolling diagnostic error/success events (max 200)."
+        },
+        "dailyPlanMinutes": {
+          "type": "number",
+          "enum": [5, 10, 20],
+          "description": "Preferred daily study sprint length in minutes."
+        },
+        "dailyActivityLog": {
+          "type": "object",
+          "description": "Daily counters for completed activities on the active date."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

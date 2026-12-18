@@ -29,11 +29,13 @@ export const HSK1_LISTENING_GYM: ListeningGymQuestion[] = sortByDifficultyAndNum
   ...HSK1_LISTENING_GYM_MED_HARD_EXT,
 ]);
 
-export const HSK2_LISTENING_GYM: ListeningGymQuestion[] = sortByDifficultyAndNum([
-  ...HSK2_LISTENING_BASE,
-  ...HSK2_LISTENING_GYM_EASY_EXT,
-  ...HSK2_LISTENING_GYM_MED_HARD_EXT,
-]);
+export const HSK2_LISTENING_GYM: ListeningGymQuestion[] = sortByDifficultyAndNum(
+  [
+    ...HSK2_LISTENING_BASE,
+    ...HSK2_LISTENING_GYM_EASY_EXT,
+    ...HSK2_LISTENING_GYM_MED_HARD_EXT,
+  ].map((q) => (q.subPart === 'L4' ? { ...q, subPart: 'L3' } : q))
+);
 
 export const ALL_LISTENING_GYM: ListeningGymQuestion[] = [
   ...HSK1_LISTENING_GYM,
@@ -140,8 +142,8 @@ export const LISTENING_DIFFICULTY_LIST: ListeningDifficultyMeta[] = [
     key: 'easy',
     labelIt: 'Facile',
     labelEn: 'Easy',
-    shortDescIt: 'Frasi brevi e chiare, ritmo disteso · 90 esercizi (Parti 1–4)',
-    shortDescEn: 'Short, crisp sentences at a relaxed pace · 90 drills (Parts 1–4)',
+    shortDescIt: 'Frasi brevi e chiare, ritmo disteso · 90 esercizi',
+    shortDescEn: 'Short, crisp sentences at a relaxed pace · 90 drills',
     speedLabel: '0.8x–0.9x',
     recommendedSpeed: 0.8,
     badgeColor: '#0F766E',
@@ -152,8 +154,8 @@ export const LISTENING_DIFFICULTY_LIST: ListeningDifficultyMeta[] = [
     key: 'medium',
     labelIt: 'Medio',
     labelEn: 'Medium',
-    shortDescIt: 'Dialoghi d’esame standard, velocità naturale · 50 esercizi (Parti 1–4)',
-    shortDescEn: 'Standard exam dialogues at natural speed · 50 drills (Parts 1–4)',
+    shortDescIt: 'Dialoghi d’esame standard, velocità naturale · 50 esercizi',
+    shortDescEn: 'Standard exam dialogues at natural speed · 50 drills',
     speedLabel: '1.0x',
     recommendedSpeed: 1,
     badgeColor: '#B45309',
@@ -164,8 +166,8 @@ export const LISTENING_DIFFICULTY_LIST: ListeningDifficultyMeta[] = [
     key: 'hard',
     labelIt: 'Difficile',
     labelEn: 'Hard',
-    shortDescIt: 'Trappole d’esame, numeri, negazioni e cambi piano · 25 esercizi (Parti 1–4)',
-    shortDescEn: 'Exam traps, numbers, negations & plan changes · 25 drills (Parts 1–4)',
+    shortDescIt: 'Trappole d’esame, numeri, negazioni e cambi piano · 25 esercizi',
+    shortDescEn: 'Exam traps, numbers, negations & plan changes · 25 drills',
     speedLabel: '1.15x',
     recommendedSpeed: 1.15,
     badgeColor: '#B91C1C',

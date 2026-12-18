@@ -1565,8 +1565,12 @@ footer.app-footer .disclaimer {
 }
 
 .view-mobile main.app-main {
-  padding: 14px 16px 84px;
+  padding: 14px 16px calc(100px + env(safe-area-inset-bottom, 0px));
   gap: 12px;
+}
+
+.view-mobile footer.app-footer {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 }
 
 .view-mobile .panel {

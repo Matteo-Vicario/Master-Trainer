@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Headphones } from 'lucide-react';
 import type { AppLanguage } from '../types';
 import { registerExternalAudioStopper, stopAudio } from '../utils/audioEngine';
 
@@ -120,8 +121,8 @@ export const OfficialAudioReferenceBar: React.FC<OfficialAudioReferenceBarProps>
         className="w-full flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--ink-soft)] hover:text-[var(--ink)] cursor-pointer"
       >
         <span className="inline-flex items-center gap-2">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#EBF3F4] text-[var(--slate-teal)] text-[11px]">
-            🎙️
+          <span className="inline-flex h-5 w-5 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] text-[var(--ink)]">
+            <Headphones size={12} strokeWidth={1.6} />
           </span>
           <span>
             {lang === 'en'

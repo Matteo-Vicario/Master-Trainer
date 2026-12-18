@@ -161,7 +161,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
   return (
     <div className="flex flex-col gap-3.5">
       {/* Header & Tabs */}
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs">
+      <section className="rounded-[6px] border border-[var(--border)] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--muted)]">
@@ -189,7 +189,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
             <button
               type="button"
               onClick={() => setTab('compare')}
-              className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
+              className={`min-h-[40px] rounded-[4px] px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
                 tab === 'compare'
                   ? 'bg-[var(--ink)] text-white'
                   : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
@@ -203,7 +203,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                 setTab('quiz');
                 if (quizFinished) restartQuiz();
               }}
-              className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
+              className={`min-h-[40px] rounded-[4px] px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
                 tab === 'quiz'
                   ? 'bg-[var(--ink)] text-white'
                   : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
@@ -227,7 +227,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                   key={p.id}
                   type="button"
                   onClick={() => setActivePairIdx(i)}
-                  className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`min-h-[38px] rounded-[4px] px-3 py-1.5 text-xs font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-[var(--hsk-red)] text-white'
                       : 'border border-[var(--border)] bg-white text-[var(--ink)] hover:bg-[var(--bg-cream)]'
@@ -240,7 +240,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
           </div>
 
           <article
-            className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+            className={`rounded-[6px] border border-[var(--border)] bg-white shadow-xs ${
               isMobileView ? 'p-4' : 'p-5 sm:p-6'
             }`}
           >
@@ -284,7 +284,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                 const accentBg = letter === 'A' ? 'bg-[#EEF7F8]/70 border-[#B5D7DC]' : 'bg-[#FDF2F2]/70 border-[#F2C6C6]';
                 const labelColor = letter === 'A' ? 'text-[var(--slate-teal-dark)]' : 'text-[var(--hsk-red)]';
                 return (
-                  <div key={letter} className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 ${accentBg}`}>
+                  <div key={letter} className={`rounded-[6px] border p-4 flex flex-col justify-between gap-3 ${accentBg}`}>
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <span className={`text-xs font-extrabold ${labelColor}`}>
@@ -324,7 +324,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => speak(side.exampleZh, false)}
-                      className="rounded-xl border border-[var(--border)] bg-white p-3 text-left hover:border-[var(--slate-teal)] transition cursor-pointer"
+                      className="rounded-[4px] border border-[var(--border)] bg-white p-3 text-left hover:border-[var(--slate-teal)] transition cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="hanzi-text text-base font-bold text-[var(--ink)]">
@@ -345,7 +345,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
             </div>
 
             {/* Italian Trap Box */}
-            <div className="mt-4 rounded-xl border border-[#E8D2AC] bg-[var(--gold-light)] p-3.5 flex items-start gap-2.5">
+            <div className="mt-4 rounded-[4px] border border-[#E8D2AC] bg-[var(--gold-light)] p-3.5 flex items-start gap-2.5">
               <AlertTriangle className="h-4 w-4 text-[var(--gold)] shrink-0 mt-0.5" />
               <p className="text-xs sm:text-sm font-semibold text-[#5C3D0A] leading-relaxed m-0">
                 {isEn ? currentPair.italianTrapEn : currentPair.italianTrapIt}
@@ -359,7 +359,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                   setTab('quiz');
                   restartQuiz();
                 }}
-                className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
+                className="min-h-[42px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
               >
                 <Headphones className="h-4 w-4" />
                 {isEn ? 'Test Your Ear Now (10 Questions) →' : 'Metti alla prova l’orecchio (10 domande) →'}
@@ -373,7 +373,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
       {tab === 'quiz' && (
         <>
           {quizFinished ? (
-            <section className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-7 shadow-xs">
+            <section className="rounded-[6px] border border-[var(--border)] bg-white p-5 sm:p-7 shadow-xs">
               <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
                 {level.toUpperCase()} · {isEn ? 'Ear Quiz Complete' : 'Quiz Orecchio Completato'}
               </div>
@@ -391,7 +391,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                 <button
                   type="button"
                   onClick={restartQuiz}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
                 >
                   <RotateCcw className="h-4 w-4" />
                   {isEn ? 'Play Again (10 Questions)' : 'Nuovo Quiz (10 domande)'}
@@ -399,7 +399,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setTab('compare')}
-                  className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
+                  className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
                 >
                   {isEn ? 'Review All Pairs' : 'Rivedi le Coppie'}
                 </button>
@@ -414,7 +414,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
             </section>
           ) : currentQuiz ? (
             <article
-              className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+              className={`rounded-[6px] border border-[var(--border)] bg-white shadow-xs ${
                 isMobileView ? 'p-4' : 'p-5 sm:p-7'
               }`}
             >
@@ -425,7 +425,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                 <span className="text-[var(--forest-green)]">{quizCorrect} ✓</span>
               </div>
 
-              <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="mt-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
                     {isEn
@@ -440,7 +440,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => speak(currentQuiz.item.audioZh, false)}
-                    className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--slate-teal)] px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-[var(--slate-teal-dark)] transition cursor-pointer"
                   >
                     <Volume2 className="h-4 w-4" />
                     {isEn ? 'Play Audio' : 'Ascolta'}
@@ -448,7 +448,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => speak(currentQuiz.item.audioZh, true)}
-                    className="min-h-[44px] rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
+                    className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer"
                   >
                     0.7x
                   </button>
@@ -479,7 +479,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       type="button"
                       disabled={resolved}
                       onClick={() => handleChooseSide(sideKey)}
-                      className={`min-h-[96px] rounded-2xl border-2 p-4 text-left transition flex flex-col justify-between cursor-pointer disabled:cursor-default ${cls}`}
+                      className={`min-h-[96px] rounded-[6px] border-2 p-4 text-left transition flex flex-col justify-between cursor-pointer disabled:cursor-default ${cls}`}
                     >
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="hanzi-text text-3xl font-extrabold text-[var(--ink)]">
@@ -499,7 +499,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
 
               {pickedSide !== null && (
                 <div
-                  className={`mt-5 rounded-2xl border p-4 ${
+                  className={`mt-5 rounded-[6px] border p-4 ${
                     pickedSide === currentQuiz.item.correctSide
                       ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/75'
                       : 'border-[#F2C6C6] bg-[var(--hsk-red-light)]/70'
@@ -530,7 +530,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                     <button
                       type="button"
                       onClick={handleNextQuiz}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--hsk-red)] px-5 py-2 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
                     >
                       {quizIdx + 1 >= quizQueue.length
                         ? isEn

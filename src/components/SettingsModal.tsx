@@ -4,6 +4,7 @@ import {
   CloudOff,
   Crown,
   Download,
+  Globe,
   LogIn,
   LogOut,
   RefreshCw,
@@ -269,37 +270,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Quick Language Bar */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-3">
           <div>
-            <div className="text-xs font-extrabold text-[var(--ink)]">
-              🌐 {isEn ? 'Interface Language' : 'Lingua Interfaccia'}
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+              <Globe className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.6} />
+              <span>{isEn ? 'Interface Language' : 'Lingua Interfaccia'}</span>
             </div>
             <div className="text-[11px] text-[var(--muted)]">
               {isEn ? 'Switch instantly between Italian and English' : 'Cambia istantaneamente tra Italiano e English'}
             </div>
           </div>
-          <div className="inline-flex rounded-lg border border-[var(--border)] bg-white p-0.5">
+          <div className="inline-flex rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] p-0.5">
             <button
               type="button"
               onClick={() => onChangeLanguage('it')}
-              className={`rounded-md px-3 py-1 text-xs font-extrabold cursor-pointer transition ${
+              className={`rounded-[3px] px-3 py-1 text-xs font-semibold cursor-pointer transition ${
                 lang === 'it'
                   ? 'bg-[var(--hsk-red)] text-white'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              🇮🇹 Italiano
+              Italiano
             </button>
             <button
               type="button"
               onClick={() => onChangeLanguage('en')}
-              className={`rounded-md px-3 py-1 text-xs font-extrabold cursor-pointer transition ${
+              className={`rounded-[3px] px-3 py-1 text-xs font-semibold cursor-pointer transition ${
                 lang === 'en'
                   ? 'bg-[var(--hsk-red)] text-white'
                   : 'text-[var(--muted)] hover:text-[var(--ink)]'
               }`}
             >
-              🇬🇧 English
+              English
             </button>
           </div>
         </div>

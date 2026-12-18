@@ -281,7 +281,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
     const hasMistakes = sessionEvents.some((e) => !e.isCorrect);
 
     return (
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-7 shadow-xs">
+      <section className="rounded-[6px] border border-[var(--border)] bg-white p-5 sm:p-7 shadow-xs">
         <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--slate-teal-dark)]">
           <span>{level.toUpperCase()}</span>
           <span aria-hidden="true">·</span>
@@ -297,19 +297,19 @@ export const DictationView: React.FC<DictationViewProps> = ({
             : 'Buon allenamento! Continua ad affinare l’orecchio'}
         </h2>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
             <div className="text-xs font-bold text-[var(--muted)]">{isEn ? 'Correct' : 'Corrette'}</div>
             <div className="text-2xl font-extrabold text-[var(--forest-green)] tabular-nums mt-0.5">
               {sessionCorrect}/{sessionAnswered}
             </div>
           </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5">
             <div className="text-xs font-bold text-[var(--muted)]">{isEn ? 'Accuracy' : 'Precisione'}</div>
             <div className="text-2xl font-extrabold text-[var(--ink)] tabular-nums mt-0.5">
               {accuracy}%
             </div>
           </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] p-3.5 col-span-2 sm:col-span-1">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-3.5 col-span-2 sm:col-span-1">
             <div className="text-xs font-bold text-[var(--muted)]">{isEn ? 'Mode' : 'Modalità'}</div>
             <div className="text-sm font-extrabold text-[var(--slate-teal-dark)] mt-1.5">
               {subMode === 'tiles'
@@ -324,7 +324,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
         </div>
 
         {missedWordsSummary.length > 0 && (
-          <div className="mt-4 rounded-xl border border-[#F2C6C6] bg-[var(--hsk-red-light)]/55 p-4">
+          <div className="mt-4 rounded-[4px] border border-[#F2C6C6] bg-[var(--hsk-red-light)]/55 p-4">
             <div className="text-xs font-extrabold text-[var(--hsk-red-dark)]">
               {isEn
                 ? 'Words you skipped in this session'
@@ -345,7 +345,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
             <button
               type="button"
               onClick={() => onLaunchFocusedReview(sessionEvents)}
-              className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
             >
               <Target className="h-4 w-4" />
               {isEn
@@ -356,7 +356,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
           <button
             type="button"
             onClick={() => restartSession()}
-            className={`min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold transition cursor-pointer ${
+            className={`min-h-[44px] inline-flex items-center gap-2 rounded-[4px] px-4 py-2.5 text-sm font-extrabold transition cursor-pointer ${
               hasMistakes && onLaunchFocusedReview
                 ? 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
                 : 'bg-[var(--hsk-red)] text-white hover:bg-[var(--hsk-red-dark)]'
@@ -368,7 +368,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
           <button
             type="button"
             onClick={() => restartSession(subMode === 'tiles' ? 'pinyin' : 'tiles')}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer"
           >
             {subMode === 'tiles'
               ? isEn
@@ -381,7 +381,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-bold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-bold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" />
             Dashboard
@@ -414,7 +414,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
   return (
     <div className="flex flex-col gap-3.5">
       {/* Header & Mode Switcher */}
-      <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-xs">
+      <section className="rounded-[6px] border border-[var(--border)] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--muted)]">
@@ -442,7 +442,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
             <button
               type="button"
               onClick={() => restartSession('tiles')}
-              className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
+              className={`min-h-[40px] rounded-[4px] px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
                 subMode === 'tiles'
                   ? 'bg-[var(--ink)] text-white'
                   : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
@@ -453,7 +453,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
             <button
               type="button"
               onClick={() => restartSession('pinyin')}
-              className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
+              className={`min-h-[40px] rounded-[4px] px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
                 subMode === 'pinyin'
                   ? 'bg-[var(--ink)] text-white'
                   : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
@@ -467,15 +467,15 @@ export const DictationView: React.FC<DictationViewProps> = ({
 
       {/* Main Dictation Stage */}
       <article
-        className={`rounded-2xl border border-[var(--border)] bg-white shadow-xs ${
+        className={`rounded-[6px] border border-[var(--border)] bg-white shadow-xs ${
           isMobileView ? 'p-4' : 'p-5 sm:p-7'
         }`}
       >
         {/* Audio Prompt Focal Box */}
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
-              className={`h-12 w-12 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors ${
+              className={`h-12 w-12 rounded-[4px] text-white flex items-center justify-center shrink-0 transition-colors ${
                 isSpeaking ? 'bg-[var(--hsk-red)]' : 'bg-[var(--slate-teal)]'
               }`}
             >
@@ -518,7 +518,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
             <button
               type="button"
               onClick={() => playAudio(false)}
-              className={`min-h-[44px] inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold text-white transition cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`min-h-[44px] inline-flex items-center gap-2 rounded-[4px] px-4 py-2 text-xs sm:text-sm font-extrabold text-white transition cursor-pointer whitespace-nowrap shrink-0 ${
                 isSpeaking
                   ? 'bg-[var(--hsk-red)] hover:bg-[var(--hsk-red-dark)]'
                   : 'bg-[var(--slate-teal)] hover:bg-[var(--slate-teal-dark)]'
@@ -536,7 +536,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
             <button
               type="button"
               onClick={() => playAudio(true)}
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] hover:bg-[var(--bg-sand)] transition cursor-pointer whitespace-nowrap shrink-0"
             >
               {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
             </button>
@@ -544,7 +544,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTilePinyin((v) => !v)}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   showTilePinyin
                     ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
                     : 'border-[var(--border)] bg-white text-[var(--muted)]'
@@ -557,7 +557,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowHanziHintInPinyin((v) => !v)}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                   showHanziHintInPinyin
                     ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
                     : 'border-[var(--border)] bg-white text-[var(--muted)]'
@@ -588,7 +588,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
                 )}
               </div>
               <div
-                className={`min-h-[76px] rounded-2xl border-2 border-dashed p-3 flex flex-wrap items-center gap-2 transition ${
+                className={`min-h-[76px] rounded-[6px] border-2 border-dashed p-3 flex flex-wrap items-center gap-2 transition ${
                   status === 'correct'
                     ? 'border-[var(--forest-green)] bg-[var(--forest-green-light)]/45'
                     : status === 'wrong'
@@ -609,7 +609,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
                       type="button"
                       disabled={status !== 'idle'}
                       onClick={() => handleRemoveTile(t.uid)}
-                      className="min-h-[48px] rounded-xl border border-[var(--slate-teal)] bg-white px-3.5 py-2 text-center shadow-2xs hover:bg-[var(--hsk-red-light)]/40 transition cursor-pointer disabled:cursor-default"
+                      className="min-h-[48px] rounded-[4px] border border-[var(--slate-teal)] bg-white px-3.5 py-2 text-center shadow-2xs hover:bg-[var(--hsk-red-light)]/40 transition cursor-pointer disabled:cursor-default"
                     >
                       <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
                       {showTilePinyin && t.py && (
@@ -631,7 +631,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
                   type="button"
                   disabled={t.used || status !== 'idle'}
                   onClick={() => handleAddTile(t.uid)}
-                  className={`min-h-[52px] rounded-xl border px-3.5 py-2 text-center transition ${
+                  className={`min-h-[52px] rounded-[4px] border px-3.5 py-2 text-center transition ${
                     t.used
                       ? 'border-[var(--border)] bg-[var(--bg-sand)]/50 opacity-35 cursor-default'
                       : 'border-[var(--border)] bg-white hover:border-[var(--slate-teal)] hover:bg-[var(--slate-teal-light)]/35 cursor-pointer'
@@ -653,7 +653,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
                   type="button"
                   disabled={answerTiles.length === 0}
                   onClick={handleVerifyTiles}
-                  className="min-h-[44px] rounded-xl bg-[var(--ink)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[#2C3138] disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed"
+                  className="min-h-[44px] rounded-[4px] bg-[var(--ink)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[#2C3138] disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed"
                 >
                   {isEn ? 'Check Dictation' : 'Verifica Dettato'}
                 </button>
@@ -666,7 +666,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
         {subMode === 'pinyin' && (
           <div className="mt-5 flex flex-col gap-3">
             {showHanziHintInPinyin && (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-cream)]/60 px-4 py-3 text-center">
+              <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)]/60 px-4 py-3 text-center">
                 <div className="hanzi-text text-2xl font-extrabold text-[var(--ink)]">{current.hanzi}</div>
               </div>
             )}
@@ -693,7 +693,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
                     type="button"
                     disabled={resolved}
                     onClick={() => handleSelectPinyinChoice(cIdx)}
-                    className={`min-h-[54px] rounded-xl border-2 px-4 py-3 text-left transition flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default ${cls}`}
+                    className={`min-h-[54px] rounded-[4px] border-2 px-4 py-3 text-left transition flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default ${cls}`}
                   >
                     <span className="text-base sm:text-lg font-bold">
                       <PinyinText text={choice} toneColors={toneColors} />
@@ -715,7 +715,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
         {/* Instant Feedback & Word-Level Diagnostic Reveal */}
         {status !== 'idle' && (
           <div
-            className={`mt-5 rounded-2xl border p-4 sm:p-5 ${
+            className={`mt-5 rounded-[6px] border p-4 sm:p-5 ${
               status === 'correct'
                 ? 'border-[#86EFAC] bg-[var(--forest-green-light)]/75'
                 : 'border-[#F2C6C6] bg-[var(--hsk-red-light)]/70'
@@ -760,7 +760,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
               <button
                 type="button"
                 onClick={handleNext}
-                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
               >
                 {idx + 1 >= sessionItems.length
                   ? isEn

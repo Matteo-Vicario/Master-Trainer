@@ -1,0 +1,123 @@
+export interface OfficialHandwritingChar {
+  char: string;
+  pinyin: string;
+  it: string;
+  en: string;
+  group: 'numbers_time' | 'people_pronouns' | 'actions' | 'places_things' | 'adjectives_grammar';
+}
+
+/**
+ * 100 core HSK 1–2 handwriting characters (书写字) aligned with the CLEC HSK 3.0 syllabus
+ * ("Handwriting target: 100 handwriting characters shared across HSK 1–2").
+ */
+export const HSK_HANDWRITING_100: OfficialHandwritingChar[] = [
+  // Numbers & Time (22)
+  { char: '一', pinyin: 'yī', it: 'uno', en: 'one', group: 'numbers_time' },
+  { char: '二', pinyin: 'èr', it: 'due', en: 'two', group: 'numbers_time' },
+  { char: '三', pinyin: 'sān', it: 'tre', en: 'three', group: 'numbers_time' },
+  { char: '四', pinyin: 'sì', it: 'quattro', en: 'four', group: 'numbers_time' },
+  { char: '五', pinyin: 'wǔ', it: 'cinque', en: 'five', group: 'numbers_time' },
+  { char: '六', pinyin: 'liù', it: 'sei', en: 'six', group: 'numbers_time' },
+  { char: '七', pinyin: 'qī', it: 'sette', en: 'seven', group: 'numbers_time' },
+  { char: '八', pinyin: 'bā', it: 'otto', en: 'eight', group: 'numbers_time' },
+  { char: '九', pinyin: 'jiǔ', it: 'nove', en: 'nine', group: 'numbers_time' },
+  { char: '十', pinyin: 'shí', it: 'dieci', en: 'ten', group: 'numbers_time' },
+  { char: '百', pinyin: 'bǎi', it: 'cento', en: 'hundred', group: 'numbers_time' },
+  { char: '两', pinyin: 'liǎng', it: 'due (quantità)', en: 'two (quantity)', group: 'numbers_time' },
+  { char: '半', pinyin: 'bàn', it: 'mezzo', en: 'half', group: 'numbers_time' },
+  { char: '年', pinyin: 'nián', it: 'anno', en: 'year', group: 'numbers_time' },
+  { char: '月', pinyin: 'yuè', it: 'mese / luna', en: 'month / moon', group: 'numbers_time' },
+  { char: '日', pinyin: 'rì', it: 'giorno / sole', en: 'day / sun', group: 'numbers_time' },
+  { char: '天', pinyin: 'tiān', it: 'giorno / cielo', en: 'day / sky', group: 'numbers_time' },
+  { char: '今', pinyin: 'jīn', it: 'oggi / presente', en: 'today / present', group: 'numbers_time' },
+  { char: '明', pinyin: 'míng', it: 'domani / luminoso', en: 'tomorrow / bright', group: 'numbers_time' },
+  { char: '早', pinyin: 'zǎo', it: 'presto / mattina', en: 'early / morning', group: 'numbers_time' },
+  { char: '分', pinyin: 'fēn', it: 'minuto / dividere', en: 'minute / divide', group: 'numbers_time' },
+  { char: '点', pinyin: 'diǎn', it: 'ora / ordinare', en: "o'clock / order", group: 'numbers_time' },
+
+  // People & Pronouns (18)
+  { char: '人', pinyin: 'rén', it: 'persona', en: 'person', group: 'people_pronouns' },
+  { char: '我', pinyin: 'wǒ', it: 'io', en: 'I / me', group: 'people_pronouns' },
+  { char: '你', pinyin: 'nǐ', it: 'tu', en: 'you', group: 'people_pronouns' },
+  { char: '他', pinyin: 'tā', it: 'lui', en: 'he / him', group: 'people_pronouns' },
+  { char: '她', pinyin: 'tā', it: 'lei', en: 'she / her', group: 'people_pronouns' },
+  { char: '们', pinyin: 'men', it: 'plurale (persone)', en: 'plural suffix', group: 'people_pronouns' },
+  { char: '女', pinyin: 'nǚ', it: 'donna / femminile', en: 'woman / female', group: 'people_pronouns' },
+  { char: '男', pinyin: 'nán', it: 'uomo / maschile', en: 'man / male', group: 'people_pronouns' },
+  { char: '子', pinyin: 'zi', it: 'figlio / suffisso', en: 'child / suffix', group: 'people_pronouns' },
+  { char: '儿', pinyin: 'ér', it: 'figlio / bambino', en: 'son / child', group: 'people_pronouns' },
+  { char: '爸', pinyin: 'bà', it: 'papà', en: 'dad', group: 'people_pronouns' },
+  { char: '妈', pinyin: 'mā', it: 'mamma', en: 'mom', group: 'people_pronouns' },
+  { char: '家', pinyin: 'jiā', it: 'casa / famiglia', en: 'home / family', group: 'people_pronouns' },
+  { char: '友', pinyin: 'yǒu', it: 'amico', en: 'friend', group: 'people_pronouns' },
+  { char: '老', pinyin: 'lǎo', it: 'vecchio / maestro', en: 'old / teacher', group: 'people_pronouns' },
+  { char: '师', pinyin: 'shī', it: 'insegnante', en: 'teacher / master', group: 'people_pronouns' },
+  { char: '生', pinyin: 'shēng', it: 'nascere / studente', en: 'life / student', group: 'people_pronouns' },
+  { char: '同', pinyin: 'tóng', it: 'stesso / compagno', en: 'same / together', group: 'people_pronouns' },
+
+  // Core Verbs & Actions (24)
+  { char: '是', pinyin: 'shì', it: 'essere', en: 'to be', group: 'actions' },
+  { char: '有', pinyin: 'yǒu', it: 'avere / esserci', en: 'to have / exist', group: 'actions' },
+  { char: '在', pinyin: 'zài', it: 'essere a / stare', en: 'at / in', group: 'actions' },
+  { char: '来', pinyin: 'lái', it: 'venire', en: 'to come', group: 'actions' },
+  { char: '去', pinyin: 'qù', it: 'andare', en: 'to go', group: 'actions' },
+  { char: '回', pinyin: 'huí', it: 'tornare', en: 'to return', group: 'actions' },
+  { char: '出', pinyin: 'chū', it: 'uscire', en: 'to go out', group: 'actions' },
+  { char: '进', pinyin: 'jìn', it: 'entrare', en: 'to enter', group: 'actions' },
+  { char: '走', pinyin: 'zǒu', it: 'camminare / andare', en: 'to walk / leave', group: 'actions' },
+  { char: '坐', pinyin: 'zuò', it: 'sedersi / prendere', en: 'to sit / take', group: 'actions' },
+  { char: '看', pinyin: 'kàn', it: 'guardare / leggere', en: 'to look / read', group: 'actions' },
+  { char: '听', pinyin: 'tīng', it: 'ascoltare', en: 'to listen', group: 'actions' },
+  { char: '说', pinyin: 'shuō', it: 'parlare / dire', en: 'to speak / say', group: 'actions' },
+  { char: '写', pinyin: 'xiě', it: 'scrivere', en: 'to write', group: 'actions' },
+  { char: '学', pinyin: 'xué', it: 'studiare / imparare', en: 'to study / learn', group: 'actions' },
+  { char: '习', pinyin: 'xí', it: 'praticare', en: 'to practice', group: 'actions' },
+  { char: '吃', pinyin: 'chī', it: 'mangiare', en: 'to eat', group: 'actions' },
+  { char: '喝', pinyin: 'hē', it: 'bere', en: 'to drink', group: 'actions' },
+  { char: '买', pinyin: 'mǎi', it: 'comprare', en: 'to buy', group: 'actions' },
+  { char: '开', pinyin: 'kāi', it: 'aprire / guidare', en: 'to open / drive', group: 'actions' },
+  { char: '关', pinyin: 'guān', it: 'chiudere', en: 'to close', group: 'actions' },
+  { char: '作', pinyin: 'zuò', it: 'fare / lavoro', en: 'to do / work', group: 'actions' },
+  { char: '工', pinyin: 'gōng', it: 'lavoro', en: 'work', group: 'actions' },
+  { char: '想', pinyin: 'xiǎng', it: 'pensare / volere', en: 'to think / want', group: 'actions' },
+
+  // Places, Nature & Daily Objects (18)
+  { char: '中', pinyin: 'zhōng', it: 'centro / Cina', en: 'middle / China', group: 'places_things' },
+  { char: '国', pinyin: 'guó', it: 'paese / nazione', en: 'country', group: 'places_things' },
+  { char: '北', pinyin: 'běi', it: 'nord', en: 'north', group: 'places_things' },
+  { char: '东', pinyin: 'dōng', it: 'est', en: 'east', group: 'places_things' },
+  { char: '西', pinyin: 'xī', it: 'ovest', en: 'west', group: 'places_things' },
+  { char: '门', pinyin: 'mén', it: 'porta / ingresso', en: 'door / gate', group: 'places_things' },
+  { char: '口', pinyin: 'kǒu', it: 'bocca / ingresso', en: 'mouth / entrance', group: 'places_things' },
+  { char: '手', pinyin: 'shǒu', it: 'mano', en: 'hand', group: 'places_things' },
+  { char: '心', pinyin: 'xīn', it: 'cuore', en: 'heart', group: 'places_things' },
+  { char: '水', pinyin: 'shuǐ', it: 'acqua', en: 'water', group: 'places_things' },
+  { char: '火', pinyin: 'huǒ', it: 'fuoco', en: 'fire', group: 'places_things' },
+  { char: '木', pinyin: 'mù', it: 'legno / albero', en: 'wood / tree', group: 'places_things' },
+  { char: '山', pinyin: 'shān', it: 'montagna', en: 'mountain', group: 'places_things' },
+  { char: '雨', pinyin: 'yǔ', it: 'pioggia', en: 'rain', group: 'places_things' },
+  { char: '车', pinyin: 'chē', it: 'veicolo / auto', en: 'vehicle / car', group: 'places_things' },
+  { char: '书', pinyin: 'shū', it: 'libro', en: 'book', group: 'places_things' },
+  { char: '字', pinyin: 'zì', it: 'carattere', en: 'character', group: 'places_things' },
+  { char: '文', pinyin: 'wén', it: 'lingua / testo', en: 'language / text', group: 'places_things' },
+
+  // Adjectives, Positions & Grammar Particles (18)
+  { char: '大', pinyin: 'dà', it: 'grande', en: 'big', group: 'adjectives_grammar' },
+  { char: '小', pinyin: 'xiǎo', it: 'piccolo', en: 'small', group: 'adjectives_grammar' },
+  { char: '多', pinyin: 'duō', it: 'molto / tanti', en: 'many / much', group: 'adjectives_grammar' },
+  { char: '少', pinyin: 'shǎo', it: 'poco / pochi', en: 'few / little', group: 'adjectives_grammar' },
+  { char: '好', pinyin: 'hǎo', it: 'buono / bene', en: 'good / well', group: 'adjectives_grammar' },
+  { char: '高', pinyin: 'gāo', it: 'alto', en: 'tall / high', group: 'adjectives_grammar' },
+  { char: '长', pinyin: 'cháng', it: 'lungo', en: 'long', group: 'adjectives_grammar' },
+  { char: '快', pinyin: 'kuài', it: 'veloce / presto', en: 'fast / soon', group: 'adjectives_grammar' },
+  { char: '上', pinyin: 'shàng', it: 'sopra / salire', en: 'up / on', group: 'adjectives_grammar' },
+  { char: '下', pinyin: 'xià', it: 'sotto / scendere', en: 'down / under', group: 'adjectives_grammar' },
+  { char: '左', pinyin: 'zuǒ', it: 'sinistra', en: 'left', group: 'adjectives_grammar' },
+  { char: '右', pinyin: 'yòu', it: 'destra', en: 'right', group: 'adjectives_grammar' },
+  { char: '里', pinyin: 'lǐ', it: 'dentro', en: 'inside', group: 'adjectives_grammar' },
+  { char: '外', pinyin: 'wài', it: 'fuori', en: 'outside', group: 'adjectives_grammar' },
+  { char: '不', pinyin: 'bù', it: 'non', en: 'not', group: 'adjectives_grammar' },
+  { char: '的', pinyin: 'de', it: 'particella possessiva', en: 'possessive particle', group: 'adjectives_grammar' },
+  { char: '了', pinyin: 'le', it: 'particella aspettuale', en: 'aspect particle', group: 'adjectives_grammar' },
+  { char: '个', pinyin: 'gè', it: 'classificatore generale', en: 'general measure word', group: 'adjectives_grammar' },
+];

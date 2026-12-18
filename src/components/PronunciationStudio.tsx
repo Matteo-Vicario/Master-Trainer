@@ -209,7 +209,7 @@ export const PronunciationStudio: React.FC<PronunciationPracticeProps> = ({
             onClick={() => speakSingleText(targetZh, 0.66)}
             className="btn-audio-slow"
           >
-            <span>🐢 Lento (0.7x)</span>
+            <span>Lento (0.7x)</span>
           </button>
         </div>
       </div>
@@ -422,7 +422,7 @@ export const InlinePronunciationChecker: React.FC<InlinePronunciationButtonProps
             ? 'In ascolto… parla ora'
             : isPro
             ? 'Prova a pronunciarlo al microfono'
-            : '🔒 Prova pronuncia (Pro)'}
+            : 'Prova pronuncia (Pro)'}
         </span>
       </button>
 
