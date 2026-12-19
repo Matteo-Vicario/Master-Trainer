@@ -17,6 +17,7 @@ import type {
   HskLevel,
 } from '../types';
 import { getLessonsByLevel } from '../data/hsk2LessonsBank';
+import { PinyinProse } from '../utils/pinyinProse';
 import { SprintDiagnosticCard } from './SprintDiagnosticCard';
 
 export interface DailyPlanStepAction {
@@ -272,7 +273,10 @@ export const DailyStudyPlanCard: React.FC<DailyStudyPlanCardProps> = ({
                     st.done ? 'text-[var(--muted)] line-through' : 'text-[var(--ink)]'
                   }`}
                 >
-                  {isEn ? st.labelEn : st.labelIt}
+                  <PinyinProse
+                    text={isEn ? st.labelEn : st.labelIt}
+                    toneColors={toneColors}
+                  />
                 </div>
                 <div className="text-[13px] text-[var(--muted)] mt-0.5 truncate">
                   {isEn ? st.subEn : st.subIt}

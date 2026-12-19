@@ -4,6 +4,7 @@ import type { AppLanguage, AudioSpeed, HskLevel } from '../types';
 import { speakSingleText } from '../utils/audioEngine';
 import { getGrammarRules } from '../utils/i18n';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse } from '../utils/pinyinProse';
 
 interface GrammarGuideModalProps {
   open: boolean;
@@ -12,16 +13,6 @@ interface GrammarGuideModalProps {
   lang: AppLanguage;
   level: HskLevel;
   audioSpeed?: AudioSpeed;
-}
-
-/** Strips parenthetical Hanzi snippets like " (在)" or " (个, generico)" -> " (generico)" when Solo Pinyin mode is active */
-function toPinyinOnlyText(text: string): string {
-  return text
-    .replace(/\s*\([\u4e00-\u9fff、/.\s]+,\s*([^)]+)\)/g, ' ($1)')
-    .replace(/\s*\([\u4e00-\u9fff、/.\s]+\)/g, '')
-    .replace(/\s*[\u4e00-\u9fff]+/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
 }
 
 export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
@@ -39,9 +30,7 @@ export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
   const isEn = lang === 'en';
   const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
   const rules = getGrammarRules(lang, level);
-
-  const formatRuleText = (text: string) =>
-    displayMode === 'pinyin' ? toPinyinOnlyText(text) : text;
+  const showHanzi = displayMode === 'both';
 
   return (
     <div
@@ -119,16 +108,16 @@ export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
             >
               <div>
                 <h3 className="text-sm font-extrabold text-[var(--ink)]">
-                  {formatRuleText(rule.title)}
+                  <PinyinProse text={rule.title} toneColors={toneColors} showHanzi={showHanzi} />
                 </h3>
                 <div className="mt-1.5 rounded-lg border border-[#C3DFE3] bg-[var(--slate-teal-light)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--slate-teal-dark)]">
-                  {formatRuleText(rule.pattern)}
+                  <PinyinProse text={rule.pattern} toneColors={toneColors} showHanzi={showHanzi} />
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-[var(--ink)]">
-                  {formatRuleText(rule.summary)}
+                  <PinyinProse text={rule.summary} toneColors={toneColors} showHanzi={showHanzi} />
                 </p>
                 <div className="mt-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-sand)]/60 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink)]">
-                  {formatRuleText(rule.watchOut)}
+                  <PinyinProse text={rule.watchOut} toneColors={toneColors} showHanzi={showHanzi} />
                 </div>
               </div>
 
@@ -139,15 +128,15 @@ export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
                     className="flex items-start justify-between gap-2 rounded-lg border border-[var(--border)] bg-white px-2.5 py-2"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-[13px] font-extrabold text-[var(--hsk-red)]">
+                      <div className="text-sm font-extrabold text-[var(--ink)]">
                         <PinyinText text={ex.py} toneColors={toneColors} />
                       </div>
-                      {displayMode === 'both' && (
-                        <div className="hanzi-text text-sm font-bold text-[var(--ink)]">
+                      {showHanzi && (
+                        <div className="hanzi-text text-xs font-medium text-[var(--muted)]">
                           {ex.zh}
                         </div>
                       )}
-                      <div className="text-[11px] italic text-[var(--muted)]">{ex.it}</div>
+                      <div className="text-[11px] italic text-[var(--muted)] mt-0.5">{ex.it}</div>
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <button

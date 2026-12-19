@@ -187,12 +187,12 @@ export const PronunciationStudio: React.FC<PronunciationPracticeProps> = ({
         </p>
 
         {showPinyin && (
-          <div className="mt-3 text-lg sm:text-xl font-extrabold text-[var(--hsk-red)]">
+          <div className="mt-3 text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
             <PinyinText text={targetPy} toneColors={toneColors} />
           </div>
         )}
 
-        <div className="hanzi-reading-main mt-1">{targetZh}</div>
+        <div className="hanzi-text mt-1 text-base font-medium text-[var(--muted)]">{targetZh}</div>
         <div className="mt-1 text-sm italic text-[var(--muted)]">{targetIt}</div>
 
         <div className="mt-4 flex flex-wrap justify-center gap-2">

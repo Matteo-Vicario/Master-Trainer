@@ -951,11 +951,11 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
           {/* Prompt display: Part 3 always visible; Part 1 & 2 blind until revealed or answered */}
           {currentStep.part === 3 ? (
             <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-4 space-y-2">
-              <div className="font-chinese text-[22px] sm:text-[24px] font-bold text-[var(--ink)] leading-snug">
-                {currentStep.item.promptZh}
-              </div>
-              <div className="text-[14px] font-semibold">
+              <div className="text-[20px] sm:text-[22px] font-bold text-[var(--ink)] leading-snug">
                 <PinyinText text={currentStep.item.promptPy} toneColors={toneColors} />
+              </div>
+              <div className="font-chinese text-[14px] font-medium text-[var(--muted)]">
+                {currentStep.item.promptZh}
               </div>
               <p className="text-[13px] text-[var(--muted)]">
                 {isEn ? currentStep.item.promptEn : currentStep.item.promptIt}
@@ -994,12 +994,7 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
             <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] p-4">
               {showScriptReveal || currentRecord ? (
                 <div className="space-y-1">
-                  <div className="font-chinese text-[22px] font-bold text-[var(--ink)]">
-                    {currentStep.part === 1
-                      ? currentStep.item.zh
-                      : currentStep.item.questionZh}
-                  </div>
-                  <div className="text-[14px] font-semibold">
+                  <div className="text-[20px] font-bold text-[var(--ink)] leading-snug">
                     <PinyinText
                       text={
                         currentStep.part === 1
@@ -1008,6 +1003,11 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                       }
                       toneColors={toneColors}
                     />
+                  </div>
+                  <div className="font-chinese text-[14px] font-medium text-[var(--muted)]">
+                    {currentStep.part === 1
+                      ? currentStep.item.zh
+                      : currentStep.item.questionZh}
                   </div>
                   <div className="text-[13px] text-[var(--muted)]">
                     {currentStep.part === 1
@@ -1198,11 +1198,11 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                       className="rounded-[5px] border border-[var(--border)] bg-[var(--bg-cream)] p-3 flex items-start justify-between gap-3"
                     >
                       <div>
-                        <div className="font-chinese text-[17px] font-semibold text-[var(--ink)]">
-                          {m.zh}
-                        </div>
-                        <div className="text-[13px] font-medium">
+                        <div className="text-[16px] font-bold text-[var(--ink)]">
                           <PinyinText text={m.py} toneColors={toneColors} />
+                        </div>
+                        <div className="font-chinese text-[13px] font-medium text-[var(--muted)]">
+                          {m.zh}
                         </div>
                         <div className="text-[12px] text-[var(--muted)] mt-0.5">
                           {isEn ? m.en : m.it}
@@ -1294,11 +1294,11 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                         <span>{isEn ? 'Listen model' : 'Ascolta modello'}</span>
                       </button>
                     </div>
-                    <p className="font-chinese text-[17px] leading-relaxed text-[var(--ink)]">
-                      {currentStep.item.modelAnswerZh}
-                    </p>
-                    <p className="text-[12px] leading-relaxed">
+                    <p className="text-[15px] font-bold leading-relaxed text-[var(--ink)]">
                       <PinyinText text={currentStep.item.modelAnswerPy} toneColors={toneColors} />
+                    </p>
+                    <p className="font-chinese text-[13px] leading-relaxed text-[var(--muted)]">
+                      {currentStep.item.modelAnswerZh}
                     </p>
                     <p className="text-[12px] text-[var(--muted)] leading-relaxed">
                       {isEn ? currentStep.item.modelAnswerEn : currentStep.item.modelAnswerIt}

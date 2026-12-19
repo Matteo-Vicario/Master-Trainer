@@ -37,6 +37,7 @@ import { getStoriesByLevel } from '../data/gradedStoriesData';
 import { getLessonModulesByLevel, getLessonsByLevel } from '../data/hsk2LessonsBank';
 import { RADICALS_DATA } from '../data/radicalsData';
 import { getTrackInfo } from '../utils/i18n';
+import { PinyinProse } from '../utils/pinyinProse';
 import { DailyStudyPlanCard } from './DailyStudyPlanCard';
 
 export interface TrackSummaryItem {
@@ -413,6 +414,112 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
             </div>
           </aside>
         </div>
+
+        {/* DIRECT ACCESS: STORIES, TONES, RADICALS & HSKK ORAL */}
+        <section
+          aria-label={isEn ? 'Reading, phonetics, radicals and oral exam' : 'Lettura, fonetica, radicali e orale'}
+          className="pt-6 border-t border-[var(--border)]"
+        >
+          <div className="pb-3 border-b border-[var(--border)]">
+            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+              {levelLabel} · {isEn ? 'New modules' : 'Laboratori & Esame Orale'}
+            </div>
+            <h2 className="mt-0.5 font-editorial text-xl font-semibold text-[var(--ink)]">
+              {isEn
+                ? 'Stories, tones, radicals and HSKK'
+                : 'Storie, toni, radicali e orale HSKK'}
+            </h2>
+          </div>
+
+          <div
+            className={`grid grid-cols-1 ${
+              isMobileView ? '' : 'sm:grid-cols-2'
+            } divide-y sm:divide-y-0 border-b border-[var(--border)]`}
+          >
+            {(() => {
+              const levelStories = getStoriesByLevel(level);
+              const doneStories = levelStories.filter((s) =>
+                completedStoryIds.includes(s.id)
+              ).length;
+              const lastHskk =
+                hskkHistory.length > 0 ? hskkHistory[hskkHistory.length - 1] : null;
+              const featured = [
+                {
+                  id: 'home_stories',
+                  icon: <BookText {...iconProps} />,
+                  title: isEn ? 'Graded stories' : 'Storie graduate',
+                  desc: isEn
+                    ? `${doneStories}/${levelStories.length} read · Tap words for translation & SRS`
+                    : `${doneStories}/${levelStories.length} lette · Traduzione al tocco e SRS`,
+                  onClick: onOpenStories,
+                },
+                {
+                  id: 'home_tones',
+                  icon: <AudioLines {...iconProps} />,
+                  title: isEn ? 'Tone & sound trainer' : 'Allenatore di toni e suoni',
+                  desc: isEn
+                    ? '4 tones · 2-syllable pairs · z/zh, c/ch, q/x'
+                    : '4 toni · coppie di sillabe · z/zh, c/ch, q/x',
+                  onClick: onOpenToneTrainer,
+                },
+                {
+                  id: 'home_radicals',
+                  icon: <Shapes {...iconProps} />,
+                  title: isEn ? 'Radicals & Hanzi guide' : 'Guida radicali Hanzi',
+                  desc: isEn
+                    ? `${masteredRadicalIds.length}/${RADICALS_DATA.length} mastered · Character breakdown & quiz`
+                    : `${masteredRadicalIds.length}/${RADICALS_DATA.length} verificati · Struttura caratteri e quiz`,
+                  onClick: onOpenRadicals,
+                },
+                {
+                  id: 'home_hskk',
+                  icon: (
+                    <Mic
+                      className="h-[18px] w-[18px] text-[var(--hsk-red)] shrink-0"
+                      strokeWidth={1.6}
+                    />
+                  ),
+                  title: isEn ? 'HSKK Elementary oral exam' : 'Simulatore Orale HSKK Base',
+                  desc: lastHskk
+                    ? isEn
+                      ? `Last: ${lastHskk.totalPts}/100 · 27 items · 2 tracks`
+                      : `Ultimo: ${lastHskk.totalPts}/100 · 27 prove · 2 tracce`
+                    : isEn
+                    ? '27 official items · 2 tracks · Mic or silent mode'
+                    : '27 prove ufficiali · 2 tracce · Con o senza microfono',
+                  onClick: onOpenHskk,
+                },
+              ];
+
+              return featured.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  className={`group w-full py-4 px-2 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer ${
+                    !isMobileView && idx % 2 === 1 ? 'sm:pl-5 sm:border-l sm:border-[var(--border)]' : 'sm:pr-5'
+                  } ${!isMobileView && idx < 2 ? 'sm:border-b sm:border-[var(--border)]' : ''}`}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {item.icon}
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-semibold text-[var(--ink)]">
+                        {item.title}
+                      </div>
+                      <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                        {item.desc}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight
+                    className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                    strokeWidth={1.6}
+                  />
+                </button>
+              ));
+            })()}
+          </div>
+        </section>
       </div>
     );
   }
@@ -518,10 +625,16 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                     </span>
                     <div className="min-w-0">
                       <div className="text-[15px] font-semibold text-[var(--ink)] leading-snug">
-                        {isEn ? mod.titleEn : mod.titleIt}
+                        <PinyinProse
+                          text={isEn ? mod.titleEn : mod.titleIt}
+                          toneColors={toneColors}
+                        />
                       </div>
                       <div className="text-[13px] text-[var(--muted)] mt-0.5 line-clamp-2">
-                        {isEn ? mod.subtitleEn : mod.subtitleIt}
+                        <PinyinProse
+                          text={isEn ? mod.subtitleEn : mod.subtitleIt}
+                          toneColors={toneColors}
+                        />
                       </div>
                     </div>
                   </div>
@@ -854,14 +967,24 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenExamReport(activeTrack)}
-            className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-4 py-2 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/70 transition-colors cursor-pointer shrink-0"
-          >
-            <BarChart3 className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
-            <span>{isEn ? 'Results (5 by 5)' : 'Risultati 5 in 5'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenHskk}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[5px] bg-[var(--ink)] px-4 py-2 text-[14px] font-semibold text-[#FAF7F1] hover:bg-[#302E2B] transition-colors cursor-pointer shrink-0"
+            >
+              <Mic className="h-4 w-4" strokeWidth={1.6} />
+              <span>{isEn ? 'HSKK Oral' : 'Orale HSKK'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenExamReport(activeTrack)}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-4 py-2 text-[14px] font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/70 transition-colors cursor-pointer shrink-0"
+            >
+              <BarChart3 className="h-4 w-4 text-[var(--muted)]" strokeWidth={1.6} />
+              <span>{isEn ? 'Results (5 by 5)' : 'Risultati 5 in 5'}</span>
+            </button>
+          </div>
         </div>
       </header>
 

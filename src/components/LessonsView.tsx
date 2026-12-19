@@ -35,6 +35,7 @@ import { LessonInteractiveLab } from './LessonInteractiveLab';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
 import { WritingQuickModal } from './WritingQuickModal';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse, hanziToPinyin } from '../utils/pinyinProse';
 import { playExamListening2x, speakSingleText, stopAudio } from '../utils/audioEngine';
 
 type LessonStepKey = 'overview' | 'grammar' | 'vocab' | 'dialogue' | 'quiz';
@@ -105,7 +106,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   const isEn = lang === 'en';
   const [viewMode, setViewMode] = useState<'map' | 'lesson'>(initialViewMode);
   const [step, setStep] = useState<LessonStepKey>('overview');
-  const [hideDialoguePy, setHideDialoguePy] = useState(false);
+  const [hideDialogueHanzi, setHideDialogueHanzi] = useState(false);
   const [hideDialogueTrans, setHideDialogueTrans] = useState(false);
   const [isPlayingDialogue, setIsPlayingDialogue] = useState(false);
   const [quizSelections, setQuizSelections] = useState<Record<string, number>>({});
@@ -153,7 +154,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
     onSelectLesson(lessonId);
     setStep('overview');
     setQuizSelections({});
-    setHideDialoguePy(false);
+    setHideDialogueHanzi(false);
     setHideDialogueTrans(false);
     setViewMode('lesson');
   };
@@ -323,11 +324,17 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     <div className="text-xs font-extrabold text-[var(--slate-teal-dark)]">
                       {isEn ? `Module ${mod.number}` : `Modulo ${mod.number}`} ·{' '}
                       <span className="text-[var(--muted)] font-semibold">
-                        {isEn ? mod.subtitleEn : mod.subtitleIt}
+                        <PinyinProse
+                          text={isEn ? mod.subtitleEn : mod.subtitleIt}
+                          toneColors={toneColors}
+                        />
                       </span>
                     </div>
                     <h3 className="text-base sm:text-lg font-extrabold text-[var(--ink)] mt-0.5">
-                      {isEn ? mod.titleEn : mod.titleIt}
+                      <PinyinProse
+                        text={isEn ? mod.titleEn : mod.titleIt}
+                        toneColors={toneColors}
+                      />
                     </h3>
                   </div>
                   <span className="text-xs font-extrabold text-[var(--muted)] tabular-nums">
@@ -373,16 +380,22 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                                 )}
                               </div>
                               <div className="text-sm font-extrabold text-[var(--ink)] leading-snug mt-0.5">
-                                {isEn ? item.titleEn : item.titleIt}
+                                <PinyinProse
+                                  text={isEn ? item.titleEn : item.titleIt}
+                                  toneColors={toneColors}
+                                />
                               </div>
                             </div>
                           </div>
 
                           <div className="rounded-lg bg-white/90 border border-[var(--border)]/70 px-2.5 py-2">
-                            <div className="hanzi-text text-sm font-bold text-[var(--ink)] truncate">
+                            <div className="text-sm font-extrabold text-[var(--ink)] truncate">
+                              <PinyinText text={item.keyPhrase.py} toneColors={toneColors} />
+                            </div>
+                            <div className="hanzi-text text-[11px] font-medium text-[var(--muted)]/85 truncate">
                               {item.keyPhrase.zh}
                             </div>
-                            <div className="text-[11px] font-semibold text-[var(--muted)] truncate">
+                            <div className="text-[11px] font-semibold text-[var(--muted)] truncate mt-0.5">
                               {isEn ? item.keyPhrase.en : item.keyPhrase.it}
                             </div>
                           </div>
@@ -501,25 +514,31 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       {levelLabel} · {isEn ? `Lesson ${lesson.number}` : `Lezione ${lesson.number}`}
                     </div>
                     <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[var(--ink)] leading-tight">
-                      {isEn ? lesson.titleEn : lesson.titleIt}
+                      <PinyinProse
+                        text={isEn ? lesson.titleEn : lesson.titleIt}
+                        toneColors={toneColors}
+                      />
                     </h2>
                     <p className="mt-1.5 text-sm text-[var(--muted)] leading-relaxed">
-                      {isEn ? lesson.subtitleEn : lesson.subtitleIt}
+                      <PinyinProse
+                        text={isEn ? lesson.subtitleEn : lesson.subtitleIt}
+                        toneColors={toneColors}
+                      />
                     </p>
                   </div>
 
-                  {/* Key Phrase Audio Card */}
+                  {/* Key Phrase Audio Card (Pinyin-first) */}
                   <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-4">
                     <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
                       {isEn ? 'Key Sentence' : 'Frase Chiave della Lezione'}
                     </div>
-                    <div className="hanzi-text text-xl sm:text-2xl font-extrabold text-[var(--ink)] mt-1">
-                      {lesson.keyPhrase.zh}
-                    </div>
-                    <div className="text-sm font-bold text-[var(--hsk-red)] mt-0.5">
+                    <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)] mt-1 leading-snug">
                       <PinyinText text={lesson.keyPhrase.py} toneColors={toneColors} />
                     </div>
-                    <div className="text-xs sm:text-sm text-[var(--muted)] mt-1">
+                    <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+                      {lesson.keyPhrase.zh}
+                    </div>
+                    <div className="text-xs sm:text-sm text-[var(--muted)] mt-1.5">
                       {isEn ? lesson.keyPhrase.en : lesson.keyPhrase.it}
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -557,7 +576,9 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       <span className="mt-0.5 text-xs font-extrabold text-[var(--slate-teal-dark)] tabular-nums">
                         0{idx + 1}.
                       </span>
-                      <span>{obj}</span>
+                      <span className="leading-relaxed">
+                        <PinyinProse text={obj} toneColors={toneColors} />
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -573,7 +594,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   {isEn ? 'Grammar & Sentence Architecture' : 'Regole & Struttura Visiva'}
                 </div>
                 <h3 className="text-lg sm:text-xl font-extrabold text-[var(--ink)] mt-0.5">
-                  {isEn ? lesson.titleEn : lesson.titleIt}
+                  <PinyinProse
+                    text={isEn ? lesson.titleEn : lesson.titleIt}
+                    toneColors={toneColors}
+                  />
                 </h3>
               </div>
 
@@ -586,14 +610,23 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     <div className="text-xs font-extrabold text-[var(--hsk-red)] tabular-nums">
                       {isEn ? `Rule ${gIdx + 1}` : `Regola ${gIdx + 1}`} ·{' '}
                       <span className="text-[var(--muted)] font-bold">
-                        {isEn ? gp.formulaEn : gp.formulaIt}
+                        <PinyinProse
+                          text={isEn ? gp.formulaEn : gp.formulaIt}
+                          toneColors={toneColors}
+                        />
                       </span>
                     </div>
                     <h4 className="text-base sm:text-lg font-extrabold text-[var(--ink)] mt-0.5">
-                      {isEn ? gp.titleEn : gp.titleIt}
+                      <PinyinProse
+                        text={isEn ? gp.titleEn : gp.titleIt}
+                        toneColors={toneColors}
+                      />
                     </h4>
                     <p className="text-xs sm:text-sm text-[var(--ink)]/85 mt-1.5 leading-relaxed">
-                      {isEn ? gp.explanationEn : gp.explanationIt}
+                      <PinyinProse
+                        text={isEn ? gp.explanationEn : gp.explanationIt}
+                        toneColors={toneColors}
+                      />
                     </p>
                   </div>
 
@@ -616,18 +649,18 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                           >
                             {isEn ? blk.labelEn : blk.labelIt}
                           </span>
-                          <span className="hanzi-text text-lg sm:text-xl font-extrabold text-[var(--ink)]">
-                            {blk.zh}
-                          </span>
-                          <span className="text-[11px] font-bold text-[var(--muted)]">
+                          <span className="text-base sm:text-lg font-extrabold text-[var(--ink)] mt-0.5">
                             <PinyinText text={blk.py} toneColors={toneColors} />
+                          </span>
+                          <span className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                            {blk.zh}
                           </span>
                         </button>
                       );
                     })}
                   </div>
 
-                  {/* Audio Examples */}
+                  {/* Audio Examples (Pinyin-first) */}
                   <div className="flex flex-col gap-2 pt-1">
                     {gp.examples.map((ex, eIdx) => (
                       <div
@@ -635,11 +668,11 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         className="rounded-[4px] border border-[var(--border)] bg-white px-3.5 py-2.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <div className="hanzi-text text-base sm:text-lg font-bold text-[var(--ink)]">
-                            {ex.zh}
-                          </div>
-                          <div className="text-xs font-bold text-[var(--hsk-red)]">
+                          <div className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
                             <PinyinText text={ex.py} toneColors={toneColors} />
+                          </div>
+                          <div className="hanzi-text text-xs font-medium text-[var(--muted)] mt-0.5">
+                            {ex.zh}
                           </div>
                           <div className="text-xs text-[var(--muted)] mt-0.5">
                             {isEn ? ex.en : ex.it}
@@ -678,7 +711,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 />
               )}
 
-              {/* Common Italian Learner Mistake Alert */}
+              {/* Common Italian Learner Mistake Alert (Pinyin-first) */}
               <section className="rounded-[6px] border border-[#E8D2AC] bg-[var(--gold-light)] p-4 sm:p-5">
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="h-5 w-5 text-[var(--gold)] shrink-0 mt-0.5" />
@@ -687,7 +720,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       {isEn ? 'Watch Out · Common Mistake' : 'Attenzione · Errore tipico degli italiani'}
                     </div>
                     <h4 className="text-sm sm:text-base font-extrabold text-[var(--ink)] mt-0.5">
-                      {isEn ? lesson.mistakeAlert.titleEn : lesson.mistakeAlert.titleIt}
+                      <PinyinProse
+                        text={isEn ? lesson.mistakeAlert.titleEn : lesson.mistakeAlert.titleIt}
+                        toneColors={toneColors}
+                      />
                     </h4>
 
                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -695,10 +731,12 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         <div className="text-[11px] font-extrabold text-[var(--hsk-red)]">
                           ✗ {isEn ? 'Avoid' : 'Da evitare'}
                         </div>
-                        <div className="hanzi-text text-base font-bold text-[var(--hsk-red)] line-through decoration-2 mt-0.5">
+                        <div className="text-base font-extrabold text-[var(--hsk-red)] line-through decoration-2 mt-0.5">
+                          {lesson.mistakeAlert.wrongPy}
+                        </div>
+                        <div className="hanzi-text text-xs text-[var(--muted)] mt-0.5">
                           {lesson.mistakeAlert.wrongZh}
                         </div>
-                        <div className="text-xs text-[var(--muted)]">{lesson.mistakeAlert.wrongPy}</div>
                       </div>
                       <button
                         type="button"
@@ -709,17 +747,20 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                           <span>✓ {isEn ? 'Correct' : 'Corretto'}</span>
                           <Volume2 className="h-3.5 w-3.5" />
                         </div>
-                        <div className="hanzi-text text-base font-extrabold text-[var(--ink)] mt-0.5">
-                          {lesson.mistakeAlert.rightZh}
-                        </div>
-                        <div className="text-xs font-semibold text-[var(--forest-green)]">
+                        <div className="text-base font-extrabold text-[var(--ink)] mt-0.5">
                           <PinyinText text={lesson.mistakeAlert.rightPy} toneColors={toneColors} />
+                        </div>
+                        <div className="hanzi-text text-xs font-medium text-[var(--muted)] mt-0.5">
+                          {lesson.mistakeAlert.rightZh}
                         </div>
                       </button>
                     </div>
 
                     <p className="mt-3 text-xs sm:text-sm text-[#5C3D0A] leading-relaxed">
-                      {isEn ? lesson.mistakeAlert.whyEn : lesson.mistakeAlert.whyIt}
+                      <PinyinProse
+                        text={isEn ? lesson.mistakeAlert.whyEn : lesson.mistakeAlert.whyIt}
+                        toneColors={toneColors}
+                      />
                     </p>
                   </div>
                 </div>
@@ -727,7 +768,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             </div>
           )}
 
-          {/* STEP 3: VOCABULARY */}
+          {/* STEP 3: VOCABULARY (Pinyin-first) */}
           {step === 'vocab' && (
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -749,12 +790,12 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)]/55 p-3.5 flex items-center justify-between gap-3 hover:bg-white transition"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-baseline gap-2.5 flex-wrap">
-                        <span className="hanzi-text text-xl font-extrabold text-[var(--ink)]">
-                          {word.zh}
-                        </span>
-                        <span className="text-xs sm:text-sm font-bold text-[var(--hsk-red)]">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <span className="text-lg sm:text-xl font-extrabold text-[var(--ink)]">
                           <PinyinText text={word.py} toneColors={toneColors} />
+                        </span>
+                        <span className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                          ({word.zh})
                         </span>
                       </div>
                       <div className="text-xs sm:text-sm font-semibold text-[var(--ink)] mt-0.5">
@@ -762,7 +803,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       </div>
                       {(word.tipIt || word.tipEn) && (
                         <div className="text-[11px] text-[var(--muted)] mt-0.5">
-                          {isEn ? word.tipEn : word.tipIt}
+                          <PinyinProse
+                            text={(isEn ? word.tipEn : word.tipIt) || ''}
+                            toneColors={toneColors}
+                          />
                         </div>
                       )}
                     </div>
@@ -844,15 +888,15 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setHideDialoguePy((v) => !v)}
+                    onClick={() => setHideDialogueHanzi((v) => !v)}
                     className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                      hideDialoguePy
+                      hideDialogueHanzi
                         ? 'bg-[var(--ink)] border-[var(--ink)] text-white'
                         : 'bg-[var(--bg-cream)] border-[var(--border)] text-[var(--ink)]'
                     }`}
                   >
-                    {hideDialoguePy ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    Pinyin
+                    {hideDialogueHanzi ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    {isEn ? 'Characters' : 'Caratteri'}
                   </button>
 
                   <button
@@ -870,7 +914,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 </div>
               </div>
 
-              {/* Dialogue Bubbles */}
+              {/* Dialogue Bubbles (Pinyin-first) */}
               <div className="flex flex-col gap-3">
                 {lesson.dialogue.map((line, idx) => {
                   const isFemale = line.speaker === 'f';
@@ -890,18 +934,23 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                               isFemale ? 'text-[var(--slate-teal-dark)]' : 'text-[var(--hsk-red)]'
                             }
                           >
-                            {line.nameZh} ({line.namePy})
+                            {line.namePy}{' '}
+                            {!hideDialogueHanzi && (
+                              <span className="hanzi-text font-normal opacity-70">
+                                ({line.nameZh})
+                              </span>
+                            )}
                           </span>
                           <span className="text-[var(--muted)] font-semibold">
                             · {isFemale ? (isEn ? 'Voice F' : 'Voce F') : isEn ? 'Voice M' : 'Voce M'}
                           </span>
                         </div>
-                        <div className="hanzi-text text-lg sm:text-xl font-bold text-[var(--ink)] mt-1">
-                          {line.zh}
+                        <div className="text-base sm:text-lg font-extrabold text-[var(--ink)] mt-1 leading-snug">
+                          <PinyinText text={line.py} toneColors={toneColors} />
                         </div>
-                        {!hideDialoguePy && (
-                          <div className="text-xs sm:text-sm font-bold text-[var(--hsk-red)] mt-0.5">
-                            <PinyinText text={line.py} toneColors={toneColors} />
+                        {!hideDialogueHanzi && (
+                          <div className="hanzi-text text-xs sm:text-sm font-medium text-[var(--muted)] mt-0.5">
+                            {line.zh}
                           </div>
                         )}
                         {!hideDialogueTrans && (
@@ -933,10 +982,16 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       {isEn ? 'Did You Know? · Culture Tip' : 'Lo sapevi? · Pillola Culturale'}
                     </div>
                     <h4 className="text-sm sm:text-base font-extrabold text-[var(--ink)] mt-0.5">
-                      {isEn ? lesson.cultureTitleEn : lesson.cultureTitleIt}
+                      <PinyinProse
+                        text={isEn ? lesson.cultureTitleEn : lesson.cultureTitleIt}
+                        toneColors={toneColors}
+                      />
                     </h4>
                     <p className="mt-1.5 text-xs sm:text-sm text-[var(--ink)]/85 leading-relaxed">
-                      {isEn ? lesson.cultureBodyEn : lesson.cultureBodyIt}
+                      <PinyinProse
+                        text={isEn ? lesson.cultureBodyEn : lesson.cultureBodyIt}
+                        toneColors={toneColors}
+                      />
                     </p>
                   </div>
                 </div>
@@ -986,7 +1041,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         <span className="text-[var(--slate-teal-dark)] tabular-nums mr-1.5">
                           {qIdx + 1}.
                         </span>
-                        {isEn ? q.promptEn : q.promptIt}
+                        <PinyinProse
+                          text={isEn ? q.promptEn : q.promptIt}
+                          toneColors={toneColors}
+                        />
                       </div>
 
                       <div className="grid grid-cols-1 gap-2">
@@ -1004,6 +1062,9 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                               stateCls = 'border-[var(--border)] bg-white/60 text-[var(--muted)] opacity-60';
                             }
                           }
+                          const primaryPy =
+                            opt.py ||
+                            (/[\u4e00-\u9fff]/.test(opt.zh) ? hanziToPinyin(opt.zh) : '');
                           return (
                             <button
                               key={optIdx}
@@ -1013,16 +1074,22 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                               className={`rounded-[4px] border-2 px-3.5 py-2.5 text-left transition cursor-pointer disabled:cursor-default flex items-center justify-between gap-2 ${stateCls}`}
                             >
                               <div>
-                                <div className="hanzi-text text-sm sm:text-base font-bold">
-                                  {opt.zh}
-                                </div>
-                                {opt.py && (
-                                  <div className="text-xs font-semibold text-[var(--hsk-red)]">
-                                    <PinyinText text={opt.py} toneColors={toneColors} />
+                                {primaryPy ? (
+                                  <>
+                                    <div className="text-sm sm:text-base font-extrabold">
+                                      <PinyinText text={primaryPy} toneColors={toneColors} />
+                                    </div>
+                                    <div className="hanzi-text text-xs font-medium opacity-70">
+                                      {opt.zh}
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="text-sm sm:text-base font-bold">
+                                    <PinyinProse text={opt.zh} toneColors={toneColors} />
                                   </div>
                                 )}
                                 {opt.it && (
-                                  <div className="text-xs text-[var(--muted)]">
+                                  <div className="text-xs text-[var(--muted)] mt-0.5">
                                     {isEn ? opt.en || opt.it : opt.it}
                                   </div>
                                 )}
@@ -1056,7 +1123,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                               ? 'Not quite. '
                               : 'Quasi! '}
                           </strong>
-                          {isEn ? q.explanationEn : q.explanationIt}
+                          <PinyinProse
+                            text={isEn ? q.explanationEn : q.explanationIt}
+                            toneColors={toneColors}
+                          />
                         </div>
                       )}
                     </div>

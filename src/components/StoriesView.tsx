@@ -27,6 +27,7 @@ import type {
 import { GRADED_STORIES, getStoriesByLevel } from '../data/gradedStoriesData';
 import { speakSingleText, stopAudio } from '../utils/audioEngine';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse, hanziToPinyin } from '../utils/pinyinProse';
 
 interface StoriesViewProps {
   level: HskLevel;
@@ -285,11 +286,14 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-baseline gap-2.5">
-                      <span className="font-chinese text-[19px] font-semibold text-[var(--ink)]">
-                        {story.titleZh}
+                      <span className="text-[17px] font-bold text-[var(--ink)]">
+                        <PinyinText text={story.titlePy} toneColors={toneColors} />
                       </span>
-                      <span className="text-[14px] font-semibold text-[var(--ink)]">
-                        {isEn ? story.titleEn : story.titleIt}
+                      <span className="text-[14px] font-medium text-[var(--muted)]">
+                        — {isEn ? story.titleEn : story.titleIt}
+                      </span>
+                      <span className="font-chinese text-[13px] text-[var(--muted-light)]">
+                        ({story.titleZh})
                       </span>
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted)]">
@@ -404,7 +408,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                 : 'border-[var(--border)] bg-[var(--card-white)] text-[var(--muted)]'
             }`}
           >
-            Pinyin {showPinyin ? 'ON' : 'OFF'}
+            {isEn ? 'Characters' : 'Caratteri'} {showPinyin ? 'ON' : 'OFF'}
           </button>
 
           <button
@@ -434,19 +438,19 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
         </div>
       </div>
 
-      {/* Story Title Header */}
+      {/* Story Title Header (Pinyin-first) */}
       <header className="space-y-1">
         <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
           {activeStory.level === 'hsk1' ? 'HSK 1' : 'HSK 2'} ·{' '}
           {isEn ? `Story ${activeStory.order}` : `Storia ${activeStory.order}`} ·{' '}
           {isEn ? activeStory.themeEn : activeStory.themeIt}
         </div>
-        <h1 className="font-chinese text-[28px] sm:text-[34px] font-bold text-[var(--ink)] leading-snug">
-          {activeStory.titleZh}
+        <h1 className="text-[26px] sm:text-[32px] font-bold text-[var(--ink)] leading-snug">
+          <PinyinText text={activeStory.titlePy} toneColors={toneColors} />
         </h1>
         {showPinyin && (
-          <div className="text-[14px] font-semibold text-[var(--muted)]">
-            <PinyinText text={activeStory.titlePy} toneColors={toneColors} />
+          <div className="font-chinese text-[16px] font-medium text-[var(--muted)]">
+            {activeStory.titleZh}
           </div>
         )}
         <p className="font-editorial text-[16px] text-[var(--muted)]">
@@ -500,15 +504,23 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                     </button>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-end gap-x-1 gap-y-2 leading-loose">
+                      <div className="flex flex-wrap items-end gap-x-1.5 gap-y-2.5 leading-snug">
                         {sentence.tokens.map((tok, tIdx) => {
                           if (tok.isPunct) {
                             return (
                               <span
                                 key={`${sentence.id}_${tIdx}`}
-                                className="font-chinese text-[22px] text-[var(--muted)] select-none pr-0.5"
+                                className="text-[18px] text-[var(--muted)] select-none pr-0.5 self-center"
                               >
-                                {tok.zh}
+                                {tok.zh === '，'
+                                  ? ','
+                                  : tok.zh === '。'
+                                  ? '.'
+                                  : tok.zh === '？'
+                                  ? '?'
+                                  : tok.zh === '！'
+                                  ? '!'
+                                  : tok.zh}
                               </span>
                             );
                           }
@@ -521,20 +533,20 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                               key={`${sentence.id}_${tIdx}`}
                               type="button"
                               onClick={() => handleTokenClick(tok, sentence.id)}
-                              className={`inline-flex flex-col items-center rounded-[4px] px-1.5 py-0.5 transition-colors cursor-pointer ${
+                              className={`inline-flex flex-col items-center rounded-[4px] px-1.5 py-1 transition-colors cursor-pointer ${
                                 isSelected
                                   ? 'bg-[var(--hsk-red-light)] text-[var(--hsk-red-dark)] ring-1 ring-[var(--hsk-red)]/50'
                                   : 'hover:bg-[var(--bg-sand)] text-[var(--ink)]'
                               }`}
                             >
-                              {showPinyin && tok.py && (
-                                <span className="text-[11px] font-medium leading-tight mb-0.5">
-                                  <PinyinText text={tok.py} toneColors={toneColors} />
+                              <span className="text-[17px] sm:text-[19px] font-semibold leading-tight">
+                                <PinyinText text={tok.py || tok.zh} toneColors={toneColors} />
+                              </span>
+                              {showPinyin && (
+                                <span className="font-chinese text-[13px] font-normal text-[var(--muted)] leading-tight mt-0.5">
+                                  {tok.zh}
                                 </span>
                               )}
-                              <span className="font-chinese text-[22px] sm:text-[24px] font-medium leading-tight">
-                                {tok.zh}
-                              </span>
                             </button>
                           );
                         })}
@@ -553,7 +565,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
           </div>
         </section>
 
-        {/* Right Zone: Contextual Word Inspector */}
+        {/* Right Zone: Contextual Word Inspector (Pinyin-first) */}
         <aside className="lg:col-span-4 lg:sticky lg:top-[76px]">
           <div className="rounded-[6px] border border-[var(--border)] bg-[var(--card-white)] p-5">
             {selectedToken ? (
@@ -563,14 +575,14 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                     <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
                       {isEn ? 'Selected word' : 'Parola selezionata'}
                     </div>
-                    <div className="mt-1 font-chinese text-[36px] font-bold leading-tight text-[var(--ink)]">
-                      {selectedToken.token.zh}
-                    </div>
                     {selectedToken.token.py && (
-                      <div className="mt-1 text-[16px] font-semibold">
+                      <div className="mt-1 text-[28px] font-bold leading-tight text-[var(--ink)]">
                         <PinyinText text={selectedToken.token.py} toneColors={toneColors} />
                       </div>
                     )}
+                    <div className="mt-0.5 font-chinese text-[17px] font-medium text-[var(--muted)]">
+                      {selectedToken.token.zh}
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -594,8 +606,11 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                   {matchedVocab && (
                     <p className="mt-2 text-[12px] text-[var(--muted)] leading-relaxed">
                       {isEn ? 'HSK Dictionary match:' : 'Presente nel lessico HSK:'}{' '}
-                      <span className="font-chinese font-semibold text-[var(--ink)]">
-                        {matchedVocab.exampleHanzi}
+                      <span className="font-semibold text-[var(--ink)]">
+                        {matchedVocab.examplePinyin}
+                      </span>{' '}
+                      <span className="font-chinese text-[11px] opacity-75">
+                        ({matchedVocab.exampleHanzi})
                       </span>{' '}
                       — {matchedVocab.exampleIt}
                     </p>
@@ -717,7 +732,10 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                   <span className="text-[var(--muted)] tabular-nums mr-1.5">
                     0{qIdx + 1}.
                   </span>
-                  {isEn ? q.promptEn : q.promptIt}
+                  <PinyinProse
+                    text={isEn ? q.promptEn : q.promptIt}
+                    toneColors={toneColors}
+                  />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {q.options.map((opt, oIdx) => {
@@ -746,10 +764,18 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                         }
                         className={`min-h-[44px] rounded-[5px] border px-3 py-2 text-left text-[13px] font-semibold transition-colors cursor-pointer disabled:cursor-default ${cls}`}
                       >
-                        <div>{isEn ? opt.en : opt.it}</div>
+                        <div>
+                          <PinyinProse
+                            text={isEn ? opt.en : opt.it}
+                            toneColors={toneColors}
+                          />
+                        </div>
                         {opt.zh && (
-                          <div className="font-chinese text-[12px] opacity-80 mt-0.5">
-                            {opt.zh}
+                          <div className="text-[12px] opacity-85 mt-0.5">
+                            <span className="font-semibold">
+                              {hanziToPinyin(opt.zh)}
+                            </span>{' '}
+                            <span className="font-chinese opacity-75">({opt.zh})</span>
                           </div>
                         )}
                       </button>
@@ -758,7 +784,10 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                 </div>
                 {quizSubmitted && (
                   <p className="text-[12px] text-[var(--muted)]">
-                    {isEn ? q.explanationEn : q.explanationIt}
+                    <PinyinProse
+                      text={isEn ? q.explanationEn : q.explanationIt}
+                      toneColors={toneColors}
+                    />
                   </p>
                 )}
               </div>

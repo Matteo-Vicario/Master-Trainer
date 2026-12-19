@@ -19,6 +19,7 @@ import type {
 } from '../types';
 import { getTrapPairsByLevel } from '../data/trapPairsData';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse } from '../utils/pinyinProse';
 import { speakSingleText, stopAudio } from '../utils/audioEngine';
 import { createDiagnosticEvent, detectTopicFromText } from '../utils/diagnosticEngine';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
@@ -233,7 +234,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       : 'border border-[var(--border)] bg-white text-[var(--ink)] hover:bg-[var(--bg-cream)]'
                   }`}
                 >
-                  {p.sideA.zh} / {p.sideB.zh}
+                  {p.sideA.py} / {p.sideB.py}
                 </button>
               );
             })}
@@ -250,7 +251,10 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                   {activePairIdx + 1}/{pairs.length} · {isEn ? currentPair.categoryEn : currentPair.categoryIt}
                 </div>
                 <h3 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)] mt-0.5">
-                  {isEn ? currentPair.titleEn : currentPair.titleIt}
+                  <PinyinProse
+                    text={isEn ? currentPair.titleEn : currentPair.titleIt}
+                    toneColors={toneColors}
+                  />
                 </h3>
               </div>
               <div className="flex items-center gap-1.5">
@@ -274,7 +278,10 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
             </div>
 
             <p className="mt-2 text-xs sm:text-sm font-semibold text-[var(--ink)]/85 leading-relaxed">
-              {isEn ? currentPair.ruleEn : currentPair.ruleIt}
+              <PinyinProse
+                text={isEn ? currentPair.ruleEn : currentPair.ruleIt}
+                toneColors={toneColors}
+              />
             </p>
 
             {/* Side-by-Side A vs B Cards */}
@@ -310,9 +317,11 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       </div>
 
                       <div className="mt-2 flex items-baseline gap-2.5 flex-wrap">
-                        <span className="hanzi-text text-3xl font-extrabold text-[var(--ink)]">{side.zh}</span>
-                        <span className="text-base font-bold text-[var(--hsk-red)]">
+                        <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
                           <PinyinText text={side.py} toneColors={toneColors} />
+                        </span>
+                        <span className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                          ({side.zh})
                         </span>
                       </div>
                       <div className="text-sm font-bold text-[var(--ink)] mt-1">
@@ -320,20 +329,20 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       </div>
                     </div>
 
-                    {/* Real Example Sentence */}
+                    {/* Real Example Sentence (Pinyin-first) */}
                     <button
                       type="button"
                       onClick={() => speak(side.exampleZh, false)}
                       className="rounded-[4px] border border-[var(--border)] bg-white p-3 text-left hover:border-[var(--slate-teal)] transition cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="hanzi-text text-base font-bold text-[var(--ink)]">
-                          {side.exampleZh}
+                        <span className="text-base font-extrabold text-[var(--ink)]">
+                          <PinyinText text={side.examplePy} toneColors={toneColors} />
                         </span>
                         <Volume2 className="h-4 w-4 text-[var(--slate-teal)] shrink-0" />
                       </div>
-                      <div className="text-xs font-semibold text-[var(--hsk-red)] mt-0.5">
-                        <PinyinText text={side.examplePy} toneColors={toneColors} />
+                      <div className="hanzi-text text-xs font-medium text-[var(--muted)] mt-0.5">
+                        {side.exampleZh}
                       </div>
                       <div className="text-xs text-[var(--muted)] mt-0.5">
                         {isEn ? side.exampleEn : side.exampleIt}
@@ -348,7 +357,10 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
             <div className="mt-4 rounded-[4px] border border-[#E8D2AC] bg-[var(--gold-light)] p-3.5 flex items-start gap-2.5">
               <AlertTriangle className="h-4 w-4 text-[var(--gold)] shrink-0 mt-0.5" />
               <p className="text-xs sm:text-sm font-semibold text-[#5C3D0A] leading-relaxed m-0">
-                {isEn ? currentPair.italianTrapEn : currentPair.italianTrapIt}
+                <PinyinProse
+                  text={isEn ? currentPair.italianTrapEn : currentPair.italianTrapIt}
+                  toneColors={toneColors}
+                />
               </p>
             </div>
 
@@ -433,7 +445,10 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       : 'Quale delle due parole hai sentito nella frase?'}
                   </div>
                   <div className="text-xs text-[var(--muted)] mt-0.5">
-                    {isEn ? currentQuiz.pair.titleEn : currentQuiz.pair.titleIt}
+                    <PinyinProse
+                      text={isEn ? currentQuiz.pair.titleEn : currentQuiz.pair.titleIt}
+                      toneColors={toneColors}
+                    />
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -482,11 +497,11 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       className={`min-h-[96px] rounded-[6px] border-2 p-4 text-left transition flex flex-col justify-between cursor-pointer disabled:cursor-default ${cls}`}
                     >
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="hanzi-text text-3xl font-extrabold text-[var(--ink)]">
-                          {side.zh}
-                        </span>
-                        <span className="text-sm font-bold text-[var(--hsk-red)]">
+                        <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
                           <PinyinText text={side.py} toneColors={toneColors} />
+                        </span>
+                        <span className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                          {side.zh}
                         </span>
                       </div>
                       <div className="text-xs sm:text-sm font-bold text-[var(--muted)] mt-1">
@@ -512,17 +527,20 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       <XCircle className="h-5 w-5 text-[var(--hsk-red)] shrink-0 mt-0.5" />
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">
-                        {currentQuiz.item.audioZh}
-                      </div>
-                      <div className="text-xs sm:text-sm font-bold text-[var(--hsk-red)]">
+                      <div className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
                         <PinyinText text={currentQuiz.item.audioPy} toneColors={toneColors} />
+                      </div>
+                      <div className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                        {currentQuiz.item.audioZh}
                       </div>
                       <div className="text-xs sm:text-sm text-[var(--ink)]/85 mt-0.5">
                         {isEn ? currentQuiz.item.translationEn : currentQuiz.item.translationIt}
                       </div>
                       <div className="text-xs text-[var(--muted)] mt-1">
-                        {isEn ? currentQuiz.item.hintEn : currentQuiz.item.hintIt}
+                        <PinyinProse
+                          text={isEn ? currentQuiz.item.hintEn : currentQuiz.item.hintIt}
+                          toneColors={toneColors}
+                        />
                       </div>
                     </div>
                   </div>

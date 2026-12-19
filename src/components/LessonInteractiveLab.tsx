@@ -3,6 +3,7 @@ import { Volume2 } from 'lucide-react';
 import type { AppLanguage, AudioSpeed, LessonLabKind } from '../types';
 import { speakSingleText } from '../utils/audioEngine';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse } from '../utils/pinyinProse';
 
 interface LessonInteractiveLabProps {
   kind: LessonLabKind;
@@ -33,7 +34,7 @@ const TONE_SETS = [
   {
     base: 'shi',
     items: [
-      { tone: 1, zh: '师', py: 'shī', it: 'maestro (老师)', en: 'master (老师)', pitch: '55', path: 'M 20 26 L 140 26', descIt: 'Alto e piatto', descEn: 'High & level' },
+      { tone: 1, zh: '师', py: 'shī', it: 'maestro (lǎoshī)', en: 'master (lǎoshī)', pitch: '55', path: 'M 20 26 L 140 26', descIt: 'Alto e piatto', descEn: 'High & level' },
       { tone: 2, zh: '十', py: 'shí', it: 'dieci (10)', en: 'ten (10)', pitch: '35', path: 'M 20 68 Q 80 56 140 26', descIt: 'Sale rapidamente', descEn: 'Rising pitch' },
       { tone: 3, zh: '史', py: 'shǐ', it: 'storia', en: 'history', pitch: '214', path: 'M 20 68 Q 75 94 140 46', descIt: 'Scende e risale', descEn: 'Dipping tone' },
       { tone: 4, zh: '是', py: 'shì', it: 'essere', en: 'to be', pitch: '51', path: 'M 20 24 L 140 88', descIt: 'Caduta netta', descEn: 'Falling tone' },
@@ -247,11 +248,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
           <div className="rounded-xl border border-[var(--border)] bg-white p-4 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between">
               <div>
-                <div className="hanzi-text text-4xl font-extrabold text-[var(--ink)]">
-                  {activeItem.zh}
-                </div>
-                <div className="text-lg font-extrabold mt-0.5" style={{ color: toneColorHex }}>
+                <div className="text-3xl sm:text-4xl font-extrabold" style={{ color: toneColorHex }}>
                   {activeItem.py}
+                </div>
+                <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+                  {activeItem.zh}
                 </div>
               </div>
               <button
@@ -322,12 +323,12 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
                     <span className="text-[11px] font-extrabold text-[var(--muted)] tabular-nums">
                       {isEn ? `Tone ${item.tone}` : `${item.tone}° Tono`}
                     </span>
-                    <span className="hanzi-text text-xl font-extrabold text-[var(--ink)]">
+                    <span className="hanzi-text text-xs font-medium text-[var(--muted)]">
                       {item.zh}
                     </span>
                   </div>
                   <div>
-                    <div className="text-sm font-extrabold text-[var(--hsk-red)]">{item.py}</div>
+                    <div className="text-xl font-extrabold text-[var(--hsk-red)]">{item.py}</div>
                     <div className="text-[11px] text-[var(--muted)] truncate">
                       {isEn ? item.en : item.it}
                     </div>
@@ -349,24 +350,35 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
     return (
       <div className="rounded-2xl border border-[#C3DFE3] bg-[var(--slate-teal-light)]/55 p-4 sm:p-5">
         <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--slate-teal-dark)]">
-          {isEn ? 'Interactive Lab · Numbers & 二 vs 两' : 'Mini-Laboratorio · Numeri e regola 二 vs 两'}
+          <PinyinProse
+            text={isEn ? 'Interactive Lab · Numbers & 二 vs 两' : 'Mini-Laboratorio · Numeri e regola 二 vs 两'}
+            toneColors={toneColors}
+          />
         </div>
         <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
-          {isEn
-            ? 'Toggle the measure word ON/OFF and select 2 to see 二 transform into 两 live.'
-            : 'Attiva o disattiva il classificatore e prova il numero 2 per vedere 二 diventare 两.'}
+          <PinyinProse
+            text={
+              isEn
+                ? 'Toggle the measure word ON/OFF and select 2 to see 二 transform into 两 live.'
+                : 'Attiva o disattiva il classificatore e prova il numero 2 per vedere 二 diventare 两.'
+            }
+            toneColors={toneColors}
+          />
         </p>
 
         <div className="rounded-xl border border-[var(--border)] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="hanzi-text text-3xl font-extrabold text-[var(--ink)]">
-              {numberOutput.zh}
-            </div>
-            <div className="text-sm font-extrabold text-[var(--hsk-red)] mt-0.5">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
               <PinyinText text={numberOutput.py} toneColors={toneColors} />
             </div>
+            <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+              {numberOutput.zh}
+            </div>
             <div className="text-xs text-[var(--muted)] mt-1">
-              {isEn ? numberOutput.noteEn : numberOutput.noteIt}
+              <PinyinProse
+                text={isEn ? numberOutput.noteEn : numberOutput.noteIt}
+                toneColors={toneColors}
+              />
             </div>
           </div>
           <button
@@ -409,7 +421,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
                     : 'bg-white border-[var(--border)] text-[var(--muted)]'
                 }`}
               >
-                {c.zh} ({isEn ? c.en : c.it})
+                {c.py} ({isEn ? c.en : c.it})
               </button>
             ))}
         </div>
@@ -460,11 +472,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
 
         <div className="rounded-xl border border-[var(--border)] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="hanzi-text text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
-              {dateOutput.zh}
-            </div>
-            <div className="text-sm font-extrabold text-[var(--hsk-red)] mt-0.5">
+            <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
               <PinyinText text={dateOutput.py} toneColors={toneColors} />
+            </div>
+            <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+              {dateOutput.zh}
             </div>
             <div className="text-xs text-[var(--muted)] mt-1">
               {isEn ? dateOutput.en : dateOutput.it}
@@ -482,7 +494,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
 
         <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <label className="rounded-xl bg-white border border-[var(--border)] p-2.5 text-xs font-bold text-[var(--muted)] flex flex-col gap-1">
-            <span>{isEn ? `Month (${month}月)` : `Mese (${month}月)`}</span>
+            <span>{isEn ? `Month (${month} yuè)` : `Mese (${month} yuè)`}</span>
             <input
               type="range"
               min={1}
@@ -493,7 +505,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
             />
           </label>
           <label className="rounded-xl bg-white border border-[var(--border)] p-2.5 text-xs font-bold text-[var(--muted)] flex flex-col gap-1">
-            <span>{isEn ? `Day (${day}号)` : `Giorno (${day}号)`}</span>
+            <span>{isEn ? `Day (${day} hào)` : `Giorno (${day} hào)`}</span>
             <input
               type="range"
               min={1}
@@ -512,7 +524,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
             >
               {WEEKDAYS.map((w, i) => (
                 <option key={w.zh} value={i}>
-                  {w.zh} · {isEn ? w.en : w.it}
+                  {w.py} · {isEn ? w.en : w.it}
                 </option>
               ))}
             </select>
@@ -534,9 +546,14 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
           {isEn ? 'Interactive Lab · Mandarin Clock' : 'Mini-Laboratorio · Orologio e Orari'}
         </div>
         <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
-          {isEn
-            ? 'Adjust period, hour, and minutes to hear 两点, 半, and 零五分 automatically.'
-            : 'Muovi fascia, ora e minuti per praticare 两点 (2:00), 半 (:30) e 零五分 (:05).'}
+          <PinyinProse
+            text={
+              isEn
+                ? 'Adjust period, hour, and minutes to hear 两点, 半, and 零五分 automatically.'
+                : 'Muovi fascia, ora e minuti per praticare 两点 (2:00), 半 (:30) e 零五分 (:05).'
+            }
+            toneColors={toneColors}
+          />
         </p>
 
         <div className="rounded-xl border border-[var(--border)] bg-white p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -581,11 +598,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
               <div className="text-xs font-extrabold text-[var(--muted)] tabular-nums">
                 {timeOutput.formattedClock} · {isEn ? timeOutput.period.en : timeOutput.period.it}
               </div>
-              <div className="hanzi-text text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
-                {timeOutput.zh}
-              </div>
-              <div className="text-sm font-extrabold text-[var(--hsk-red)]">
+              <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
                 <PinyinText text={timeOutput.py} toneColors={toneColors} />
+              </div>
+              <div className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                {timeOutput.zh}
               </div>
             </div>
           </div>
@@ -612,7 +629,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
                   : 'bg-white border-[var(--border)] text-[var(--ink)]'
               }`}
             >
-              {p.zh} ({isEn ? p.en : p.it})
+              {p.py} ({isEn ? p.en : p.it})
             </button>
           ))}
         </div>
@@ -662,9 +679,14 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
         {isEn ? 'Interactive Lab · RMB Price Reader' : 'Mini-Laboratorio · Prezzi in Yuan (RMB)'}
       </div>
       <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
-        {isEn
-          ? 'Compare spoken prices (块/毛) with written price tags (元/角) and listen live.'
-          : 'Confronta il prezzo parlato (块/毛) con quello scritto sui cartellini (元/角) e ascoltalo.'}
+        <PinyinProse
+          text={
+            isEn
+              ? 'Compare spoken prices (块/毛) with written price tags (元/角) and listen live.'
+              : 'Confronta il prezzo parlato (块/毛) con quello scritto sui cartellini (元/角) e ascoltalo.'
+          }
+          toneColors={toneColors}
+        />
       </p>
 
       <div className="rounded-xl border border-[var(--border)] bg-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -672,12 +694,12 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
           <div className="text-xs font-extrabold text-[var(--muted)] tabular-nums">
             {priceOutput.numeric} · {isEn ? 'Spoken vs Written' : 'Parlato vs Scritto'}
           </div>
-          <div className="hanzi-text text-3xl font-extrabold text-[var(--ink)]">
-            {priceOutput.spokenZh}{' '}
-            <span className="text-base font-bold text-[var(--muted)]">({priceOutput.writtenZh})</span>
+          <div className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)] mt-0.5">
+            <PinyinText text={priceOutput.spokenPy} toneColors={toneColors} />{' '}
+            <span className="text-sm font-semibold text-[var(--muted)]">({priceOutput.writtenPy})</span>
           </div>
-          <div className="text-sm font-extrabold text-[var(--hsk-red)] mt-0.5">
-            <PinyinText text={priceOutput.spokenPy} toneColors={toneColors} />
+          <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+            {priceOutput.spokenZh} ({priceOutput.writtenZh})
           </div>
         </div>
         <button
@@ -692,7 +714,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
 
       <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <label className="rounded-xl bg-white border border-[var(--border)] p-2.5 text-xs font-bold text-[var(--muted)] flex flex-col gap-1">
-          <span>{isEn ? `Yuan (块): ${yuan}` : `Yuan (块): ${yuan}`}</span>
+          <span>{isEn ? `Yuan (kuài): ${yuan}` : `Yuan (kuài): ${yuan}`}</span>
           <input
             type="range"
             min={1}
@@ -703,7 +725,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
           />
         </label>
         <label className="rounded-xl bg-white border border-[var(--border)] p-2.5 text-xs font-bold text-[var(--muted)] flex flex-col gap-1">
-          <span>{isEn ? `Jiao / Tenths (毛): .${jiao}0` : `Decimi (毛): ,${jiao}0`}</span>
+          <span>{isEn ? `Jiao / Tenths (máo): .${jiao}0` : `Decimi (máo): ,${jiao}0`}</span>
           <input
             type="range"
             min={0}

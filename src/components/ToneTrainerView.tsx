@@ -416,11 +416,11 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                         />
                       )}
                       <div>
-                        <span className="font-chinese text-[22px] font-bold text-[var(--ink)] mr-2">
-                          {currentSingle.zh}
-                        </span>
-                        <span className="text-[15px] font-semibold mr-2">
+                        <span className="text-[20px] font-bold text-[var(--ink)] mr-2">
                           <PinyinText text={currentSingle.py} toneColors={toneColors} />
+                        </span>
+                        <span className="font-chinese text-[15px] font-medium text-[var(--muted)] mr-2">
+                          ({currentSingle.zh})
                         </span>
                         <span className="text-[13px] text-[var(--muted)]">
                           — {isEn ? currentSingle.en : currentSingle.it}
@@ -438,7 +438,7 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                     </button>
                   </div>
 
-                  {/* Compare all 4 tones side-by-side */}
+                  {/* Compare all 4 tones side-by-side (Pinyin-first) */}
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)] mb-2">
                       {isEn
@@ -458,13 +458,13 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-chinese text-[20px] font-bold text-[var(--ink)]">
-                              {v.zh}
+                            <span className="text-[18px] font-bold text-[var(--ink)]">
+                              <PinyinText text={v.py} toneColors={toneColors} />
                             </span>
                             <Volume2 className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.6} />
                           </div>
-                          <div className="text-[13px] font-semibold">
-                            <PinyinText text={v.py} toneColors={toneColors} />
+                          <div className="font-chinese text-[13px] font-medium text-[var(--muted)]">
+                            {v.zh}
                           </div>
                           <div className="text-[11px] text-[var(--muted)] truncate">
                             {isEn ? v.en : v.it}
@@ -565,11 +565,11 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                         />
                       )}
                       <div>
-                        <span className="font-chinese text-[24px] font-bold text-[var(--ink)] mr-2">
-                          {currentPair.zh}
-                        </span>
-                        <span className="text-[15px] font-semibold mr-2">
+                        <span className="text-[20px] font-bold text-[var(--ink)] mr-2">
                           <PinyinText text={currentPair.py} toneColors={toneColors} />
+                        </span>
+                        <span className="font-chinese text-[15px] font-medium text-[var(--muted)] mr-2">
+                          ({currentPair.zh})
                         </span>
                         <span className="text-[13px] text-[var(--muted)]">
                           — {isEn ? currentPair.en : currentPair.it}
@@ -687,12 +687,12 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                       <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
                         {isEn ? `Option ${side}` : `Opzione ${side}`}
                       </div>
-                      <div className="mt-1 flex items-baseline gap-3">
-                        <span className="font-chinese text-[32px] font-bold text-[var(--ink)]">
-                          {data.zh}
-                        </span>
-                        <span className="text-[18px] font-semibold">
+                      <div className="mt-1 flex items-baseline gap-2.5 flex-wrap">
+                        <span className="text-[26px] font-bold text-[var(--ink)]">
                           <PinyinText text={data.py} toneColors={toneColors} />
+                        </span>
+                        <span className="font-chinese text-[16px] font-medium text-[var(--muted)]">
+                          ({data.zh})
                         </span>
                       </div>
                       <div className="mt-1 text-[13px] text-[var(--muted)]">
