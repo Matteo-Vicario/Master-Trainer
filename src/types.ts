@@ -12,6 +12,10 @@ export type TrainingMode =
   | 'radicals'
   | 'tone_trainer'
   | 'hskk'
+  | 'hands_free'
+  | 'roleplay'
+  | 'practical_drills'
+  | 'hsk3_readiness'
   | 'dictation'
   | 'traps'
   | 'writing'
@@ -713,6 +717,77 @@ export interface HskkAttemptEntry {
   passed: boolean;
 }
 
+export interface RolePlayChoice {
+  id: string;
+  zh: string;
+  py: string;
+  it: string;
+  en: string;
+  nextNodeId: string | null;
+  reactionNoteIt: string;
+  reactionNoteEn: string;
+  toneQuality?: 'natural' | 'polite' | 'direct';
+}
+
+export interface RolePlayNode {
+  id: string;
+  npcSpeaker: 'f' | 'm';
+  npcRoleIt: string;
+  npcRoleEn: string;
+  npcZh: string;
+  npcPy: string;
+  npcIt: string;
+  npcEn: string;
+  choices: RolePlayChoice[];
+  endingSummaryIt?: string;
+  endingSummaryEn?: string;
+}
+
+export interface RolePlayScenario {
+  id: string;
+  level: HskLevel;
+  order: number;
+  titleIt: string;
+  titleEn: string;
+  subtitleIt: string;
+  subtitleEn: string;
+  settingIt: string;
+  settingEn: string;
+  goalIt: string;
+  goalEn: string;
+  startNodeId: string;
+  nodes: Record<string, RolePlayNode>;
+}
+
+export type PracticalDrillCategory = 'classifiers' | 'numbers' | 'time_dates' | 'prices';
+
+export interface PracticalDrillStat {
+  correct: number;
+  total: number;
+}
+
+export interface PracticalDrillQuestion {
+  id: string;
+  category: PracticalDrillCategory;
+  level: HskLevel;
+  audioOnly?: boolean;
+  audioZh: string;
+  audioPy: string;
+  promptIt: string;
+  promptEn: string;
+  contextPy?: string;
+  contextZh?: string;
+  options: {
+    labelPy?: string;
+    labelZh?: string;
+    labelIt: string;
+    labelEn: string;
+  }[];
+  correctIndex: number;
+  ruleIt: string;
+  ruleEn: string;
+}
+
 export interface AppState {
   level: HskLevel;
   screen: ScreenView;
@@ -731,6 +806,7 @@ export interface AppState {
   blindMode: boolean;
   examDeferredGrading?: boolean;
   showPinyin: boolean;
+  showHanzi?: boolean;
   toneColors: boolean;
   flashAudioOnly: boolean;
   flashSrsSort: boolean;
@@ -751,6 +827,10 @@ export interface AppState {
   toneDrillStats?: Partial<Record<ToneDrillCategory, ToneDrillStat>>;
   masteredRadicalIds?: string[];
   hskkHistory?: HskkAttemptEntry[];
+  completedRolePlayIds?: string[];
+  practicalDrillStats?: Partial<Record<PracticalDrillCategory, PracticalDrillStat>>;
+  favoriteVocabIds?: string[];
+  vocabNotes?: Record<string, string>;
   srsCards: Record<string, SrsCardState>;
   dailyChallenge: DailyChallengeState;
   dailyPlanMinutes?: DailyPlanMinutes;

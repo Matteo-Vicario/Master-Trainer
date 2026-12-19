@@ -41,6 +41,7 @@ interface DailyStudyPlanCardProps {
   todayLog: DailyActivityLog;
   isMobileView: boolean;
   toneColors: boolean;
+  showHanzi?: boolean;
   diagnosticReport: DiagnosticReport;
   focusedReviewCount: number;
   onChangeMinutes: (m: DailyPlanMinutes) => void;
@@ -62,6 +63,7 @@ export const DailyStudyPlanCard: React.FC<DailyStudyPlanCardProps> = ({
   errorCount,
   todayLog,
   toneColors,
+  showHanzi = true,
   diagnosticReport,
   focusedReviewCount,
   onChangeMinutes,
@@ -276,6 +278,7 @@ export const DailyStudyPlanCard: React.FC<DailyStudyPlanCardProps> = ({
                   <PinyinProse
                     text={isEn ? st.labelEn : st.labelIt}
                     toneColors={toneColors}
+                    showHanzi={showHanzi}
                   />
                 </div>
                 <div className="text-[13px] text-[var(--muted)] mt-0.5 truncate">

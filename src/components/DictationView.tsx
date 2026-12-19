@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import { getDictationByLevel } from '../data/dictationData';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse, hanziToPinyin } from '../utils/pinyinProse';
 import {
   playExamListening2x,
   speakSingleText,
@@ -41,6 +42,7 @@ interface DictationViewProps {
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   toneColors: boolean;
+  showHanzi?: boolean;
   isMobileView: boolean;
   connectedEmail?: string | null;
   onBackToDashboard: () => void;
@@ -65,6 +67,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
   lang,
   audioSpeed,
   toneColors,
+  showHanzi = true,
   isMobileView,
   connectedEmail = null,
   onBackToDashboard,
@@ -332,8 +335,13 @@ export const DictationView: React.FC<DictationViewProps> = ({
             </div>
             <div className="mt-1.5 flex flex-wrap gap-3 text-sm font-extrabold text-[var(--ink)]">
               {missedWordsSummary.map((w) => (
-                <span key={w} className="hanzi-text">
-                  「{w}」
+                <span key={w} className="inline-flex items-baseline gap-1">
+                  <PinyinText text={hanziToPinyin(w)} toneColors={toneColors} />
+                  {showHanzi && (
+                    <span className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                      ({w})
+                    </span>
+                  )}
                 </span>
               ))}
             </div>
@@ -541,18 +549,20 @@ export const DictationView: React.FC<DictationViewProps> = ({
               {isEn ? 'Slow 0.7x' : 'Lento 0.7x'}
             </button>
             {subMode === 'tiles' ? (
-              <button
-                type="button"
-                onClick={() => setShowTilePinyin((v) => !v)}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                  showTilePinyin
-                    ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
-                    : 'border-[var(--border)] bg-white text-[var(--muted)]'
-                }`}
-              >
-                {showTilePinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                Pinyin {showTilePinyin ? 'ON' : 'OFF'}
-              </button>
+              showHanzi ? (
+                <button
+                  type="button"
+                  onClick={() => setShowTilePinyin((v) => !v)}
+                  className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    showTilePinyin
+                      ? 'border-[var(--slate-teal)] bg-[var(--slate-teal-light)] text-[var(--slate-teal-dark)]'
+                      : 'border-[var(--border)] bg-white text-[var(--muted)]'
+                  }`}
+                >
+                  {showTilePinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                  Pinyin {showTilePinyin ? 'ON' : 'OFF'}
+                </button>
+              ) : null
             ) : (
               <button
                 type="button"
@@ -564,7 +574,13 @@ export const DictationView: React.FC<DictationViewProps> = ({
                 }`}
               >
                 {showHanziHintInPinyin ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                {isEn ? 'Hanzi Hint' : 'Aiuto Hanzi'}
+                {showHanzi
+                  ? isEn
+                    ? 'Hanzi Hint'
+                    : 'Aiuto Hanzi'
+                  : isEn
+                  ? 'Meaning Hint'
+                  : 'Aiuto Significato'}
               </button>
             )}
           </div>
@@ -611,10 +627,20 @@ export const DictationView: React.FC<DictationViewProps> = ({
                       onClick={() => handleRemoveTile(t.uid)}
                       className="min-h-[48px] rounded-[4px] border border-[var(--slate-teal)] bg-white px-3.5 py-2 text-center shadow-2xs hover:bg-[var(--hsk-red-light)]/40 transition cursor-pointer disabled:cursor-default"
                     >
-                      <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
-                      {showTilePinyin && t.py && (
-                        <div className="text-[11px] font-bold text-[var(--hsk-red)]">
-                          <PinyinText text={t.py} toneColors={toneColors} />
+                      {(showTilePinyin || !showHanzi) && (
+                        <div className="text-base font-extrabold text-[var(--ink)]">
+                          <PinyinText text={t.py || hanziToPinyin(t.text)} toneColors={toneColors} />
+                        </div>
+                      )}
+                      {showHanzi && (
+                        <div
+                          className={
+                            showTilePinyin
+                              ? 'hanzi-text text-xs font-medium text-[var(--muted)] mt-0.5'
+                              : 'hanzi-text text-lg font-extrabold text-[var(--ink)]'
+                          }
+                        >
+                          {t.text}
                         </div>
                       )}
                     </button>
@@ -637,10 +663,20 @@ export const DictationView: React.FC<DictationViewProps> = ({
                       : 'border-[var(--border)] bg-white hover:border-[var(--slate-teal)] hover:bg-[var(--slate-teal-light)]/35 cursor-pointer'
                   }`}
                 >
-                  <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
-                  {showTilePinyin && t.py && (
-                    <div className="text-[11px] font-bold text-[var(--muted)]">
-                      <PinyinText text={t.py} toneColors={toneColors} />
+                  {(showTilePinyin || !showHanzi) && (
+                    <div className="text-base font-extrabold text-[var(--ink)]">
+                      <PinyinText text={t.py || hanziToPinyin(t.text)} toneColors={toneColors} />
+                    </div>
+                  )}
+                  {showHanzi && (
+                    <div
+                      className={
+                        showTilePinyin
+                          ? 'hanzi-text text-xs font-medium text-[var(--muted)] mt-0.5'
+                          : 'hanzi-text text-lg font-extrabold text-[var(--ink)]'
+                      }
+                    >
+                      {t.text}
                     </div>
                   )}
                 </button>
@@ -665,7 +701,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
         {/* MODE B: PINYIN & TONES CHALLENGE */}
         {subMode === 'pinyin' && (
           <div className="mt-5 flex flex-col gap-3">
-            {showHanziHintInPinyin && (
+            {showHanziHintInPinyin && showHanzi && (
               <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)]/60 px-4 py-3 text-center">
                 <div className="hanzi-text text-2xl font-extrabold text-[var(--ink)]">{current.hanzi}</div>
               </div>
@@ -741,17 +777,23 @@ export const DictationView: React.FC<DictationViewProps> = ({
                     ? 'Almost! Here is the exact phrase:'
                     : 'Quasi! Ecco la frase esatta:'}
                 </div>
-                <div className="hanzi-text text-xl font-extrabold text-[var(--ink)] mt-1">
-                  {current.hanzi}
-                </div>
-                <div className="text-sm font-bold text-[var(--hsk-red)]">
+                <div className="text-lg sm:text-xl font-extrabold text-[var(--ink)] mt-1">
                   <PinyinText text={current.pinyin} toneColors={toneColors} />
                 </div>
-                <div className="text-xs sm:text-sm font-semibold text-[var(--ink)]/85 mt-0.5">
+                {showHanzi && (
+                  <div className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                    {current.hanzi}
+                  </div>
+                )}
+                <div className="text-xs sm:text-sm font-semibold text-[var(--ink)]/85 mt-1">
                   {isEn ? current.meaningEn : current.meaningIt}
                 </div>
                 <div className="mt-2 text-xs text-[var(--muted)] leading-relaxed">
-                  {isEn ? current.tipEn : current.tipIt}
+                  <PinyinProse
+                    text={isEn ? current.tipEn : current.tipIt}
+                    toneColors={toneColors}
+                    showHanzi={showHanzi}
+                  />
                 </div>
               </div>
             </div>

@@ -34,6 +34,7 @@ interface StoriesViewProps {
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   showPinyin: boolean;
+  showHanzi?: boolean;
   toneColors: boolean;
   allVocab: VocabItem[];
   srsCards: Record<string, SrsCardState>;
@@ -49,7 +50,8 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
   level,
   lang,
   audioSpeed,
-  showPinyin: initialPinyin,
+  showPinyin: _initialPinyin,
+  showHanzi: globalShowHanzi = true,
   toneColors: initialToneColors,
   allVocab,
   srsCards,
@@ -63,10 +65,14 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
   const isEn = lang === 'en';
   const [filterLevel, setFilterLevel] = useState<HskLevel>(level);
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
-  const [showPinyin, setShowPinyin] = useState(initialPinyin);
+  const [showPinyin, setShowPinyin] = useState(globalShowHanzi);
   const [toneColors, setToneColors] = useState(initialToneColors);
   const [showTranslations, setShowTranslations] = useState(false);
   const [slowMode, setSlowMode] = useState(false);
+
+  useEffect(() => {
+    setShowPinyin(globalShowHanzi);
+  }, [globalShowHanzi]);
 
   const [selectedToken, setSelectedToken] = useState<{
     token: StoryToken;
@@ -216,7 +222,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
     const doneCount = storiesForLevel.filter((s) => completedSet.has(s.id)).length;
 
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 min-w-0 overflow-x-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
           <button
             type="button"
@@ -292,9 +298,11 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                       <span className="text-[14px] font-medium text-[var(--muted)]">
                         — {isEn ? story.titleEn : story.titleIt}
                       </span>
-                      <span className="font-chinese text-[13px] text-[var(--muted-light)]">
-                        ({story.titleZh})
-                      </span>
+                      {showPinyin && (
+                        <span className="font-chinese text-[13px] text-[var(--muted-light)]">
+                          ({story.titleZh})
+                        </span>
+                      )}
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted)]">
                       <span>{isEn ? story.themeEn : story.themeIt}</span>
@@ -345,7 +353,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
   ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 overflow-x-hidden">
       {/* Top toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
         <button
@@ -580,9 +588,11 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                         <PinyinText text={selectedToken.token.py} toneColors={toneColors} />
                       </div>
                     )}
-                    <div className="mt-0.5 font-chinese text-[17px] font-medium text-[var(--muted)]">
-                      {selectedToken.token.zh}
-                    </div>
+                    {showPinyin && (
+                      <div className="mt-0.5 font-chinese text-[17px] font-medium text-[var(--muted)]">
+                        {selectedToken.token.zh}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -608,10 +618,15 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                       {isEn ? 'HSK Dictionary match:' : 'Presente nel lessico HSK:'}{' '}
                       <span className="font-semibold text-[var(--ink)]">
                         {matchedVocab.examplePinyin}
-                      </span>{' '}
-                      <span className="font-chinese text-[11px] opacity-75">
-                        ({matchedVocab.exampleHanzi})
-                      </span>{' '}
+                      </span>
+                      {showPinyin && (
+                        <>
+                          {' '}
+                          <span className="font-chinese text-[11px] opacity-75">
+                            ({matchedVocab.exampleHanzi})
+                          </span>
+                        </>
+                      )}{' '}
                       — {matchedVocab.exampleIt}
                     </p>
                   )}
@@ -735,6 +750,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                   <PinyinProse
                     text={isEn ? q.promptEn : q.promptIt}
                     toneColors={toneColors}
+                    showHanzi={showPinyin}
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -768,14 +784,20 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                           <PinyinProse
                             text={isEn ? opt.en : opt.it}
                             toneColors={toneColors}
+                            showHanzi={showPinyin}
                           />
                         </div>
                         {opt.zh && (
                           <div className="text-[12px] opacity-85 mt-0.5">
                             <span className="font-semibold">
                               {hanziToPinyin(opt.zh)}
-                            </span>{' '}
-                            <span className="font-chinese opacity-75">({opt.zh})</span>
+                            </span>
+                            {showPinyin && (
+                              <>
+                                {' '}
+                                <span className="font-chinese opacity-75">({opt.zh})</span>
+                              </>
+                            )}
                           </div>
                         )}
                       </button>
@@ -787,6 +809,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                     <PinyinProse
                       text={isEn ? q.explanationEn : q.explanationIt}
                       toneColors={toneColors}
+                      showHanzi={showPinyin}
                     />
                   </p>
                 )}

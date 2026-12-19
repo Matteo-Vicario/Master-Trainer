@@ -127,19 +127,38 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
 export const OfflineIndicator: React.FC<{ lang: AppLanguage }> = ({ lang }) => {
   const isOnline = useOnlineStatus();
-  if (isOnline) return null;
+  const [dismissed, setDismissed] = useState(false);
+
+  React.useEffect(() => {
+    if (isOnline && dismissed) {
+      setDismissed(false);
+    }
+  }, [isOnline, dismissed]);
+
+  if (isOnline || dismissed) return null;
 
   return (
     <div
       role="status"
-      className="fixed bottom-16 sm:bottom-4 left-4 z-50 inline-flex items-center gap-2 rounded-[5px] border border-[var(--border-strong)] bg-[var(--ink)] px-3 py-1.5 text-xs font-semibold text-[#FAF7F1] shadow-md"
+      aria-live="polite"
+      className="fixed bottom-[76px] sm:bottom-4 left-3 right-3 sm:left-4 sm:right-auto z-50 flex items-center justify-between gap-2.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--ink)] px-3.5 py-2 text-xs font-semibold text-[#FAF7F1] shadow-md max-w-md"
     >
-      <WifiOff size={14} strokeWidth={1.6} />
-      <span>
-        {lang === 'en'
-          ? 'Offline mode — local study data active'
-          : 'Modalità offline — dati di studio locali attivi'}
-      </span>
+      <div className="flex items-center gap-2 min-w-0">
+        <WifiOff size={14} strokeWidth={1.7} className="shrink-0 text-[#E5B869]" />
+        <span className="leading-snug">
+          {lang === 'en'
+            ? 'Offline mode active — lessons, stories, flashcards, and exams work locally.'
+            : 'Modalità offline attiva — lezioni, storie, flashcard ed esami funzionano in locale.'}
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        className="p-1 rounded-[4px] text-[#FAF7F1]/75 hover:text-[#FAF7F1] cursor-pointer shrink-0"
+        aria-label={lang === 'en' ? 'Dismiss offline notice' : 'Chiudi avviso offline'}
+      >
+        <X size={14} strokeWidth={1.7} />
+      </button>
     </div>
   );
 };

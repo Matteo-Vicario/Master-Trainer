@@ -27,6 +27,7 @@ import {
   detectTopicFromText,
 } from '../utils/diagnosticEngine';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse, hanziToPinyin } from '../utils/pinyinProse';
 import { ExamImageChoiceGrid, type ExamImageChoiceItem } from './ExamSceneIllustration';
 import { SprintDiagnosticCard } from './SprintDiagnosticCard';
 import { FocusedReviewView } from './FocusedReviewView';
@@ -44,6 +45,7 @@ interface FiveMinuteChallengeViewProps {
   autoAudio: boolean;
   blindMode: boolean;
   showPinyin: boolean;
+  showHanzi?: boolean;
   toneColors: boolean;
   dailyStreak: number;
   lang?: AppLanguage;
@@ -84,6 +86,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
   autoAudio,
   blindMode,
   showPinyin,
+  showHanzi = true,
   toneColors,
   dailyStreak,
   lang = 'it',
@@ -293,9 +296,9 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
             correctLetter ? `${correctLetter} · ` : ''
           }${
             correctOpt?.py
-              ? `${correctOpt.py}${correctOpt.zh ? ` · ${correctOpt.zh}` : ''} (${correctOpt.it})`
+              ? `${correctOpt.py}${showHanzi && correctOpt.zh ? ` · ${correctOpt.zh}` : ''} (${correctOpt.it})`
               : correctOpt?.zh
-              ? `${correctOpt.zh} (${correctOpt.it})`
+              ? `${showHanzi ? correctOpt.zh : hanziToPinyin(correctOpt.zh)} (${correctOpt.it})`
               : correctOpt?.it || ''
           }`,
       zh: current.kind === 'listen' ? q.scriptZh || '' : q.passageZh || '',
@@ -505,6 +508,7 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
         audioSpeed={audioSpeed}
         toneColors={toneColors}
         showPinyin={showPinyin}
+        showHanzi={showHanzi}
         focusTitle={isEn ? diagnosticReport.recommendedFocusEn : diagnosticReport.recommendedFocusIt}
         onRecordEvent={onRecordDiagnosticEvent}
         onBackDashboard={onBackDashboard}
@@ -747,34 +751,62 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                     </div>
                   ) : (
                     <div>
-                      <div className="script-zh">{current.question.scriptZh}</div>
-                      <div className="script-py">
+                      <div className="script-py-main">
                         <PinyinText
-                          text={current.question.scriptPinyin || ''}
+                          text={
+                            current.question.scriptPinyin ||
+                            hanziToPinyin(current.question.scriptZh || '')
+                          }
                           toneColors={toneColors}
                         />
                       </div>
+                      {showHanzi && current.question.scriptZh && (
+                        <div className="script-zh-sub">{current.question.scriptZh}</div>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
             ) : (
               <div className="reading-passage-box">
-                <div className="hanzi-reading-main">{current.question.passageZh}</div>
-                {pinyinVisible && (
-                  <div className="script-py mt-1">
+                {(pinyinVisible || !showHanzi) && (
+                  <div className="pinyin-reading-main">
                     <PinyinText
-                      text={current.question.passagePy || ''}
+                      text={
+                        current.question.passagePy ||
+                        hanziToPinyin(current.question.passageZh || '')
+                      }
                       toneColors={toneColors}
                     />
                   </div>
                 )}
-                {current.question.questionZh && (
+                {showHanzi && current.question.passageZh && (
+                  <div className={pinyinVisible ? 'hanzi-reading-sub' : 'hanzi-reading-main'}>
+                    {current.question.passageZh}
+                  </div>
+                )}
+                {(current.question.questionPy || current.question.questionZh) && (
                   <div className="reading-question-line">
-                    <div>{current.question.questionZh}</div>
-                    {pinyinVisible && current.question.questionPy && (
-                      <div className="text-xs font-extrabold text-[var(--slate-teal-dark)] mt-1">
-                        <PinyinText text={current.question.questionPy} toneColors={toneColors} />
+                    {(pinyinVisible || !showHanzi) && (
+                      <div className="text-sm sm:text-base font-bold text-[var(--ink)]">
+                        <PinyinText
+                          text={
+                            current.question.questionPy ||
+                            hanziToPinyin(current.question.questionZh || '')
+                          }
+                          toneColors={toneColors}
+                        />
+                      </div>
+                    )}
+                    {showHanzi && current.question.questionZh && (
+                      <div
+                        className={
+                          pinyinVisible
+                            ? 'hanzi-text text-xs font-medium text-[var(--muted)] mt-1'
+                            : 'hanzi-text'
+                        }
+                      >
+                        {current.question.questionZh}
                       </div>
                     )}
                   </div>
@@ -834,7 +866,11 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                       </span>
                       {resolved && (
                         <>
-                          {opt.zh && <span className="opt-zh text-sm">{opt.zh}</span>}
+                          {showHanzi && opt.zh && (
+                            <span className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                              {opt.zh}
+                            </span>
+                          )}
                           <span className="opt-it">{isEn ? opt.en || opt.it : opt.it}</span>
                         </>
                       )}
@@ -850,12 +886,16 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
       {/* EXERCISE BODY: VOCAB QUIZ */}
       {current.kind === 'quiz' && (
         <div className="w-full flex flex-col items-center">
-          <div className="hanzi-hero">{current.vocab.hanzi}</div>
-          <div className={`pinyin-bar ${pinyinVisible ? '' : 'hidden-py'}`}>
-            <span className="py-main">
+          {(pinyinVisible || !showHanzi) && (
+            <div className="pinyin-hero">
               <PinyinText text={current.vocab.pinyin} toneColors={toneColors} />
-            </span>
-          </div>
+            </div>
+          )}
+          {showHanzi && (
+            <div className={pinyinVisible ? 'hanzi-sub-hero' : 'hanzi-hero'}>
+              {current.vocab.hanzi}
+            </div>
+          )}
           <div className="audio-row">
             <button
               type="button"
@@ -986,8 +1026,8 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
               </div>
               <div className="sb-prompt-it">{current.vocab.sentenceIt}</div>
               <div className="sb-grammar-hint">
-                {isEn ? 'Keyword' : 'Parola chiave'}: {current.vocab.pinyin} ({current.vocab.hanzi}) —{' '}
-                {current.vocab.meaning}
+                {isEn ? 'Keyword' : 'Parola chiave'}: {current.vocab.pinyin}
+                {showHanzi ? ` (${current.vocab.hanzi})` : ''} — {current.vocab.meaning}
               </div>
             </div>
           )}
@@ -1024,10 +1064,23 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                   }}
                   className="word-tile in-answer"
                 >
-                  <span className="tile-hanzi">{tile.text}</span>
-                  {(current.kind === 'dictation' || pinyinVisible) && (
-                    <span className="tile-py">
-                      <PinyinText text={tile.py} toneColors={toneColors} />
+                  {(current.kind === 'dictation' || pinyinVisible || !showHanzi) && (
+                    <span className="tile-py-main">
+                      <PinyinText
+                        text={tile.py || hanziToPinyin(tile.text)}
+                        toneColors={toneColors}
+                      />
+                    </span>
+                  )}
+                  {showHanzi && (
+                    <span
+                      className={
+                        current.kind === 'dictation' || pinyinVisible
+                          ? 'tile-hanzi-sub'
+                          : 'tile-hanzi'
+                      }
+                    >
+                      {tile.text}
                     </span>
                   )}
                 </button>
@@ -1056,10 +1109,23 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
                 }}
                 className={`word-tile ${tile.used ? 'used-ghost' : ''}`}
               >
-                <span className="tile-hanzi">{tile.text}</span>
-                {(current.kind === 'dictation' || pinyinVisible) && (
-                  <span className="tile-py">
-                    <PinyinText text={tile.py} toneColors={toneColors} />
+                {(current.kind === 'dictation' || pinyinVisible || !showHanzi) && (
+                  <span className="tile-py-main">
+                    <PinyinText
+                      text={tile.py || hanziToPinyin(tile.text)}
+                      toneColors={toneColors}
+                    />
+                  </span>
+                )}
+                {showHanzi && (
+                  <span
+                    className={
+                      current.kind === 'dictation' || pinyinVisible
+                        ? 'tile-hanzi-sub'
+                        : 'tile-hanzi'
+                    }
+                  >
+                    {tile.text}
                   </span>
                 )}
               </button>
@@ -1099,13 +1165,20 @@ export const FiveMinuteChallengeView: React.FC<FiveMinuteChallengeViewProps> = (
             </div>
           </div>
           <div className="example-card">
-            <div className="example-py">
-              <PinyinText text={feedback.py} toneColors={toneColors} />
+            <div className="example-py-main">
+              <PinyinText
+                text={feedback.py || hanziToPinyin(feedback.zh)}
+                toneColors={toneColors}
+              />
             </div>
-            <div className="example-zh">{feedback.zh}</div>
+            {showHanzi && feedback.zh && <div className="example-zh-sub">{feedback.zh}</div>}
             <div className="example-it">{feedback.it}</div>
           </div>
-          {feedback.note && <div className="trap-note">{feedback.note}</div>}
+          {feedback.note && (
+            <div className="trap-note">
+              <PinyinProse text={feedback.note} toneColors={toneColors} showHanzi={showHanzi} />
+            </div>
+          )}
         </div>
       )}
 

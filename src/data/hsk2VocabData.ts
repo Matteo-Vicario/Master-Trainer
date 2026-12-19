@@ -1387,7 +1387,7 @@ const HSK2_RAW_TUPLES: RawH2VocabTuple[] = [
   ],
 ];
 
-export const HSK2_VOCAB: VocabItem[] = HSK2_RAW_TUPLES.map(
+const HSK2_LEGACY_ITEMS: VocabItem[] = HSK2_RAW_TUPLES.map(
   ([
     id,
     category,
@@ -1421,3 +1421,10 @@ export const HSK2_VOCAB: VocabItem[] = HSK2_RAW_TUPLES.map(
     trapNote,
   })
 );
+
+const HSK2_LEGACY_BY_HANZI = new Map<string, VocabItem>(
+  HSK2_LEGACY_ITEMS.map((item) => [item.hanzi, item])
+);
+
+/** Official HSK 3.0 (2025) HSK 2 Vocabulary Bank — all 200 official words */
+export const HSK2_VOCAB: VocabItem[] = buildHsk2Syllabus30(HSK2_LEGACY_BY_HANZI);

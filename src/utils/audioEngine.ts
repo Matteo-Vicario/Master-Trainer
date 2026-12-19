@@ -553,6 +553,90 @@ export function speakSingleText(
 }
 
 /**
+ * Speaks an Italian or English meaning cue locally via Web Speech Synthesis for Hands-Free review.
+ * Gracefully falls back to a timed callback if the device lacks SpeechSynthesis or hangs.
+ */
+export function speakCueText(
+  text: string,
+  lang: 'it' | 'en',
+  rate = 1.0,
+  onDone?: () => void
+) {
+  stopAudio();
+  if (typeof window === 'undefined' || !text.trim()) {
+    onDone?.();
+    return;
+  }
+
+  const cleaned = text.replace(/[()[\]]/g, '').trim();
+  const token = ++speechSessionToken;
+  let finished = false;
+  const finishOnce = () => {
+    if (finished || token !== speechSessionToken) return;
+    finished = true;
+    clearTimers();
+    onDone?.();
+  };
+
+  if (!window.speechSynthesis) {
+    pendingTimerId = window.setTimeout(finishOnce, 1200);
+    return;
+  }
+
+  try {
+    const synth = window.speechSynthesis;
+    if (synth.paused) synth.resume();
+
+    const voices = synth.getVoices();
+    const targetPrefix = lang === 'en' ? 'en' : 'it';
+    const matchedVoice =
+      voices.find((v) => v.lang.toLowerCase().startsWith(`${targetPrefix}-`)) ||
+      voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
+      null;
+
+    const utt = new SpeechSynthesisUtterance(cleaned);
+    activeUtterance = utt;
+    utt.lang = lang === 'en' ? 'en-US' : 'it-IT';
+    if (matchedVoice) utt.voice = matchedVoice;
+    utt.rate = Math.max(0.75, Math.min(1.25, rate));
+
+    let started = false;
+    utt.onstart = () => {
+      started = true;
+      if (watchdogTimerId !== null) {
+        window.clearTimeout(watchdogTimerId);
+        watchdogTimerId = null;
+      }
+    };
+    utt.onend = () => {
+      if (activeUtterance === utt) activeUtterance = null;
+      finishOnce();
+    };
+    utt.onerror = () => {
+      if (activeUtterance === utt) activeUtterance = null;
+      finishOnce();
+    };
+
+    watchdogTimerId = window.setTimeout(() => {
+      watchdogTimerId = null;
+      if (!started && !finished && token === speechSessionToken) {
+        activeUtterance = null;
+        try {
+          synth.cancel();
+        } catch {
+          // ignore
+        }
+        finishOnce();
+      }
+    }, 1800);
+
+    synth.speak(utt);
+  } catch {
+    pendingTimerId = window.setTimeout(finishOnce, 1100);
+  }
+}
+
+/**
  * Replicates the official HSK 3.0 listening recording architecture with cross-device fallback:
  * - Uses native zh-CN SpeechSynthesis when available, with automatic seamless fallback to
  *   HTML5 Mandarin MP3 TTS on devices without Chinese voice packs (Android/Samsung/iOS/Windows)

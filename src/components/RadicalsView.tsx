@@ -249,7 +249,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 overflow-x-hidden">
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
         <button
@@ -286,7 +286,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
         </div>
 
         <div
-          className="inline-flex flex-wrap rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] p-1 gap-1"
+          className="flex flex-wrap sm:inline-flex rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] p-1 gap-1 max-w-full"
           role="tablist"
         >
           {(
@@ -528,7 +528,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 pl-15 sm:pl-0 shrink-0">
+                      <div className="flex items-center gap-2 pl-0 sm:pl-0 shrink-0">
                         <button
                           type="button"
                           onClick={() => speakSingleText(ex.wordZh, 0.88, 'n')}

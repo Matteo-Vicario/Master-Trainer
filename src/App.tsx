@@ -20,6 +20,7 @@ import type {
   ListeningDifficulty,
   ListeningSubPartKey,
   PlanTier,
+  PracticalDrillCategory,
   ProFeatureKey,
   SrsCardState,
   SrsRating,
@@ -53,6 +54,7 @@ import {
   stopAudio,
 } from './utils/audioEngine';
 import { PinyinText } from './utils/toneColor';
+import { PinyinProse, hanziToPinyin } from './utils/pinyinProse';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, isAdminUser } from './firebase';
 import {
@@ -120,6 +122,11 @@ import { StoriesView } from './components/StoriesView';
 import { ToneTrainerView } from './components/ToneTrainerView';
 import { RadicalsView } from './components/RadicalsView';
 import { HskkSimulatorView } from './components/HskkSimulatorView';
+import { DictionaryModal } from './components/DictionaryModal';
+import { AudioHandsFreeView } from './components/AudioHandsFreeView';
+import { RolePlayView } from './components/RolePlayView';
+import { PracticalDrillsView } from './components/PracticalDrillsView';
+import { Hsk3ReadinessView } from './components/Hsk3ReadinessView';
 import { PinyinCharInput } from './components/PinyinCharInput';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { getDictationByLevel } from './data/dictationData';
@@ -152,8 +159,11 @@ import {
   Monitor,
   PenTool,
   RotateCcw,
+  Search,
   Settings,
   Smartphone,
+  Star,
+  StickyNote,
   Timer,
   Volume2,
   VolumeX,
@@ -202,6 +212,7 @@ const DEFAULT_STATE: AppState = {
   blindMode: true,
   examDeferredGrading: true,
   showPinyin: true,
+  showHanzi: true,
   toneColors: false,
   flashAudioOnly: false,
   flashSrsSort: true,
@@ -242,6 +253,10 @@ const DEFAULT_STATE: AppState = {
   toneDrillStats: {},
   masteredRadicalIds: [],
   hskkHistory: [],
+  completedRolePlayIds: [],
+  practicalDrillStats: {},
+  favoriteVocabIds: [],
+  vocabNotes: {},
 };
 
 function loadInitialState(): AppState {
@@ -280,6 +295,7 @@ function loadInitialState(): AppState {
         level: safeLevel,
         audioSpeed: safeSpeed,
         examDeferredGrading: parsed.examDeferredGrading !== false,
+        showHanzi: parsed.showHanzi !== false,
         examTrack: safeTrack,
         listeningDifficulty: safeDiff,
         listeningSubPart: safeListeningSubPart,
@@ -332,6 +348,28 @@ function loadInitialState(): AppState {
           ? parsed.masteredRadicalIds.filter((id): id is string => typeof id === 'string')
           : [],
         hskkHistory: Array.isArray(parsed.hskkHistory) ? parsed.hskkHistory.slice(-20) : [],
+        completedRolePlayIds: Array.isArray(parsed.completedRolePlayIds)
+          ? parsed.completedRolePlayIds.filter((id): id is string => typeof id === 'string')
+          : [],
+        practicalDrillStats:
+          parsed.practicalDrillStats &&
+          typeof parsed.practicalDrillStats === 'object' &&
+          !Array.isArray(parsed.practicalDrillStats)
+            ? parsed.practicalDrillStats
+            : {},
+        favoriteVocabIds: Array.isArray(parsed.favoriteVocabIds)
+          ? parsed.favoriteVocabIds.filter((id): id is string => typeof id === 'string')
+          : [],
+        vocabNotes:
+          parsed.vocabNotes &&
+          typeof parsed.vocabNotes === 'object' &&
+          !Array.isArray(parsed.vocabNotes)
+            ? Object.fromEntries(
+                Object.entries(parsed.vocabNotes).filter(
+                  ([k, v]) => typeof k === 'string' && typeof v === 'string' && v.trim().length > 0
+                )
+              )
+            : {},
         // Always start on the clear Home Dashboard so the learner chooses their activity
         screen: 'dashboard',
       };
@@ -401,6 +439,7 @@ interface FeedbackState {
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadInitialState());
+  const showHanzi = state.showHanzi !== false;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isResolved, setIsResolved] = useState(false);
   const [isSpeaking2x, setIsSpeaking2x] = useState(false);
@@ -445,6 +484,12 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [grammarModalOpen, setGrammarModalOpen] = useState(false);
+  const [dictionaryOpen, setDictionaryOpen] = useState(false);
+  const [dictionaryInitialFilter, setDictionaryInitialFilter] = useState<
+    'all' | 'hsk1' | 'hsk2' | 'favorites' | 'notes'
+  >('all');
+  const [vocabNoteEditingId, setVocabNoteEditingId] = useState<string | null>(null);
+  const [vocabNoteDraft, setVocabNoteDraft] = useState('');
   const [flashWritingTarget, setFlashWritingTarget] = useState<WritingTargetItem | null>(null);
   const [lessonsInitialView, setLessonsInitialView] = useState<'map' | 'lesson'>('map');
   const [paywallOpen, setPaywallOpen] = useState(false);
@@ -808,7 +853,12 @@ export default function App() {
   }, []);
 
   const resolveTokenPinyin = useCallback(
-    (tok: string): string => getTokenPinyin(tok) || vocabPinyinMap.get(tok) || '',
+    (tok: string): string => {
+      const direct = getTokenPinyin(tok) || vocabPinyinMap.get(tok);
+      if (direct) return direct;
+      if (!/[\u4e00-\u9fff]/.test(tok)) return '';
+      return hanziToPinyin(tok);
+    },
     [vocabPinyinMap]
   );
 
@@ -870,6 +920,10 @@ export default function App() {
       state.mode === 'radicals' ||
       state.mode === 'tone_trainer' ||
       state.mode === 'hskk' ||
+      state.mode === 'hands_free' ||
+      state.mode === 'roleplay' ||
+      state.mode === 'practical_drills' ||
+      state.mode === 'hsk3_readiness' ||
       state.mode === 'dictation' ||
       state.mode === 'traps' ||
       state.mode === 'writing'
@@ -2025,7 +2079,7 @@ export default function App() {
       setFeedback({
         isOk: ok,
         title: ok ? 'Risposta corretta!' : `Risposta esatta: ${currentItem.meaning}`,
-        subtitle: `${currentItem.hanzi} (${currentItem.pinyin}) = ${currentItem.meaning}`,
+        subtitle: `${currentItem.pinyin}${showHanzi ? ` · ${currentItem.hanzi}` : ''} = ${currentItem.meaning}`,
         zh: currentItem.exampleHanzi,
         py: currentItem.examplePinyin,
         it: currentItem.exampleIt,
@@ -2039,6 +2093,7 @@ export default function App() {
     [
       isResolved,
       currentItem,
+      showHanzi,
       state.autoAudio,
       state.audioSpeed,
       state.level,
@@ -2143,8 +2198,8 @@ export default function App() {
         ? sbDiff.summaryEn
         : sbDiff.summaryIt,
       subtitle: isCorrect
-        ? `Hai costruito: ${fullTargetZh}`
-        : `La frase corretta è: ${fullTargetZh}`,
+        ? `Hai costruito: ${currentItem.sentencePinyin}${showHanzi ? ` · ${fullTargetZh}` : ''}`
+        : `La frase corretta è: ${currentItem.sentencePinyin}${showHanzi ? ` · ${fullTargetZh}` : ''}`,
       zh: fullTargetZh,
       py: currentItem.sentencePinyin,
       it: currentItem.sentenceIt,
@@ -2158,6 +2213,7 @@ export default function App() {
     isResolved,
     currentItem,
     sbAnswerTiles,
+    showHanzi,
     state.autoAudio,
     state.audioSpeed,
     state.level,
@@ -2172,7 +2228,7 @@ export default function App() {
     setFlashRevealed(true);
     setFeedback({
       isOk: true,
-      title: `${currentItem.hanzi} — ${currentItem.pinyin}`,
+      title: showHanzi ? `${currentItem.pinyin} · ${currentItem.hanzi}` : currentItem.pinyin,
       subtitle: 'Valuta se la conoscevi per aggiornare i progressi.',
       zh: currentItem.exampleHanzi,
       py: currentItem.examplePinyin,
@@ -2182,7 +2238,7 @@ export default function App() {
     if (state.autoAudio) {
       speakSingleText(currentItem.hanzi, 0.94 * state.audioSpeed);
     }
-  }, [currentItem, state.autoAudio, state.audioSpeed]);
+  }, [currentItem, showHanzi, state.autoAudio, state.audioSpeed]);
 
   const goNext = useCallback(() => {
     if (currentPool.length === 0) return;
@@ -2337,6 +2393,11 @@ export default function App() {
       toneDrillStats: state.toneDrillStats || {},
       masteredRadicalIds: state.masteredRadicalIds || [],
       hskkHistory: state.hskkHistory || [],
+      completedRolePlayIds: state.completedRolePlayIds || [],
+      practicalDrillStats: state.practicalDrillStats || {},
+      favoriteVocabIds: state.favoriteVocabIds || [],
+      vocabNotes: state.vocabNotes || {},
+      showHanzi: state.showHanzi !== false,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -2491,6 +2552,32 @@ export default function App() {
         hskkHistory: Array.isArray(parsed.hskkHistory)
           ? (parsed.hskkHistory as HskkAttemptEntry[]).slice(-20)
           : prev.hskkHistory,
+        completedRolePlayIds: isStrArr(parsed.completedRolePlayIds)
+          ? parsed.completedRolePlayIds
+          : prev.completedRolePlayIds,
+        practicalDrillStats:
+          parsed.practicalDrillStats &&
+          typeof parsed.practicalDrillStats === 'object' &&
+          !Array.isArray(parsed.practicalDrillStats)
+            ? (parsed.practicalDrillStats as AppState['practicalDrillStats'])
+            : prev.practicalDrillStats,
+        favoriteVocabIds: isStrArr(parsed.favoriteVocabIds)
+          ? parsed.favoriteVocabIds
+          : prev.favoriteVocabIds,
+        vocabNotes:
+          parsed.vocabNotes &&
+          typeof parsed.vocabNotes === 'object' &&
+          !Array.isArray(parsed.vocabNotes)
+            ? Object.fromEntries(
+                Object.entries(parsed.vocabNotes as Record<string, unknown>)
+                  .filter(
+                    ([k, v]) =>
+                      k.length <= 40 && typeof v === 'string' && v.trim().length > 0
+                  )
+                  .map(([k, v]) => [k, (v as string).trim().slice(0, 500)])
+              )
+            : prev.vocabNotes,
+        showHanzi: typeof parsed.showHanzi === 'boolean' ? parsed.showHanzi : prev.showHanzi,
         dailyChallenge:
           dc && typeof dc.dailyStreak === 'number' && typeof dc.totalCompleted === 'number'
             ? {
@@ -2577,6 +2664,74 @@ export default function App() {
     }));
   }, []);
 
+  const openDictionary = useCallback(
+    (initialFilter: 'all' | 'hsk1' | 'hsk2' | 'favorites' | 'notes' = 'all') => {
+      setDictionaryInitialFilter(initialFilter);
+      setDictionaryOpen(true);
+    },
+    []
+  );
+
+  const handleToggleFavoriteVocab = useCallback((vocabId: string) => {
+    setState((prev) => {
+      const current = prev.favoriteVocabIds || [];
+      const exists = current.includes(vocabId);
+      return {
+        ...prev,
+        favoriteVocabIds: exists
+          ? current.filter((id) => id !== vocabId)
+          : [...current, vocabId],
+      };
+    });
+  }, []);
+
+  const handleSaveVocabNote = useCallback((vocabId: string, note: string) => {
+    const trimmed = note.trim().slice(0, 500);
+    setState((prev) => {
+      const next = { ...(prev.vocabNotes || {}) };
+      if (!trimmed) {
+        delete next[vocabId];
+      } else {
+        next[vocabId] = trimmed;
+      }
+      return {
+        ...prev,
+        vocabNotes: next,
+      };
+    });
+  }, []);
+
+  const handleCompleteRolePlay = useCallback((scenarioId: string) => {
+    setState((prev) => {
+      const existing = prev.completedRolePlayIds || [];
+      if (existing.includes(scenarioId)) return prev;
+      return {
+        ...prev,
+        completedRolePlayIds: [...existing, scenarioId],
+      };
+    });
+  }, []);
+
+  const handleRecordPracticalResult = useCallback(
+    (category: PracticalDrillCategory, isCorrect: boolean) => {
+      setState((prev) => {
+        const curMap = prev.practicalDrillStats || {};
+        const cur = curMap[category] || { correct: 0, total: 0 };
+        return {
+          ...prev,
+          practicalDrillStats: {
+            ...curMap,
+            [category]: {
+              correct: cur.correct + (isCorrect ? 1 : 0),
+              total: cur.total + 1,
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
   const handleResetScope = useCallback(
     (scope: 'srs' | 'exams' | 'all') => {
       setCurrentIndex(0);
@@ -2607,6 +2762,10 @@ export default function App() {
           toneDrillStats: {},
           masteredRadicalIds: [],
           hskkHistory: [],
+          completedRolePlayIds: [],
+          practicalDrillStats: {},
+          favoriteVocabIds: [],
+          vocabNotes: {},
         }));
       }
     },
@@ -2623,10 +2782,16 @@ export default function App() {
         state.mode === 'radicals' ||
         state.mode === 'tone_trainer' ||
         state.mode === 'hskk' ||
+        state.mode === 'hands_free' ||
+        state.mode === 'roleplay' ||
+        state.mode === 'practical_drills' ||
+        state.mode === 'hsk3_readiness' ||
         state.mode === 'dictation' ||
         state.mode === 'traps' ||
         state.mode === 'writing' ||
         Boolean(flashWritingTarget) ||
+        Boolean(vocabNoteEditingId) ||
+        dictionaryOpen ||
         reportModalOpen ||
         grammarModalOpen ||
         paywallOpen ||
@@ -2716,7 +2881,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     state.screen,
+    state.mode,
     state.audioSpeed,
+    flashWritingTarget,
+    vocabNoteEditingId,
+    dictionaryOpen,
     reportModalOpen,
     grammarModalOpen,
     paywallOpen,
@@ -2803,6 +2972,34 @@ export default function App() {
     levelSpec.passScore,
     state.examAnswers,
   ]);
+
+  const allVocab = useMemo(() => [...RAW_VOCAB, ...HSK2_VOCAB], []);
+
+  const crossLevelBestScores = useMemo(() => {
+    const computeBestForLevel = (lvl: HskLevel): number => {
+      const bank = getExamBankByLevel(lvl);
+      const spec = getLevelExamSpec(lvl);
+      let best = 0;
+      for (const tr of EXAM_TRACKS) {
+        const qs = bank.filter((q) => q.exam === tr.key);
+        const answered = qs.filter((q) => Boolean(state.examAnswers[q.id]));
+        if (answered.length === 0) continue;
+        const lOk = qs.filter((q) => q.section === 'listen' && state.examAnswers[q.id]?.isCorrect).length;
+        const rOk = qs.filter((q) => q.section === 'read' && state.examAnswers[q.id]?.isCorrect).length;
+        const wOk = qs.filter((q) => q.section === 'write' && state.examAnswers[q.id]?.isCorrect).length;
+        const lPts = Math.round((lOk / Math.max(1, spec.listenCount)) * 100);
+        const rPts = Math.round((rOk / Math.max(1, spec.readCount)) * 100);
+        const wPts = spec.writeCount > 0 ? Math.round((wOk / spec.writeCount) * 100) : 0;
+        const pts = lPts + rPts + wPts;
+        if (pts > best) best = pts;
+      }
+      return best;
+    };
+    return {
+      hsk1BestScore: computeBestForLevel('hsk1'),
+      hsk2BestScore: computeBestForLevel('hsk2'),
+    };
+  }, [state.examAnswers]);
 
   // Active-level errors & Exam Readiness %
   const levelErrorIds = useMemo(() => {
@@ -3112,6 +3309,16 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={() => openDictionary('all')}
+                className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                title={lang === 'en' ? 'Offline dictionary' : 'Dizionario offline HSK 1–2'}
+                aria-label={lang === 'en' ? 'Offline dictionary' : 'Dizionario offline HSK 1–2'}
+              >
+                <Search size={15} strokeWidth={1.6} />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setSettingsOpen(true)}
                 className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
                 title={ui.settings}
@@ -3221,6 +3428,17 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={() => openDictionary('all')}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[13px] font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] cursor-pointer transition"
+                title={lang === 'en' ? 'Offline dictionary (500 words)' : 'Dizionario offline HSK 1–2 (500 parole)'}
+                aria-label={lang === 'en' ? 'Offline dictionary' : 'Dizionario offline HSK 1–2'}
+              >
+                <Search size={14} strokeWidth={1.6} />
+                <span>{lang === 'en' ? 'Dictionary' : 'Dizionario'}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setSettingsOpen(true)}
                 className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--border-strong)] cursor-pointer"
                 title={ui.settings}
@@ -3241,6 +3459,7 @@ export default function App() {
             lang={lang}
             isMobileView={isMobileView}
             toneColors={state.toneColors}
+            showHanzi={showHanzi}
             readinessPct={readinessStats.readinessPct}
             learnedVocab={readinessStats.vocabMasteredCount}
             vocabTotal={readinessStats.vocabTotal}
@@ -3254,6 +3473,9 @@ export default function App() {
             completedLessonIds={state.completedLessonIds}
             completedStoryIds={state.completedStoryIds || []}
             masteredRadicalIds={state.masteredRadicalIds || []}
+            completedRolePlayIds={state.completedRolePlayIds || []}
+            favoriteVocabCount={(state.favoriteVocabIds || []).length}
+            vocabNotesCount={Object.keys(state.vocabNotes || {}).length}
             hskkHistory={state.hskkHistory || []}
             activeTrack={state.examTrack}
             trackSummaries={hubTrackSummaries}
@@ -3271,6 +3493,11 @@ export default function App() {
             }
             onOpenPlacement={() => setPlacementModalOpen(true)}
             onOpenGrammar={() => setGrammarModalOpen(true)}
+            onOpenDictionary={(filter) => openDictionary(filter || 'all')}
+            onOpenHandsFree={() => launchActivity('hands_free')}
+            onOpenRolePlay={() => launchActivity('roleplay')}
+            onOpenPracticalDrills={() => launchActivity('practical_drills')}
+            onOpenHsk3Readiness={() => launchActivity('hsk3_readiness')}
             onOpenExamReport={(track) => {
               if (track) {
                 setState((prev) => ({ ...prev, examTrack: track }));
@@ -3308,8 +3535,9 @@ export default function App() {
             lang={lang}
             audioSpeed={state.audioSpeed}
             showPinyin={state.showPinyin}
+            showHanzi={showHanzi}
             toneColors={state.toneColors}
-            allVocab={[...RAW_VOCAB, ...HSK2_VOCAB]}
+            allVocab={allVocab}
             srsCards={state.srsCards}
             completedStoryIds={state.completedStoryIds || []}
             storyQuizBest={state.storyQuizBest || {}}
@@ -3332,6 +3560,7 @@ export default function App() {
             lang={lang}
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
+            showHanzi={showHanzi}
             toneDrillStats={state.toneDrillStats || {}}
             onRecordResult={handleRecordToneResult}
             onBack={openDashboard}
@@ -3341,8 +3570,66 @@ export default function App() {
             lang={lang}
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
+            showHanzi={showHanzi}
             hskkHistory={state.hskkHistory || []}
             onSaveAttempt={handleSaveHskkAttempt}
+            onBack={openDashboard}
+          />
+        ) : state.mode === 'hands_free' ? (
+          <AudioHandsFreeView
+            level={state.level}
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            showHanzi={showHanzi}
+            levelVocab={activeVocab}
+            allVocab={allVocab}
+            srsCards={state.srsCards}
+            favoriteVocabIds={state.favoriteVocabIds || []}
+            vocabNotes={state.vocabNotes || {}}
+            onToggleFavorite={handleToggleFavoriteVocab}
+            onBack={openDashboard}
+          />
+        ) : state.mode === 'roleplay' ? (
+          <RolePlayView
+            level={state.level}
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            showHanzi={showHanzi}
+            completedRolePlayIds={state.completedRolePlayIds || []}
+            onCompleteScenario={handleCompleteRolePlay}
+            onBack={openDashboard}
+          />
+        ) : state.mode === 'practical_drills' ? (
+          <PracticalDrillsView
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            showHanzi={showHanzi}
+            stats={state.practicalDrillStats || {}}
+            onRecordResult={handleRecordPracticalResult}
+            onBack={openDashboard}
+          />
+        ) : state.mode === 'hsk3_readiness' ? (
+          <Hsk3ReadinessView
+            lang={lang}
+            state={state}
+            allVocab={allVocab}
+            diagnosticReport={dashboardDiagnosticReport}
+            focusedReviewCount={dashboardFocusedReviewCount}
+            hsk1BestScore={crossLevelBestScores.hsk1BestScore}
+            hsk2BestScore={crossLevelBestScores.hsk2BestScore}
+            onLaunchFocusedReview={() => launchFocusedReview()}
+            onOpenFlashcards={() => launchActivity('flash')}
+            onOpenToneTrainer={() => launchActivity('tone_trainer')}
+            onOpenPracticalDrills={() => launchActivity('practical_drills')}
+            onOpenLessonsHsk2={() => {
+              switchLevel('hsk2');
+              openLessonsSection('map');
+            }}
+            onOpenHskk={() => launchActivity('hskk')}
+            onOpenRolePlay={() => launchActivity('roleplay')}
             onBack={openDashboard}
           />
         ) : state.mode === 'lessons' ? (
@@ -3351,6 +3638,7 @@ export default function App() {
             lang={lang}
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
+            showHanzi={showHanzi}
             isMobileView={isMobileView}
             completedLessonIds={state.completedLessonIds}
             activeLessonId={state.activeLessonId}
@@ -3372,6 +3660,7 @@ export default function App() {
             lang={lang}
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
+            showHanzi={showHanzi}
             isMobileView={isMobileView}
             connectedEmail={cloudUser?.email ?? null}
             onBackToDashboard={openDashboard}
@@ -3388,6 +3677,7 @@ export default function App() {
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
             showPinyin={state.showPinyin}
+            showHanzi={showHanzi}
             focusTitle={focusedReviewTitle}
             onRecordEvent={handleRecordDiagnosticEvent}
             onBackDashboard={openDashboard}
@@ -3399,6 +3689,7 @@ export default function App() {
             lang={lang}
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
+            showHanzi={showHanzi}
             isMobileView={isMobileView}
             connectedEmail={cloudUser?.email ?? null}
             onBackToDashboard={openDashboard}
@@ -3538,6 +3829,18 @@ export default function App() {
                     style={{ padding: '4px 9px', fontSize: '0.75rem' }}
                   >
                     <span>Pinyin: {state.showPinyin ? 'ON' : 'OFF'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setState((prev) => ({ ...prev, showHanzi: !(prev.showHanzi !== false) }))
+                    }
+                    className={`toggle-btn ${showHanzi ? 'active-teal' : ''}`}
+                    style={{ padding: '4px 9px', fontSize: '0.75rem' }}
+                  >
+                    <span>
+                      {lang === 'en' ? 'Hanzi' : 'Caratteri'}: {showHanzi ? 'ON' : 'OFF'}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -4448,6 +4751,7 @@ export default function App() {
                           cat.key === 'all'
                             ? activeVocab.length
                             : activeVocab.filter((v) => v.category === cat.key).length;
+                        if (cat.key !== 'all' && count === 0) return null;
                         return (
                           <button
                             key={cat.key}
@@ -4584,6 +4888,7 @@ export default function App() {
                     autoAudio={state.autoAudio}
                     blindMode={state.blindMode}
                     showPinyin={state.showPinyin}
+                    showHanzi={showHanzi}
                     toneColors={state.toneColors}
                     dailyStreak={state.dailyChallenge.dailyStreak}
                     lang={lang}
@@ -4783,6 +5088,7 @@ export default function App() {
                       item={currentItem}
                       toneColors={state.toneColors}
                       showPinyin={state.showPinyin}
+                      showHanzi={showHanzi}
                       onSuccess={() => updateProgressStats(currentItem.id, true, 'quiz')}
                     />
                   )}
@@ -4911,13 +5217,18 @@ export default function App() {
                                 </div>
                               ) : (
                                 <div>
-                                  <div className="script-zh">{currentItem.scriptZh}</div>
-                                  <div className="script-py">
+                                  <div className="script-py-main">
                                     <PinyinText
-                                      text={currentItem.scriptPinyin || ''}
+                                      text={
+                                        currentItem.scriptPinyin ||
+                                        hanziToPinyin(currentItem.scriptZh || '')
+                                      }
                                       toneColors={state.toneColors}
                                     />
                                   </div>
+                                  {showHanzi && currentItem.scriptZh && (
+                                    <div className="script-zh-sub">{currentItem.scriptZh}</div>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -5027,24 +5338,48 @@ export default function App() {
                           </div>
                         ) : (
                           <div className="reading-passage-box">
-                            <div className="hanzi-reading-main">{currentItem.passageZh}</div>
-                            {pinyinVisible && (
-                              <div className="script-py" style={{ marginTop: '6px' }}>
+                            {(pinyinVisible || !showHanzi) && (
+                              <div className="pinyin-reading-main">
                                 <PinyinText
-                                  text={currentItem.passagePy || ''}
+                                  text={
+                                    currentItem.passagePy ||
+                                    hanziToPinyin(currentItem.passageZh || '')
+                                  }
                                   toneColors={state.toneColors}
                                 />
                               </div>
                             )}
-                            {currentItem.questionZh && (
+                            {showHanzi && currentItem.passageZh && (
+                              <div
+                                className={
+                                  pinyinVisible ? 'hanzi-reading-sub' : 'hanzi-reading-main'
+                                }
+                              >
+                                {currentItem.passageZh}
+                              </div>
+                            )}
+                            {(currentItem.questionPy || currentItem.questionZh) && (
                               <div className="reading-question-line">
-                                <div>{currentItem.questionZh}</div>
-                                {pinyinVisible && currentItem.questionPy && (
-                                  <div className="text-xs font-bold text-[var(--slate-teal-dark)] mt-1">
+                                {(pinyinVisible || !showHanzi) && (
+                                  <div className="text-sm sm:text-base font-bold text-[var(--ink)]">
                                     <PinyinText
-                                      text={currentItem.questionPy}
+                                      text={
+                                        currentItem.questionPy ||
+                                        hanziToPinyin(currentItem.questionZh || '')
+                                      }
                                       toneColors={state.toneColors}
                                     />
+                                  </div>
+                                )}
+                                {showHanzi && currentItem.questionZh && (
+                                  <div
+                                    className={
+                                      pinyinVisible
+                                        ? 'hanzi-text text-xs font-medium text-[var(--muted)] mt-1'
+                                        : 'hanzi-text'
+                                    }
+                                  >
+                                    {currentItem.questionZh}
                                   </div>
                                 )}
                               </div>
@@ -5213,7 +5548,11 @@ export default function App() {
                                         </span>
                                         {isResolved && (
                                           <>
-                                            {opt.zh && <span className="opt-zh text-sm">{opt.zh}</span>}
+                                            {showHanzi && opt.zh && (
+                                              <span className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                                                {opt.zh}
+                                              </span>
+                                            )}
                                             <span className="opt-it">{opt.it}</span>
                                           </>
                                         )}
@@ -5308,23 +5647,31 @@ export default function App() {
                               <Headphones size={26} strokeWidth={1.6} />
                             </div>
                             <div className="text-[14px] font-semibold text-[var(--ink)]">
-                              Carattere nascosto (Modalità Solo Ascolto)
+                              {lang === 'en'
+                                ? 'Word hidden (Audio-Only Mode)'
+                                : 'Parola nascosta (Modalità Solo Ascolto)'}
                             </div>
                             <p className="mt-1 text-[13px] text-[var(--muted)]">
-                              Ascolta la pronuncia, richiama il significato e poi svela la carta.
+                              {lang === 'en'
+                                ? 'Listen to the pronunciation, recall the meaning, then reveal the card.'
+                                : 'Ascolta la pronuncia, richiama il significato e poi svela la carta.'}
                             </p>
                           </div>
                         ) : (
                           <>
-                            <div className="hanzi-hero">{currentItem.hanzi}</div>
-                            <div className={`pinyin-bar ${pinyinVisible ? '' : 'hidden-py'}`}>
-                              <span className="py-main">
+                            {(pinyinVisible || !showHanzi) && (
+                              <div className="pinyin-hero">
                                 <PinyinText
                                   text={currentItem.pinyin}
                                   toneColors={state.toneColors}
                                 />
-                              </span>
-                            </div>
+                              </div>
+                            )}
+                            {showHanzi && (
+                              <div className={pinyinVisible ? 'hanzi-sub-hero' : 'hanzi-hero'}>
+                                {currentItem.hanzi}
+                              </div>
+                            )}
                           </>
                         )}
 
@@ -5364,6 +5711,62 @@ export default function App() {
                           )}
                           <button
                             type="button"
+                            onClick={() => handleToggleFavoriteVocab(currentItem.id)}
+                            className={`inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                              (state.favoriteVocabIds || []).includes(currentItem.id)
+                                ? 'border-[#C98A1A] bg-[#FBF4E4] text-[#8A5A0A]'
+                                : 'border-[var(--border)] bg-[var(--card-white)] text-[var(--muted)] hover:text-[var(--ink)]'
+                            }`}
+                            title={lang === 'en' ? 'Toggle favorite' : 'Salva nei preferiti'}
+                          >
+                            <Star
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.6}
+                              fill={
+                                (state.favoriteVocabIds || []).includes(currentItem.id)
+                                  ? 'currentColor'
+                                  : 'none'
+                              }
+                            />
+                            <span>
+                              {(state.favoriteVocabIds || []).includes(currentItem.id)
+                                ? lang === 'en'
+                                  ? 'Starred'
+                                  : 'Preferito'
+                                : lang === 'en'
+                                ? 'Star'
+                                : 'Salva'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (vocabNoteEditingId === currentItem.id) {
+                                setVocabNoteEditingId(null);
+                              } else {
+                                setVocabNoteDraft(state.vocabNotes?.[currentItem.id] || '');
+                                setVocabNoteEditingId(currentItem.id);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-[4px] border px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                              state.vocabNotes?.[currentItem.id]
+                                ? 'border-[var(--ink)] bg-[var(--bg-sand)] text-[var(--ink)]'
+                                : 'border-[var(--border)] bg-[var(--card-white)] text-[var(--muted)] hover:text-[var(--ink)]'
+                            }`}
+                          >
+                            <StickyNote className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            <span>
+                              {state.vocabNotes?.[currentItem.id]
+                                ? lang === 'en'
+                                  ? 'My note'
+                                  : 'Mia nota'
+                                : lang === 'en'
+                                ? 'Add note'
+                                : 'Nota'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={toggleAutoAudio}
                             className={`toggle-btn ${state.autoAudio ? 'active-green' : ''}`}
                             style={{ padding: '8px 12px' }}
@@ -5376,6 +5779,56 @@ export default function App() {
                             <span>{state.autoAudio ? 'Audio Auto: ON' : 'Audio Auto: OFF'}</span>
                           </button>
                         </div>
+
+                        {vocabNoteEditingId === currentItem.id ? (
+                          <div className="mx-auto mt-3 max-w-lg rounded border border-[var(--border-strong)] bg-[var(--paper)] p-3 text-left">
+                            <label className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--muted)] mb-1.5">
+                              {lang === 'en'
+                                ? 'Personal mnemonic note'
+                                : 'Nota mnemotecnica personale'}
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={vocabNoteDraft}
+                              onChange={(e) => setVocabNoteDraft(e.target.value)}
+                              placeholder={
+                                lang === 'en'
+                                  ? 'Write a personal memory hook or example...'
+                                  : 'Scrivi un trucco per ricordare questa parola...'
+                              }
+                              className="w-full rounded border border-[var(--border)] bg-[var(--card-white)] px-2.5 py-2 text-[13px] text-[var(--ink)] focus:outline-none focus:border-[var(--ink)]"
+                            />
+                            <div className="mt-2 flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setVocabNoteEditingId(null)}
+                                className="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--card-white)] text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                              >
+                                {lang === 'en' ? 'Cancel' : 'Annulla'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleSaveVocabNote(currentItem.id, vocabNoteDraft);
+                                  setVocabNoteEditingId(null);
+                                }}
+                                className="px-3 py-1.5 rounded bg-[var(--ink)] text-xs font-semibold text-[var(--paper)] hover:opacity-90 cursor-pointer"
+                              >
+                                {lang === 'en' ? 'Save note' : 'Salva nota'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          state.vocabNotes?.[currentItem.id] &&
+                          (effectiveMode === 'quiz' || flashRevealed) && (
+                            <div className="mx-auto mt-3 max-w-lg rounded border border-[var(--border)] bg-[#FBF8F1] px-3 py-2 text-left text-[13px] text-[var(--ink-soft)]">
+                              <span className="font-semibold text-[var(--ink)]">
+                                {lang === 'en' ? 'Note: ' : 'Nota: '}
+                              </span>
+                              {state.vocabNotes[currentItem.id]}
+                            </div>
+                          )
+                        )}
                       </div>
                     )}
 
@@ -5421,8 +5874,9 @@ export default function App() {
                         </div>
                         <div className="sb-prompt-it">{currentItem.sentenceIt}</div>
                         <div className="sb-grammar-hint">
-                          Parola chiave: {currentItem.pinyin} ({currentItem.hanzi}) —{' '}
-                          {currentItem.meaning} • Ordine: Soggetto + Tempo + Luogo + Verbo + Oggetto
+                          Parola chiave: {currentItem.pinyin}
+                          {showHanzi ? ` (${currentItem.hanzi})` : ''} — {currentItem.meaning} •
+                          Ordine: Soggetto + Tempo + Luogo + Verbo + Oggetto
                         </div>
                       </div>
 
@@ -5464,10 +5918,19 @@ export default function App() {
                                 }}
                                 className="word-tile in-answer"
                               >
-                                <span className="tile-hanzi">{tile.text}</span>
-                                {pinyinVisible && (
-                                  <span className="tile-py">
-                                    <PinyinText text={tile.py} toneColors={state.toneColors} />
+                                {(pinyinVisible || !showHanzi) && (
+                                  <span className="tile-py-main">
+                                    <PinyinText
+                                      text={tile.py || hanziToPinyin(tile.text)}
+                                      toneColors={state.toneColors}
+                                    />
+                                  </span>
+                                )}
+                                {showHanzi && (
+                                  <span
+                                    className={pinyinVisible ? 'tile-hanzi-sub' : 'tile-hanzi'}
+                                  >
+                                    {tile.text}
                                   </span>
                                 )}
                               </button>
@@ -5499,10 +5962,19 @@ export default function App() {
                               }}
                               className={`word-tile ${tile.used ? 'used-ghost' : ''}`}
                             >
-                              <span className="tile-hanzi">{tile.text}</span>
-                              {pinyinVisible && (
-                                <span className="tile-py">
-                                  <PinyinText text={tile.py} toneColors={state.toneColors} />
+                              {(pinyinVisible || !showHanzi) && (
+                                <span className="tile-py-main">
+                                  <PinyinText
+                                    text={tile.py || hanziToPinyin(tile.text)}
+                                    toneColors={state.toneColors}
+                                  />
+                                </span>
+                              )}
+                              {showHanzi && (
+                                <span
+                                  className={pinyinVisible ? 'tile-hanzi-sub' : 'tile-hanzi'}
+                                >
+                                  {tile.text}
                                 </span>
                               )}
                             </button>
@@ -5682,15 +6154,27 @@ export default function App() {
 
                       <div className="example-card">
                         <div className="example-label">Trascrizione e Traduzione</div>
-                        <div className="example-zh">{feedback.zh}</div>
-                        <div className="example-py">
-                          <PinyinText text={feedback.py} toneColors={state.toneColors} />
+                        <div className="example-py-main">
+                          <PinyinText
+                            text={feedback.py || hanziToPinyin(feedback.zh)}
+                            toneColors={state.toneColors}
+                          />
                         </div>
+                        {showHanzi && feedback.zh && (
+                          <div className="example-zh-sub">{feedback.zh}</div>
+                        )}
                         <div className="example-it">{feedback.it}</div>
                       </div>
 
                       {feedback.note && (
-                        <div className="trap-note">Nota didattica: {feedback.note}</div>
+                        <div className="trap-note">
+                          Nota didattica:{' '}
+                          <PinyinProse
+                            text={feedback.note}
+                            toneColors={state.toneColors}
+                            showHanzi={showHanzi}
+                          />
+                        </div>
                       )}
                     </div>
                   )}
@@ -5881,9 +6365,9 @@ export default function App() {
                               }`
                             : `Q${item.num} (${
                                 item.section === 'listen' ? ui.listeningLabel : ui.readingLabel
-                              }) — ${correctOpt?.zh ? correctOpt.zh + ' ' : ''}${
-                                correctOpt?.it || ''
-                              }`
+                              }) — ${correctOpt?.py ? correctOpt.py + ' ' : ''}${
+                                showHanzi && correctOpt?.zh ? `(${correctOpt.zh}) ` : ''
+                              }${correctOpt?.it || ''}`
                           : item.meaning;
 
                         return (
@@ -5919,15 +6403,20 @@ export default function App() {
                                 onClick={() => setCurrentIndex(idx)}
                               >
                                 <div className="flex flex-wrap items-baseline gap-2">
-                                  <span
-                                    className="hanzi-text font-bold"
-                                    style={{ fontSize: '1.05rem' }}
-                                  >
-                                    {titleZh}
-                                  </span>
-                                  {titlePy && (
-                                    <span className="text-xs font-extrabold text-[var(--hsk-red)]">
-                                      <PinyinText text={titlePy} toneColors={state.toneColors} />
+                                  {titlePy ? (
+                                    <>
+                                      <span className="text-sm font-bold text-[var(--ink)]">
+                                        <PinyinText text={titlePy} toneColors={state.toneColors} />
+                                      </span>
+                                      {showHanzi && titleZh && (
+                                        <span className="hanzi-text text-xs text-[var(--muted)]">
+                                          {titleZh}
+                                        </span>
+                                      )}
+                                    </>
+                                  ) : (
+                                    <span className="text-sm font-semibold text-[var(--ink)]">
+                                      {titleZh}
                                     </span>
                                   )}
                                 </div>
@@ -6061,6 +6550,7 @@ export default function App() {
         audioSpeed={state.audioSpeed}
         onClose={() => setGrammarModalOpen(false)}
         toneColors={state.toneColors}
+        showHanzi={showHanzi}
       />
 
       {/* 2-MINUTE PLACEMENT CHECK MODAL (HSK 1 vs HSK 2) */}
@@ -6105,11 +6595,37 @@ export default function App() {
         />
       )}
 
+      {/* OFFLINE HSK 1-2 DICTIONARY, FAVORITES & PERSONAL NOTES MODAL */}
+      <DictionaryModal
+        open={dictionaryOpen}
+        lang={lang}
+        audioSpeed={state.audioSpeed}
+        toneColors={state.toneColors}
+        showHanzi={showHanzi}
+        allVocab={allVocab}
+        srsCards={state.srsCards}
+        favoriteVocabIds={state.favoriteVocabIds || []}
+        vocabNotes={state.vocabNotes || {}}
+        initialFilter={dictionaryInitialFilter}
+        onClose={() => setDictionaryOpen(false)}
+        onToggleFavorite={handleToggleFavoriteVocab}
+        onSaveNote={handleSaveVocabNote}
+        onAddVocabToSrs={handleAddVocabToSrs}
+        onOpenWritingModal={(target) => {
+          setDictionaryOpen(false);
+          setFlashWritingTarget(target);
+        }}
+      />
+
       {/* SETTINGS, PLAN, OPTIONAL CLOUD SYNC & ADMIN WAITLIST MODAL */}
       <SettingsModal
         open={settingsOpen}
         lang={lang}
         onChangeLanguage={setLanguage}
+        showHanzi={showHanzi}
+        onChangeShowHanzi={(nextShow) =>
+          setState((prev) => ({ ...prev, showHanzi: nextShow }))
+        }
         onClose={() => setSettingsOpen(false)}
         subscription={{
           ...state.subscription,

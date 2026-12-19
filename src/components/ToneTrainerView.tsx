@@ -26,6 +26,7 @@ interface ToneTrainerViewProps {
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   toneColors: boolean;
+  showHanzi?: boolean;
   toneDrillStats: Partial<Record<ToneDrillCategory, ToneDrillStat>>;
   onRecordResult: (category: ToneDrillCategory, isCorrect: boolean) => void;
   onBack: () => void;
@@ -113,6 +114,7 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
   lang,
   audioSpeed,
   toneColors,
+  showHanzi = true,
   toneDrillStats,
   onRecordResult,
   onBack,
@@ -237,7 +239,7 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 overflow-x-hidden">
       {/* Top navigation bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
         <button
@@ -290,7 +292,7 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
         </div>
 
         <div
-          className="inline-flex flex-wrap rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] p-1 gap-1"
+          className="flex flex-wrap sm:inline-flex rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] p-1 gap-1 max-w-full"
           role="tablist"
         >
           {(
@@ -419,9 +421,11 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                         <span className="text-[20px] font-bold text-[var(--ink)] mr-2">
                           <PinyinText text={currentSingle.py} toneColors={toneColors} />
                         </span>
-                        <span className="font-chinese text-[15px] font-medium text-[var(--muted)] mr-2">
-                          ({currentSingle.zh})
-                        </span>
+                        {showHanzi && (
+                          <span className="font-chinese text-[15px] font-medium text-[var(--muted)] mr-2">
+                            ({currentSingle.zh})
+                          </span>
+                        )}
                         <span className="text-[13px] text-[var(--muted)]">
                           — {isEn ? currentSingle.en : currentSingle.it}
                         </span>
@@ -463,9 +467,11 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                             </span>
                             <Volume2 className="h-3.5 w-3.5 text-[var(--muted)]" strokeWidth={1.6} />
                           </div>
-                          <div className="font-chinese text-[13px] font-medium text-[var(--muted)]">
-                            {v.zh}
-                          </div>
+                          {showHanzi && (
+                            <div className="font-chinese text-[13px] font-medium text-[var(--muted)]">
+                              {v.zh}
+                            </div>
+                          )}
                           <div className="text-[11px] text-[var(--muted)] truncate">
                             {isEn ? v.en : v.it}
                           </div>
@@ -568,9 +574,11 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                         <span className="text-[20px] font-bold text-[var(--ink)] mr-2">
                           <PinyinText text={currentPair.py} toneColors={toneColors} />
                         </span>
-                        <span className="font-chinese text-[15px] font-medium text-[var(--muted)] mr-2">
-                          ({currentPair.zh})
-                        </span>
+                        {showHanzi && (
+                          <span className="font-chinese text-[15px] font-medium text-[var(--muted)] mr-2">
+                            ({currentPair.zh})
+                          </span>
+                        )}
                         <span className="text-[13px] text-[var(--muted)]">
                           — {isEn ? currentPair.en : currentPair.it}
                         </span>
@@ -691,9 +699,11 @@ export const ToneTrainerView: React.FC<ToneTrainerViewProps> = ({
                         <span className="text-[26px] font-bold text-[var(--ink)]">
                           <PinyinText text={data.py} toneColors={toneColors} />
                         </span>
-                        <span className="font-chinese text-[16px] font-medium text-[var(--muted)]">
-                          ({data.zh})
-                        </span>
+                        {showHanzi && (
+                          <span className="font-chinese text-[16px] font-medium text-[var(--muted)]">
+                            ({data.zh})
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1 text-[13px] text-[var(--muted)]">
                         {isEn ? data.en : data.it}

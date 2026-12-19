@@ -35,6 +35,7 @@ import {
   detectTopicFromText,
 } from '../utils/diagnosticEngine';
 import { PinyinText } from '../utils/toneColor';
+import { PinyinProse, hanziToPinyin } from '../utils/pinyinProse';
 import { ExamImageChoiceGrid, type ExamImageChoiceItem } from './ExamSceneIllustration';
 
 interface FocusedReviewViewProps {
@@ -45,6 +46,7 @@ interface FocusedReviewViewProps {
   audioSpeed: AudioSpeed;
   toneColors: boolean;
   showPinyin: boolean;
+  showHanzi?: boolean;
   focusTitle: string;
   onRecordEvent?: (event: DiagnosticEvent) => void;
   onFinishZeroErrors?: (clearedCount: number, retriesCount: number) => void;
@@ -74,6 +76,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
   audioSpeed,
   toneColors,
   showPinyin,
+  showHanzi = true,
   focusTitle,
   onRecordEvent,
   onFinishZeroErrors,
@@ -626,8 +629,8 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                 <div className="text-xs text-[var(--muted)] mt-0.5">
                   {activeItem.kind === 'dictation_tiles' && activeItem.highlightWord
                     ? isEn
-                      ? `Watch carefully for 「${activeItem.highlightWord}」 during the 2 passes.`
-                      : `Fai attenzione alla parola 「${activeItem.highlightWord}」 durante le 2 passate.`
+                      ? `Watch carefully for "${hanziToPinyin(activeItem.highlightWord)}"${showHanzi ? ` (${activeItem.highlightWord})` : ''} during the 2 passes.`
+                      : `Fai attenzione alla parola "${hanziToPinyin(activeItem.highlightWord)}"${showHanzi ? ` (${activeItem.highlightWord})` : ''} durante le 2 passate.`
                     : isEn
                     ? 'Plays twice automatically (Male → Female).'
                     : 'Riproduce 2 volte in automatico (voce maschile → femminile).'}
@@ -687,7 +690,8 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                   {activeItem.vocab.sentenceIt}
                 </div>
                 <div className="mt-1 text-xs text-[var(--muted)]">
-                  {activeItem.vocab.pinyin} ({activeItem.vocab.hanzi}) — {activeItem.vocab.meaning}
+                  {activeItem.vocab.pinyin}
+                  {showHanzi ? ` (${activeItem.vocab.hanzi})` : ''} — {activeItem.vocab.meaning}
                 </div>
               </div>
             )}
@@ -720,13 +724,23 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                     }}
                     className="min-h-[46px] rounded-[4px] border border-[var(--slate-teal)] bg-white px-3 py-1.5 text-center cursor-pointer disabled:cursor-default"
                   >
-                    <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
-                    {(activeItem.kind === 'dictation_tiles' ? showTilePy : showPinyin || resolved) &&
-                      t.py && (
-                        <div className="text-[11px] font-bold text-[var(--hsk-red)]">
-                          <PinyinText text={t.py} toneColors={toneColors} />
-                        </div>
-                      )}
+                    {((activeItem.kind === 'dictation_tiles' ? showTilePy : showPinyin || resolved) ||
+                      !showHanzi) && (
+                      <div className="text-base font-extrabold text-[var(--ink)]">
+                        <PinyinText text={t.py || hanziToPinyin(t.text)} toneColors={toneColors} />
+                      </div>
+                    )}
+                    {showHanzi && (
+                      <div
+                        className={
+                          (activeItem.kind === 'dictation_tiles' ? showTilePy : showPinyin || resolved)
+                            ? 'hanzi-text text-xs font-medium text-[var(--muted)]'
+                            : 'hanzi-text text-lg font-extrabold text-[var(--ink)]'
+                        }
+                      >
+                        {t.text}
+                      </div>
+                    )}
                   </button>
                 ))
               )}
@@ -751,13 +765,23 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                       : 'border-[var(--border)] bg-white hover:border-[var(--slate-teal)] cursor-pointer'
                   }`}
                 >
-                  <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">{t.text}</div>
-                  {(activeItem.kind === 'dictation_tiles' ? showTilePy : showPinyin || resolved) &&
-                    t.py && (
-                      <div className="text-[11px] font-bold text-[var(--muted)]">
-                        <PinyinText text={t.py} toneColors={toneColors} />
-                      </div>
-                    )}
+                  {((activeItem.kind === 'dictation_tiles' ? showTilePy : showPinyin || resolved) ||
+                    !showHanzi) && (
+                    <div className="text-base font-extrabold text-[var(--ink)]">
+                      <PinyinText text={t.py || hanziToPinyin(t.text)} toneColors={toneColors} />
+                    </div>
+                  )}
+                  {showHanzi && (
+                    <div
+                      className={
+                        (activeItem.kind === 'dictation_tiles' ? showTilePy : showPinyin || resolved)
+                          ? 'hanzi-text text-xs font-medium text-[var(--muted)]'
+                          : 'hanzi-text text-lg font-extrabold text-[var(--ink)]'
+                      }
+                    >
+                      {t.text}
+                    </div>
+                  )}
                 </button>
               ))}
             </div>
@@ -827,7 +851,11 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
         {activeItem.kind === 'trap_quiz' && (
           <div className="flex flex-col gap-3">
             <div className="text-xs font-bold text-[var(--muted)]">
-              {isEn ? activeItem.pair.ruleEn : activeItem.pair.ruleIt}
+              <PinyinProse
+                text={isEn ? activeItem.pair.ruleEn : activeItem.pair.ruleIt}
+                toneColors={toneColors}
+                showHanzi={showHanzi}
+              />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(['A', 'B'] as const).map((side) => {
@@ -848,12 +876,14 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                     onClick={() => handlePickTrapSide(side)}
                     className={`min-h-[82px] rounded-[4px] border-2 p-4 text-left transition cursor-pointer disabled:cursor-default ${cls}`}
                   >
-                    <div className="hanzi-text text-2xl font-extrabold text-[var(--ink)]">
-                      {sideObj.zh}
-                    </div>
-                    <div className="text-sm font-bold text-[var(--hsk-red)]">
+                    <div className="text-xl font-extrabold text-[var(--ink)]">
                       <PinyinText text={sideObj.py} toneColors={toneColors} />
                     </div>
+                    {showHanzi && (
+                      <div className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                        {sideObj.zh}
+                      </div>
+                    )}
                     <div className="text-xs font-semibold text-[var(--muted)] mt-0.5">
                       {isEn ? sideObj.en : sideObj.it}
                     </div>
@@ -869,15 +899,42 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
           <div className="flex flex-col gap-4">
             {activeItem.question.section === 'read' && (
               <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-4">
-                <div className="hanzi-reading-main">{activeItem.question.passageZh}</div>
-                {(showPinyin || resolved) && activeItem.question.passagePy && (
-                  <div className="text-sm font-bold text-[var(--hsk-red)] mt-1">
-                    <PinyinText text={activeItem.question.passagePy} toneColors={toneColors} />
+                {(showPinyin || resolved || !showHanzi) && (
+                  <div className="pinyin-reading-main">
+                    <PinyinText
+                      text={
+                        activeItem.question.passagePy ||
+                        hanziToPinyin(activeItem.question.passageZh || '')
+                      }
+                      toneColors={toneColors}
+                    />
                   </div>
                 )}
-                {activeItem.question.questionZh && (
-                  <div className="mt-2 pt-2 border-t border-[var(--border)] text-sm font-extrabold text-[var(--ink)]">
-                    {activeItem.question.questionZh}
+                {showHanzi && activeItem.question.passageZh && (
+                  <div
+                    className={
+                      showPinyin || resolved ? 'hanzi-reading-sub' : 'hanzi-reading-main'
+                    }
+                  >
+                    {activeItem.question.passageZh}
+                  </div>
+                )}
+                {(activeItem.question.questionPy || activeItem.question.questionZh) && (
+                  <div className="mt-2 pt-2 border-t border-[var(--border)]">
+                    <div className="text-sm font-extrabold text-[var(--ink)]">
+                      <PinyinText
+                        text={
+                          activeItem.question.questionPy ||
+                          hanziToPinyin(activeItem.question.questionZh || '')
+                        }
+                        toneColors={toneColors}
+                      />
+                    </div>
+                    {showHanzi && activeItem.question.questionZh && (
+                      <div className="hanzi-text text-xs text-[var(--muted)] mt-0.5">
+                        {activeItem.question.questionZh}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -920,7 +977,7 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                         </div>
                         {resolved && (
                           <div className="text-xs text-[var(--muted)] mt-0.5">
-                            {opt.zh ? `${opt.zh} · ` : ''}
+                            {showHanzi && opt.zh ? `${opt.zh} · ` : ''}
                             {isEn ? opt.en || opt.it : opt.it}
                           </div>
                         )}
@@ -942,11 +999,15 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
 
         {/* 5) VOCAB QUIZ */}
         {activeItem.kind === 'vocab_quiz' && (
-          <div className="flex flex-col items-center gap-3">
-            <div className="hanzi-hero">{activeItem.vocab.hanzi}</div>
-            {(showPinyin || resolved) && (
-              <div className="text-base font-extrabold text-[var(--hsk-red)]">
+          <div className="flex flex-col items-center gap-2">
+            {(showPinyin || resolved || !showHanzi) && (
+              <div className="pinyin-hero">
                 <PinyinText text={activeItem.vocab.pinyin} toneColors={toneColors} />
+              </div>
+            )}
+            {showHanzi && (
+              <div className={showPinyin || resolved ? 'hanzi-sub-hero' : 'hanzi-hero'}>
+                {activeItem.vocab.hanzi}
               </div>
             )}
             <button
@@ -1016,45 +1077,100 @@ export const FocusedReviewView: React.FC<FocusedReviewViewProps> = ({
                 {(activeItem.kind === 'dictation_tiles' ||
                   activeItem.kind === 'dictation_pinyin') && (
                   <div className="mt-1.5">
-                    <div className="hanzi-text text-lg font-extrabold text-[var(--ink)]">
-                      {activeItem.item.hanzi}
-                    </div>
-                    <div className="text-xs font-bold text-[var(--hsk-red)]">
+                    <div className="text-base font-extrabold text-[var(--ink)]">
                       <PinyinText text={activeItem.item.pinyin} toneColors={toneColors} />
                     </div>
+                    {showHanzi && (
+                      <div className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                        {activeItem.item.hanzi}
+                      </div>
+                    )}
                     <div className="text-xs text-[var(--muted)] mt-0.5">
                       {isEn ? activeItem.item.meaningEn : activeItem.item.meaningIt} ·{' '}
-                      {isEn ? activeItem.item.tipEn : activeItem.item.tipIt}
+                      <PinyinProse
+                        text={isEn ? activeItem.item.tipEn : activeItem.item.tipIt}
+                        toneColors={toneColors}
+                        showHanzi={showHanzi}
+                      />
                     </div>
                   </div>
                 )}
 
                 {activeItem.kind === 'trap_quiz' && (
                   <div className="mt-1.5 text-xs text-[var(--ink)]">
-                    <span className="hanzi-text font-extrabold">{activeItem.quizItem.audioZh}</span>{' '}
+                    <span className="font-extrabold">
+                      <PinyinText
+                        text={hanziToPinyin(activeItem.quizItem.audioZh)}
+                        toneColors={toneColors}
+                      />
+                    </span>
+                    {showHanzi && (
+                      <span className="hanzi-text text-[var(--muted)] ml-1.5">
+                        ({activeItem.quizItem.audioZh})
+                      </span>
+                    )}{' '}
                     — {isEn ? activeItem.quizItem.translationEn : activeItem.quizItem.translationIt}
                     <div className="text-[var(--muted)] mt-0.5">
-                      {isEn ? activeItem.quizItem.hintEn : activeItem.quizItem.hintIt}
+                      <PinyinProse
+                        text={isEn ? activeItem.quizItem.hintEn : activeItem.quizItem.hintIt}
+                        toneColors={toneColors}
+                        showHanzi={showHanzi}
+                      />
                     </div>
                   </div>
                 )}
 
                 {activeItem.kind === 'exam_mcq' && (
                   <div className="mt-1.5 text-xs text-[var(--ink)]">
-                    <div className="hanzi-text font-extrabold">
-                      {activeItem.question.scriptZh || activeItem.question.passageZh}
+                    <div className="text-sm font-extrabold">
+                      <PinyinText
+                        text={
+                          activeItem.question.scriptPinyin ||
+                          activeItem.question.passagePy ||
+                          hanziToPinyin(
+                            activeItem.question.scriptZh || activeItem.question.passageZh || ''
+                          )
+                        }
+                        toneColors={toneColors}
+                      />
                     </div>
-                    <div className="text-[var(--muted)] mt-0.5">{activeItem.question.note}</div>
+                    {showHanzi && (activeItem.question.scriptZh || activeItem.question.passageZh) && (
+                      <div className="hanzi-text text-[var(--muted)]">
+                        {activeItem.question.scriptZh || activeItem.question.passageZh}
+                      </div>
+                    )}
+                    {activeItem.question.note && (
+                      <div className="text-[var(--muted)] mt-0.5">
+                        <PinyinProse
+                          text={activeItem.question.note}
+                          toneColors={toneColors}
+                          showHanzi={showHanzi}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {(activeItem.kind === 'sentence' || activeItem.kind === 'vocab_quiz') && (
                   <div className="mt-1.5 text-xs text-[var(--ink)]">
-                    <div className="hanzi-text font-extrabold">
-                      {activeItem.vocab.exampleHanzi}
+                    <div className="text-sm font-extrabold">
+                      <PinyinText
+                        text={activeItem.vocab.examplePinyin}
+                        toneColors={toneColors}
+                      />
                     </div>
+                    {showHanzi && (
+                      <div className="hanzi-text text-[var(--muted)]">
+                        {activeItem.vocab.exampleHanzi}
+                      </div>
+                    )}
                     <div className="text-[var(--muted)] mt-0.5">
-                      {activeItem.vocab.exampleIt} · {activeItem.vocab.trapNote}
+                      {activeItem.vocab.exampleIt} ·{' '}
+                      <PinyinProse
+                        text={activeItem.vocab.trapNote}
+                        toneColors={toneColors}
+                        showHanzi={showHanzi}
+                      />
                     </div>
                   </div>
                 )}

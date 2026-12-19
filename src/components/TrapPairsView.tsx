@@ -29,6 +29,7 @@ interface TrapPairsViewProps {
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   toneColors: boolean;
+  showHanzi?: boolean;
   isMobileView: boolean;
   connectedEmail?: string | null;
   onBackToDashboard: () => void;
@@ -55,6 +56,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
   lang,
   audioSpeed,
   toneColors,
+  showHanzi = true,
   isMobileView,
   connectedEmail = null,
   onBackToDashboard,
@@ -254,6 +256,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                   <PinyinProse
                     text={isEn ? currentPair.titleEn : currentPair.titleIt}
                     toneColors={toneColors}
+                    showHanzi={showHanzi}
                   />
                 </h3>
               </div>
@@ -281,6 +284,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
               <PinyinProse
                 text={isEn ? currentPair.ruleEn : currentPair.ruleIt}
                 toneColors={toneColors}
+                showHanzi={showHanzi}
               />
             </p>
 
@@ -320,9 +324,11 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                         <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
                           <PinyinText text={side.py} toneColors={toneColors} />
                         </span>
-                        <span className="hanzi-text text-sm font-medium text-[var(--muted)]">
-                          ({side.zh})
-                        </span>
+                        {showHanzi && (
+                          <span className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                            ({side.zh})
+                          </span>
+                        )}
                       </div>
                       <div className="text-sm font-bold text-[var(--ink)] mt-1">
                         {isEn ? side.en : side.it}
@@ -341,9 +347,11 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                         </span>
                         <Volume2 className="h-4 w-4 text-[var(--slate-teal)] shrink-0" />
                       </div>
-                      <div className="hanzi-text text-xs font-medium text-[var(--muted)] mt-0.5">
-                        {side.exampleZh}
-                      </div>
+                      {showHanzi && (
+                        <div className="hanzi-text text-xs font-medium text-[var(--muted)] mt-0.5">
+                          {side.exampleZh}
+                        </div>
+                      )}
                       <div className="text-xs text-[var(--muted)] mt-0.5">
                         {isEn ? side.exampleEn : side.exampleIt}
                       </div>
@@ -360,6 +368,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                 <PinyinProse
                   text={isEn ? currentPair.italianTrapEn : currentPair.italianTrapIt}
                   toneColors={toneColors}
+                  showHanzi={showHanzi}
                 />
               </p>
             </div>
@@ -448,6 +457,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                     <PinyinProse
                       text={isEn ? currentQuiz.pair.titleEn : currentQuiz.pair.titleIt}
                       toneColors={toneColors}
+                      showHanzi={showHanzi}
                     />
                   </div>
                 </div>
@@ -500,9 +510,11 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                         <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
                           <PinyinText text={side.py} toneColors={toneColors} />
                         </span>
-                        <span className="hanzi-text text-sm font-medium text-[var(--muted)]">
-                          {side.zh}
-                        </span>
+                        {showHanzi && (
+                          <span className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                            {side.zh}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs sm:text-sm font-bold text-[var(--muted)] mt-1">
                         {isEn ? side.en : side.it}
@@ -530,9 +542,11 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                       <div className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
                         <PinyinText text={currentQuiz.item.audioPy} toneColors={toneColors} />
                       </div>
-                      <div className="hanzi-text text-xs font-medium text-[var(--muted)]">
-                        {currentQuiz.item.audioZh}
-                      </div>
+                      {showHanzi && (
+                        <div className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                          {currentQuiz.item.audioZh}
+                        </div>
+                      )}
                       <div className="text-xs sm:text-sm text-[var(--ink)]/85 mt-0.5">
                         {isEn ? currentQuiz.item.translationEn : currentQuiz.item.translationIt}
                       </div>
@@ -540,6 +554,7 @@ export const TrapPairsView: React.FC<TrapPairsViewProps> = ({
                         <PinyinProse
                           text={isEn ? currentQuiz.item.hintEn : currentQuiz.item.hintIt}
                           toneColors={toneColors}
+                          showHanzi={showHanzi}
                         />
                       </div>
                     </div>

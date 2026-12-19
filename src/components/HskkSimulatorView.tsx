@@ -42,6 +42,7 @@ interface HskkSimulatorViewProps {
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   toneColors: boolean;
+  showHanzi?: boolean;
   hskkHistory: HskkAttemptEntry[];
   onSaveAttempt: (entry: HskkAttemptEntry) => void;
   onBack: () => void;
@@ -97,6 +98,7 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
   lang,
   audioSpeed,
   toneColors,
+  showHanzi = true,
   hskkHistory,
   onSaveAttempt,
   onBack,
@@ -548,7 +550,7 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
   // =========================================================================
   if (phase === 'lobby') {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 min-w-0 overflow-x-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
           <button
             type="button"
@@ -587,7 +589,8 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
 
         <header className="space-y-2">
           <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
-            HSKK 初级 · {isEn ? 'Official Elementary Oral Format' : 'Formato Orale Ufficiale Livello Base'}
+            {showHanzi ? 'HSKK 初级 (Chūjí)' : 'HSKK Chūjí'} ·{' '}
+            {isEn ? 'Official Elementary Oral Format' : 'Formato Orale Ufficiale Livello Base'}
           </div>
           <h1 className="font-editorial text-[26px] sm:text-[34px] font-semibold leading-tight text-[var(--ink)]">
             {isEn ? 'HSKK Elementary Oral Simulator' : 'Simulatore Orale HSKK Base'}
@@ -658,24 +661,36 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                 {
                   scopeKey: 'part1' as const,
                   num: '01',
-                  titleIt: 'Parte I · Ascolta e Ripeti (听后重复)',
-                  titleEn: 'Part I · Listen & Repeat (听后重复)',
+                  titleIt: showHanzi
+                    ? 'Parte I · Ascolta e Ripeti (Tīng hòu chóngfù · 听后重复)'
+                    : 'Parte I · Ascolta e Ripeti (Tīng hòu chóngfù)',
+                  titleEn: showHanzi
+                    ? 'Part I · Listen & Repeat (Tīng hòu chóngfù · 听后重复)'
+                    : 'Part I · Listen & Repeat (Tīng hòu chóngfù)',
                   descIt: '15 frasi in mandarino · Ascolti una volta e ripeti ad alta voce (40 pt).',
                   descEn: '15 Mandarin sentences · Hear once and repeat aloud (40 pt).',
                 },
                 {
                   scopeKey: 'part2' as const,
                   num: '02',
-                  titleIt: 'Parte II · Ascolta e Rispondi (听后回答)',
-                  titleEn: 'Part II · Listen & Reply (听后回答)',
+                  titleIt: showHanzi
+                    ? 'Parte II · Ascolta e Rispondi (Tīng hòu huídá · 听后回答)'
+                    : 'Parte II · Ascolta e Rispondi (Tīng hòu huídá)',
+                  titleEn: showHanzi
+                    ? 'Part II · Listen & Reply (Tīng hòu huídá · 听后回答)'
+                    : 'Part II · Listen & Reply (Tīng hòu huídá)',
                   descIt: '10 domande brevi solo audio · Risposta diretta con controllo parole chiave e modello (30 pt).',
                   descEn: '10 short audio questions · Direct reply with keyword check & model answers (30 pt).',
                 },
                 {
                   scopeKey: 'part3' as const,
                   num: '03',
-                  titleIt: 'Parte III · Risposta Aperta (回答问题)',
-                  titleEn: 'Part III · Open Questions (回答问题)',
+                  titleIt: showHanzi
+                    ? 'Parte III · Risposta Aperta (Huídá wèntí · 回答问题)'
+                    : 'Parte III · Risposta Aperta (Huídá wèntí)',
+                  titleEn: showHanzi
+                    ? 'Part III · Open Questions (Huídá wèntí · 回答问题)'
+                    : 'Part III · Open Questions (Huídá wèntí)',
                   descIt: '2 tracce scritte con timer di preparazione, scaletta connettivi e obiettivo ≥5 frasi (30 pt).',
                   descEn: '2 written prompts with prep timer, outline cues & ≥5 sentence target (30 pt).',
                 },
@@ -856,18 +871,30 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
   const partTitle =
     currentStep.part === 1
       ? isEn
-        ? 'Part I · Listen & Repeat (听后重复)'
-        : 'Parte I · Ascolta e Ripeti (听后重复)'
+        ? showHanzi
+          ? 'Part I · Listen & Repeat (听后重复)'
+          : 'Part I · Listen & Repeat'
+        : showHanzi
+        ? 'Parte I · Ascolta e Ripeti (听后重复)'
+        : 'Parte I · Ascolta e Ripeti'
       : currentStep.part === 2
       ? isEn
-        ? 'Part II · Listen & Reply (听后回答)'
-        : 'Parte II · Ascolta e Rispondi (听后回答)'
+        ? showHanzi
+          ? 'Part II · Listen & Reply (听后回答)'
+          : 'Part II · Listen & Reply'
+        : showHanzi
+        ? 'Parte II · Ascolta e Rispondi (听后回答)'
+        : 'Parte II · Ascolta e Rispondi'
       : isEn
-      ? 'Part III · Answer the Question (回答问题)'
-      : 'Parte III · Risposta Aperta (回答问题)';
+      ? showHanzi
+        ? 'Part III · Answer the Question (回答问题)'
+        : 'Part III · Answer the Question'
+      : showHanzi
+      ? 'Parte III · Risposta Aperta (回答问题)'
+      : 'Parte III · Risposta Aperta';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 overflow-x-hidden">
       {/* Top Progress Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
         <button
@@ -954,9 +981,11 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
               <div className="text-[20px] sm:text-[22px] font-bold text-[var(--ink)] leading-snug">
                 <PinyinText text={currentStep.item.promptPy} toneColors={toneColors} />
               </div>
-              <div className="font-chinese text-[14px] font-medium text-[var(--muted)]">
-                {currentStep.item.promptZh}
-              </div>
+              {showHanzi && (
+                <div className="font-chinese text-[14px] font-medium text-[var(--muted)]">
+                  {currentStep.item.promptZh}
+                </div>
+              )}
               <p className="text-[13px] text-[var(--muted)]">
                 {isEn ? currentStep.item.promptEn : currentStep.item.promptIt}
               </p>
@@ -1004,11 +1033,13 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                       toneColors={toneColors}
                     />
                   </div>
-                  <div className="font-chinese text-[14px] font-medium text-[var(--muted)]">
-                    {currentStep.part === 1
-                      ? currentStep.item.zh
-                      : currentStep.item.questionZh}
-                  </div>
+                  {showHanzi && (
+                    <div className="font-chinese text-[14px] font-medium text-[var(--muted)]">
+                      {currentStep.part === 1
+                        ? currentStep.item.zh
+                        : currentStep.item.questionZh}
+                    </div>
+                  )}
                   <div className="text-[13px] text-[var(--muted)]">
                     {currentStep.part === 1
                       ? isEn
@@ -1201,9 +1232,11 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                         <div className="text-[16px] font-bold text-[var(--ink)]">
                           <PinyinText text={m.py} toneColors={toneColors} />
                         </div>
-                        <div className="font-chinese text-[13px] font-medium text-[var(--muted)]">
-                          {m.zh}
-                        </div>
+                        {showHanzi && (
+                          <div className="font-chinese text-[13px] font-medium text-[var(--muted)]">
+                            {m.zh}
+                          </div>
+                        )}
                         <div className="text-[12px] text-[var(--muted)] mt-0.5">
                           {isEn ? m.en : m.it}
                         </div>
@@ -1297,9 +1330,11 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                     <p className="text-[15px] font-bold leading-relaxed text-[var(--ink)]">
                       <PinyinText text={currentStep.item.modelAnswerPy} toneColors={toneColors} />
                     </p>
-                    <p className="font-chinese text-[13px] leading-relaxed text-[var(--muted)]">
-                      {currentStep.item.modelAnswerZh}
-                    </p>
+                    {showHanzi && (
+                      <p className="font-chinese text-[13px] leading-relaxed text-[var(--muted)]">
+                        {currentStep.item.modelAnswerZh}
+                      </p>
+                    )}
                     <p className="text-[12px] text-[var(--muted)] leading-relaxed">
                       {isEn ? currentStep.item.modelAnswerEn : currentStep.item.modelAnswerIt}
                     </p>
@@ -1381,11 +1416,16 @@ export const HskkSimulatorView: React.FC<HskkSimulatorViewProps> = ({
                     <div className="space-y-1.5">
                       {currentStep.item.connectors.map((c, i) => (
                         <div key={i} className="text-[12px]">
-                          <span className="font-chinese font-bold text-[14px] text-[var(--ink)]">
-                            {c.zh}
-                          </span>{' '}
-                          <span className="text-[var(--muted)]">({c.py})</span> —{' '}
-                          <span className="text-[var(--muted)]">{isEn ? c.en : c.it}</span>
+                          <span className="font-bold text-[13px] text-[var(--ink)]">
+                            <PinyinText text={c.py} toneColors={toneColors} />
+                          </span>
+                          {showHanzi && (
+                            <>
+                              {' '}
+                              <span className="font-chinese text-[var(--muted)]">({c.zh})</span>
+                            </>
+                          )}{' '}
+                          — <span className="text-[var(--muted)]">{isEn ? c.en : c.it}</span>
                         </div>
                       ))}
                     </div>

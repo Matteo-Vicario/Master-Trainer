@@ -83,6 +83,97 @@ body {
   padding-top: 3px;
 }
 
+/* Pinyin-first hierarchy across flashcards, quizzes, reading & listening */
+.pinyin-hero {
+  font-family: var(--font-sans);
+  font-size: clamp(1.9rem, 4.8vw, 3rem);
+  font-weight: 800;
+  line-height: 1.25;
+  padding-top: 18px;
+  padding-bottom: 4px;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.hanzi-sub-hero {
+  font-family: var(--font-zh);
+  font-size: clamp(1rem, 2.2vw, 1.3rem);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.pinyin-reading-main {
+  font-family: var(--font-sans);
+  font-size: clamp(1.15rem, 2.7vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.5;
+  padding-top: 6px;
+  padding-bottom: 4px;
+  color: var(--ink);
+}
+
+.hanzi-reading-sub {
+  font-family: var(--font-zh);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.script-py-main {
+  font-family: var(--font-sans);
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.script-zh-sub {
+  font-family: var(--font-zh);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.tile-py-main {
+  font-family: var(--font-sans);
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.tile-hanzi-sub {
+  font-family: var(--font-zh);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.example-py-main {
+  font-family: var(--font-sans);
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.example-zh-sub {
+  font-family: var(--font-zh);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -1804,6 +1895,19 @@ footer.app-footer .disclaimer {
 
 .view-mobile .tile-hanzi {
   font-size: 1.16rem;
+}
+
+.view-mobile .pinyin-hero {
+  font-size: clamp(1.65rem, 7.2vw, 2.3rem);
+  padding-top: 12px;
+}
+
+.view-mobile .pinyin-reading-main {
+  font-size: 1.08rem;
+}
+
+.view-mobile .tile-py-main {
+  font-size: 0.94rem;
 }
 
 .view-mobile .flash-btns {

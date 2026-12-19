@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Volume2, BookOpen } from 'lucide-react';
 import type { AppLanguage, AudioSpeed, HskLevel } from '../types';
 import { speakSingleText } from '../utils/audioEngine';
@@ -10,6 +10,7 @@ interface GrammarGuideModalProps {
   open: boolean;
   onClose: () => void;
   toneColors: boolean;
+  showHanzi?: boolean;
   lang: AppLanguage;
   level: HskLevel;
   audioSpeed?: AudioSpeed;
@@ -19,11 +20,18 @@ export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
   open,
   onClose,
   toneColors,
+  showHanzi: globalShowHanzi = true,
   lang,
   level,
   audioSpeed = 1,
 }) => {
-  const [displayMode, setDisplayMode] = useState<'both' | 'pinyin'>('both');
+  const [displayMode, setDisplayMode] = useState<'both' | 'pinyin'>(
+    globalShowHanzi ? 'both' : 'pinyin'
+  );
+
+  useEffect(() => {
+    setDisplayMode(globalShowHanzi ? 'both' : 'pinyin');
+  }, [globalShowHanzi, open]);
 
   if (!open) return null;
 

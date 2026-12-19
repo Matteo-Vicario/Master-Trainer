@@ -10,6 +10,7 @@ interface LessonInteractiveLabProps {
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   toneColors: boolean;
+  showHanzi?: boolean;
 }
 
 const TONE_SETS = [
@@ -79,6 +80,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
   lang,
   audioSpeed,
   toneColors,
+  showHanzi = true,
 }) => {
   const isEn = lang === 'en';
 
@@ -251,9 +253,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
                 <div className="text-3xl sm:text-4xl font-extrabold" style={{ color: toneColorHex }}>
                   {activeItem.py}
                 </div>
-                <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
-                  {activeItem.zh}
-                </div>
+                {showHanzi && (
+                  <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+                    {activeItem.zh}
+                  </div>
+                )}
               </div>
               <button
                 type="button"
@@ -323,9 +327,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
                     <span className="text-[11px] font-extrabold text-[var(--muted)] tabular-nums">
                       {isEn ? `Tone ${item.tone}` : `${item.tone}° Tono`}
                     </span>
-                    <span className="hanzi-text text-xs font-medium text-[var(--muted)]">
-                      {item.zh}
-                    </span>
+                    {showHanzi && (
+                      <span className="hanzi-text text-xs font-medium text-[var(--muted)]">
+                        {item.zh}
+                      </span>
+                    )}
                   </div>
                   <div>
                     <div className="text-xl font-extrabold text-[var(--hsk-red)]">{item.py}</div>
@@ -353,6 +359,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
           <PinyinProse
             text={isEn ? 'Interactive Lab · Numbers & 二 vs 两' : 'Mini-Laboratorio · Numeri e regola 二 vs 两'}
             toneColors={toneColors}
+            showHanzi={showHanzi}
           />
         </div>
         <p className="text-xs text-[var(--muted)] mt-0.5 mb-3">
@@ -363,6 +370,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
                 : 'Attiva o disattiva il classificatore e prova il numero 2 per vedere 二 diventare 两.'
             }
             toneColors={toneColors}
+            showHanzi={showHanzi}
           />
         </p>
 
@@ -371,13 +379,16 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
             <div className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
               <PinyinText text={numberOutput.py} toneColors={toneColors} />
             </div>
-            <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
-              {numberOutput.zh}
-            </div>
+            {showHanzi && (
+              <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+                {numberOutput.zh}
+              </div>
+            )}
             <div className="text-xs text-[var(--muted)] mt-1">
               <PinyinProse
                 text={isEn ? numberOutput.noteEn : numberOutput.noteIt}
                 toneColors={toneColors}
+                showHanzi={showHanzi}
               />
             </div>
           </div>
@@ -475,9 +486,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
             <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
               <PinyinText text={dateOutput.py} toneColors={toneColors} />
             </div>
-            <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
-              {dateOutput.zh}
-            </div>
+            {showHanzi && (
+              <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+                {dateOutput.zh}
+              </div>
+            )}
             <div className="text-xs text-[var(--muted)] mt-1">
               {isEn ? dateOutput.en : dateOutput.it}
             </div>
@@ -553,6 +566,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
                 : 'Muovi fascia, ora e minuti per praticare 两点 (2:00), 半 (:30) e 零五分 (:05).'
             }
             toneColors={toneColors}
+            showHanzi={showHanzi}
           />
         </p>
 
@@ -601,9 +615,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
               <div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
                 <PinyinText text={timeOutput.py} toneColors={toneColors} />
               </div>
-              <div className="hanzi-text text-sm font-medium text-[var(--muted)]">
-                {timeOutput.zh}
-              </div>
+              {showHanzi && (
+                <div className="hanzi-text text-sm font-medium text-[var(--muted)]">
+                  {timeOutput.zh}
+                </div>
+              )}
             </div>
           </div>
 
@@ -686,6 +702,7 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
               : 'Confronta il prezzo parlato (块/毛) con quello scritto sui cartellini (元/角) e ascoltalo.'
           }
           toneColors={toneColors}
+          showHanzi={showHanzi}
         />
       </p>
 
@@ -698,9 +715,11 @@ export const LessonInteractiveLab: React.FC<LessonInteractiveLabProps> = ({
             <PinyinText text={priceOutput.spokenPy} toneColors={toneColors} />{' '}
             <span className="text-sm font-semibold text-[var(--muted)]">({priceOutput.writtenPy})</span>
           </div>
-          <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
-            {priceOutput.spokenZh} ({priceOutput.writtenZh})
-          </div>
+          {showHanzi && (
+            <div className="hanzi-text text-sm font-medium text-[var(--muted)] mt-0.5">
+              {priceOutput.spokenZh} ({priceOutput.writtenZh})
+            </div>
+          )}
         </div>
         <button
           type="button"

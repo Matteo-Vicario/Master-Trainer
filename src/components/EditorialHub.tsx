@@ -8,16 +8,22 @@ import {
   BookOpen,
   BookText,
   ChevronRight,
+  ClipboardCheck,
   Compass,
   Headphones,
   Keyboard,
   Layers,
   ListChecks,
+  MessageSquare,
   Mic,
   PenTool,
   Puzzle,
+  Radio,
   Scale,
+  Search,
   Shapes,
+  SlidersHorizontal,
+  Star,
   Timer,
 } from 'lucide-react';
 import type {
@@ -36,6 +42,7 @@ import { EXAM_TRACKS, getLevelExamSpec } from '../data/examBank';
 import { getStoriesByLevel } from '../data/gradedStoriesData';
 import { getLessonModulesByLevel, getLessonsByLevel } from '../data/hsk2LessonsBank';
 import { RADICALS_DATA } from '../data/radicalsData';
+import { ROLEPLAY_SCENARIOS } from '../data/rolePlayData';
 import { getTrackInfo } from '../utils/i18n';
 import { PinyinProse } from '../utils/pinyinProse';
 import { DailyStudyPlanCard } from './DailyStudyPlanCard';
@@ -57,6 +64,7 @@ interface EditorialHubProps {
   lang: AppLanguage;
   isMobileView: boolean;
   toneColors: boolean;
+  showHanzi?: boolean;
   // Metrics (readiness formula untouched)
   readinessPct: number;
   learnedVocab: number;
@@ -71,6 +79,9 @@ interface EditorialHubProps {
   completedLessonIds: string[];
   completedStoryIds?: string[];
   masteredRadicalIds?: string[];
+  completedRolePlayIds?: string[];
+  favoriteVocabCount?: number;
+  vocabNotesCount?: number;
   hskkHistory?: HskkAttemptEntry[];
   activeTrack: ExamTrackKey;
   trackSummaries: TrackSummaryItem[];
@@ -85,6 +96,11 @@ interface EditorialHubProps {
   onResumeExam: () => void;
   onOpenPlacement: () => void;
   onOpenGrammar: () => void;
+  onOpenDictionary: (initialFilter?: 'all' | 'favorites') => void;
+  onOpenHandsFree: () => void;
+  onOpenRolePlay: () => void;
+  onOpenPracticalDrills: () => void;
+  onOpenHsk3Readiness: () => void;
   onOpenExamReport: (track?: ExamTrackKey) => void;
   onStartExam: (track: ExamTrackKey, section: ExamSectionKey) => void;
   onLaunchNextLesson: (lessonId: string) => void;
@@ -113,6 +129,7 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   lang,
   isMobileView,
   toneColors,
+  showHanzi = true,
   readinessPct,
   learnedVocab,
   vocabTotal,
@@ -126,6 +143,9 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   completedLessonIds,
   completedStoryIds = [],
   masteredRadicalIds = [],
+  completedRolePlayIds = [],
+  favoriteVocabCount = 0,
+  vocabNotesCount = 0,
   hskkHistory = [],
   activeTrack,
   trackSummaries,
@@ -138,6 +158,11 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   onResumeExam,
   onOpenPlacement,
   onOpenGrammar,
+  onOpenDictionary,
+  onOpenHandsFree,
+  onOpenRolePlay,
+  onOpenPracticalDrills,
+  onOpenHsk3Readiness,
   onOpenExamReport,
   onStartExam,
   onLaunchNextLesson,
@@ -328,6 +353,7 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
             todayLog={todayLog}
             isMobileView={isMobileView}
             toneColors={toneColors}
+            showHanzi={showHanzi}
             diagnosticReport={diagnosticReport}
             focusedReviewCount={focusedReviewCount}
             onChangeMinutes={onChangeDailyPlanMinutes}
@@ -403,6 +429,62 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                       {isEn
                         ? `${dueFlashCount} cards to learn`
                         : `${dueFlashCount} carte da imparare`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                  strokeWidth={1.6}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenDictionary('favorites')}
+                className="group w-full py-4 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Star
+                    className={`h-[18px] w-[18px] shrink-0 ${
+                      favoriteVocabCount > 0 ? 'text-[#B57B1C]' : 'text-[var(--muted)]'
+                    }`}
+                    strokeWidth={1.6}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-semibold text-[var(--ink)]">
+                      {isEn ? 'Favorites & notes' : 'Preferiti e note personali'}
+                    </div>
+                    <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                      {isEn
+                        ? `${favoriteVocabCount} starred · ${vocabNotesCount} notes · 500-word dictionary`
+                        : `${favoriteVocabCount} preferiti · ${vocabNotesCount} note · Dizionario 500 parole`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                  strokeWidth={1.6}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenHsk3Readiness}
+                className="group w-full py-4 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <ClipboardCheck
+                    className="h-[18px] w-[18px] text-[var(--hsk-red)] shrink-0"
+                    strokeWidth={1.6}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-semibold text-[var(--ink)]">
+                      {isEn ? 'Ready for HSK 3? Check-up' : 'Check-up "Pronto per HSK 3?"'}
+                    </div>
+                    <div className="text-[13px] text-[var(--muted)] mt-0.5">
+                      {isEn
+                        ? '6-pillar diagnostic & targeted recovery'
+                        : 'Diagnostica 6 pilastri e recupero automatico'}
                     </div>
                   </div>
                 </div>
@@ -628,12 +710,14 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                         <PinyinProse
                           text={isEn ? mod.titleEn : mod.titleIt}
                           toneColors={toneColors}
+                          showHanzi={showHanzi}
                         />
                       </div>
                       <div className="text-[13px] text-[var(--muted)] mt-0.5 line-clamp-2">
                         <PinyinProse
                           text={isEn ? mod.subtitleEn : mod.subtitleIt}
                           toneColors={toneColors}
+                          showHanzi={showHanzi}
                         />
                       </div>
                     </div>
@@ -682,6 +766,48 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                         ? `${doneStories}/${levelStories.length} read · Tap any word for translation & SRS`
                         : `${doneStories}/${levelStories.length} lette · Traduzione al tocco e salvataggio SRS`;
                     })()}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenRolePlay}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <MessageSquare {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Branching role-play dialogues' : 'Role-Play situazionali a bivi'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                    {isEn
+                      ? `${completedRolePlayIds.length}/${ROLEPLAY_SCENARIOS.length} completed · Restaurant, taxi, hotel, shopping`
+                      : `${completedRolePlayIds.length}/${ROLEPLAY_SCENARIOS.length} completati · Ristorante, taxi, hotel, negozio`}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenDictionary('all')}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Search {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Offline HSK 1–2 dictionary' : 'Dizionario offline HSK 1–2 (500 parole)'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                    {isEn
+                      ? `Instant Pinyin/IT/EN search · ${favoriteVocabCount} favorites · ${vocabNotesCount} notes`
+                      : `Ricerca Pinyin/IT/EN · ${favoriteVocabCount} preferiti · ${vocabNotesCount} note personali`}
                   </div>
                 </div>
               </div>
@@ -813,6 +939,15 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
         onClick: onOpenListeningGym,
       },
       {
+        id: 'hands_free',
+        icon: <Radio {...iconProps} />,
+        title: isEn ? 'Audio Hands-Free mode' : 'Modalità Audio Hands-Free',
+        desc: isEn
+          ? 'Continuous review while walking · Recall pause · Slow 0.7x'
+          : 'Ripasso audio continuo a mani libere · Pausa richiamo · Lento 0.7×',
+        onClick: onOpenHandsFree,
+      },
+      {
         id: 'tone_trainer',
         icon: <AudioLines {...iconProps} />,
         title: isEn ? 'Tone & minimal-pair trainer' : 'Allenatore di toni e suoni',
@@ -822,12 +957,23 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
         onClick: onOpenToneTrainer,
       },
       {
+        id: 'practical_drills',
+        icon: <SlidersHorizontal {...iconProps} />,
+        title: isEn
+          ? 'Classifiers, numbers, time & prices'
+          : 'Classificatori, Numeri, Orari e Prezzi',
+        desc: isEn
+          ? 'Rapid drills on gè/běn/zhāng, èr vs liǎng, clocks & RMB'
+          : 'Palestra rapida su gè/běn/zhāng, èr vs liǎng, orologi e prezzi RMB',
+        onClick: onOpenPracticalDrills,
+      },
+      {
         id: 'vocab',
         icon: <ListChecks {...iconProps} />,
         title: isEn ? 'Vocabulary quiz' : 'Quiz vocaboli',
         desc: isEn
-          ? `${vocabTotal} words · 9 categories`
-          : `${vocabTotal} parole · 9 categorie`,
+          ? `${vocabTotal} words · ${level === 'hsk2' ? 8 : 9} categories`
+          : `${vocabTotal} parole · ${level === 'hsk2' ? 8 : 9} categorie`,
         onClick: onOpenVocabQuiz,
       },
       {
@@ -838,6 +984,15 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
           ? 'Word order and exam syntax'
           : 'Ordine delle parole e strutture d’esame',
         onClick: onOpenSentenceBuilder,
+      },
+      {
+        id: 'roleplay',
+        icon: <MessageSquare {...iconProps} />,
+        title: isEn ? 'Branching role-play' : 'Role-Play situazionali',
+        desc: isEn
+          ? `${completedRolePlayIds.length}/${ROLEPLAY_SCENARIOS.length} scenes · Real-life dialogues & optional mic`
+          : `${completedRolePlayIds.length}/${ROLEPLAY_SCENARIOS.length} scenari · Dialoghi reali con audio e microfono opzionale`,
+        onClick: onOpenRolePlay,
       },
       {
         id: 'speaking',
@@ -975,6 +1130,14 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
             >
               <Mic className="h-4 w-4" strokeWidth={1.6} />
               <span>{isEn ? 'HSKK Oral' : 'Orale HSKK'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenHsk3Readiness}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-[5px] border border-[var(--hsk-red)]/40 bg-[var(--card-white)] px-4 py-2 text-[14px] font-semibold text-[var(--hsk-red)] hover:bg-[var(--bg-sand)]/70 transition-colors cursor-pointer shrink-0"
+            >
+              <ClipboardCheck className="h-4 w-4" strokeWidth={1.6} />
+              <span>{isEn ? 'Ready for HSK 3?' : 'Pronto per HSK 3?'}</span>
             </button>
             <button
               type="button"

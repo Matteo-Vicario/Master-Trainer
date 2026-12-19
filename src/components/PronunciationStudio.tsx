@@ -16,6 +16,7 @@ interface PronunciationPracticeProps {
   item: VocabItem;
   toneColors: boolean;
   showPinyin: boolean;
+  showHanzi?: boolean;
   onSuccess?: (score: number) => void;
 }
 
@@ -23,6 +24,7 @@ export const PronunciationStudio: React.FC<PronunciationPracticeProps> = ({
   item,
   toneColors,
   showPinyin,
+  showHanzi = true,
   onSuccess,
 }) => {
   const [practiceTarget, setPracticeTarget] = useState<'sentence' | 'word'>('sentence');
@@ -186,13 +188,15 @@ export const PronunciationStudio: React.FC<PronunciationPracticeProps> = ({
           Ascolta il modello e poi pronuncia ad alta voce in mandarino (zh-CN)
         </p>
 
-        {showPinyin && (
+        {(showPinyin || !showHanzi) && (
           <div className="mt-3 text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
             <PinyinText text={targetPy} toneColors={toneColors} />
           </div>
         )}
 
-        <div className="hanzi-text mt-1 text-base font-medium text-[var(--muted)]">{targetZh}</div>
+        {showHanzi && (
+          <div className="hanzi-text mt-1 text-base font-medium text-[var(--muted)]">{targetZh}</div>
+        )}
         <div className="mt-1 text-sm italic text-[var(--muted)]">{targetIt}</div>
 
         <div className="mt-4 flex flex-wrap justify-center gap-2">

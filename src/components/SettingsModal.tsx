@@ -46,6 +46,8 @@ interface SettingsModalProps {
   onClose: () => void;
   lang: AppLanguage;
   onChangeLanguage: (lang: AppLanguage) => void;
+  showHanzi: boolean;
+  onChangeShowHanzi: (show: boolean) => void;
   subscription: SubscriptionState;
   isAdmin: boolean;
   cloudUserEmail: string | null;
@@ -80,6 +82,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   lang,
   onChangeLanguage,
+  showHanzi,
+  onChangeShowHanzi,
   subscription,
   isAdmin,
   cloudUserEmail,
@@ -351,6 +355,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }`}
             >
               English
+            </button>
+          </div>
+        </div>
+
+        {/* Global Chinese Script Display Toggle (Pinyin-first) */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)] px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-[var(--ink)]">
+              {isEn ? 'Chinese Display (Pinyin-first)' : 'Visualizzazione Cinese (Pinyin principale)'}
+            </div>
+            <div className="text-[11px] text-[var(--muted)]">
+              {isEn
+                ? 'Hide secondary Hanzi characters across lessons, quizzes, flashcards and stories (kept in Writing & Radicals).'
+                : 'Nascondi i caratteri cinesi secondari in lezioni, quiz, flashcard e storie (restano visibili in Scrittura e Radicali).'}
+            </div>
+          </div>
+          <div className="inline-flex rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onChangeShowHanzi(true)}
+              className={`rounded-[3px] px-3 py-1 text-xs font-semibold cursor-pointer transition ${
+                showHanzi
+                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {isEn ? 'Pinyin + Hanzi' : 'Pinyin + Caratteri'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeShowHanzi(false)}
+              className={`rounded-[3px] px-3 py-1 text-xs font-semibold cursor-pointer transition ${
+                !showHanzi
+                  ? 'bg-[var(--hsk-red)] text-white'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {isEn ? 'Pinyin Only' : 'Solo Pinyin'}
             </button>
           </div>
         </div>
