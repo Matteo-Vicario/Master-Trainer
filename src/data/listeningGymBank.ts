@@ -13,6 +13,7 @@ import { HSK2_LISTENING_GYM_EASY_EXT } from './listeningGymHsk2EasyExt';
 import { HSK2_LISTENING_GYM_MED_HARD_EXT } from './listeningGymHsk2MedHardExt';
 import { HSK2_LISTENING_GYM_CONV_EXT } from './listeningGymHsk2ConvExt';
 import { HSK3_LISTENING_GYM as HSK3_LISTENING_BASE } from './listeningGymHsk3';
+import { HSK3_LISTENING_GYM_EXTRA } from './listeningGymHsk3Extra';
 
 const DIFF_ORDER: Record<ListeningDifficulty, number> = {
   easy: 0,
@@ -42,7 +43,10 @@ export const HSK2_LISTENING_GYM: ListeningGymQuestion[] = sortByDifficultyAndNum
   ].map((q) => (q.subPart === 'L4' ? { ...q, subPart: 'L3' } : q))
 );
 
-export const HSK3_LISTENING_GYM: ListeningGymQuestion[] = sortByDifficultyAndNum(HSK3_LISTENING_BASE);
+export const HSK3_LISTENING_GYM: ListeningGymQuestion[] = sortByDifficultyAndNum([
+  ...HSK3_LISTENING_BASE,
+  ...HSK3_LISTENING_GYM_EXTRA,
+]);
 
 export const ALL_LISTENING_GYM: ListeningGymQuestion[] = [
   ...HSK1_LISTENING_GYM,

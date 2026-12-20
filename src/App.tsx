@@ -88,6 +88,8 @@ import {
 } from './utils/i18n';
 import {
   countSrsDueToday,
+  enqueueVocabIdsToPrioritySrs,
+  extractVocabIdsFromChineseTexts,
   getSrsCardStatus,
   previewSrsIntervals,
   reviewSrsCard,
@@ -130,6 +132,7 @@ import { AudioHandsFreeView } from './components/AudioHandsFreeView';
 import { RolePlayView } from './components/RolePlayView';
 import { PracticalDrillsView } from './components/PracticalDrillsView';
 import { Hsk3ReadinessView } from './components/Hsk3ReadinessView';
+import { ArcadeHubView } from './components/ArcadeHubView';
 import { StudyAnalyticsBackupView } from './components/StudyAnalyticsBackupView';
 import { PinyinCharInput } from './components/PinyinCharInput';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
@@ -160,6 +163,7 @@ import {
   FileCheck2,
   Headphones,
   Home,
+  Layers,
   Monitor,
   PenTool,
   RotateCcw,
@@ -1011,6 +1015,7 @@ export default function App() {
       state.mode === 'hands_free' ||
       state.mode === 'roleplay' ||
       state.mode === 'practical_drills' ||
+      state.mode === 'arcade' ||
       state.mode === 'hsk3_readiness' ||
       state.mode === 'analytics_backup' ||
       state.mode === 'dictation' ||
@@ -2946,6 +2951,7 @@ export default function App() {
         state.mode === 'hands_free' ||
         state.mode === 'roleplay' ||
         state.mode === 'practical_drills' ||
+        state.mode === 'arcade' ||
         state.mode === 'hsk3_readiness' ||
         state.mode === 'analytics_backup' ||
         state.mode === 'dictation' ||
@@ -3160,8 +3166,28 @@ export default function App() {
     return {
       hsk1BestScore: computeBestForLevel('hsk1'),
       hsk2BestScore: computeBestForLevel('hsk2'),
+      hsk3BestScore: computeBestForLevel('hsk3'),
     };
   }, [state.examAnswers]);
+
+  const handleQueueTextsToPrioritySrs = useCallback(
+    (texts: string[], openFlashAfter = true): number => {
+      const matchedIds = extractVocabIdsFromChineseTexts(texts, activeVocab, allVocab, 16);
+      if (matchedIds.length === 0) return 0;
+      const now = Date.now();
+      setState((prev) => ({
+        ...prev,
+        srsCards: enqueueVocabIdsToPrioritySrs(prev.srsCards, matchedIds, now),
+        errorIds: Array.from(new Set([...matchedIds, ...prev.errorIds])),
+      }));
+      if (openFlashAfter) {
+        setListeningGymSummaryOpen(false);
+        launchActivity('flash', { category: 'all' });
+      }
+      return matchedIds.length;
+    },
+    [activeVocab, allVocab, launchActivity]
+  );
 
   // Active-level errors & Exam Readiness %
   const levelErrorIds = useMemo(() => {
@@ -3698,6 +3724,7 @@ export default function App() {
             onOpenHandsFree={() => launchActivity('hands_free')}
             onOpenRolePlay={() => launchActivity('roleplay')}
             onOpenPracticalDrills={() => launchActivity('practical_drills')}
+            onOpenArcade={() => launchActivity('arcade')}
             onOpenHsk3Readiness={() => launchActivity('hsk3_readiness')}
             onOpenAnalyticsBackup={() => launchActivity('analytics_backup')}
             onOpenExamReport={(track) => {
@@ -3828,6 +3855,24 @@ export default function App() {
             onRecordResult={handleRecordPracticalResult}
             onBack={openDashboard}
           />
+        ) : state.mode === 'arcade' ? (
+          <ArcadeHubView
+            lang={lang}
+            audioSpeed={state.audioSpeed}
+            toneColors={state.toneColors}
+            initialShowHanzi={showHanzi}
+            onBack={openDashboard}
+            onRecordArcadeActivity={(correctCount) => {
+              setState((prev) => ({
+                ...prev,
+                studyActivityHistory: recordStudyActivity(
+                  prev.studyActivityHistory,
+                  Math.max(1, Math.min(6, Math.ceil(correctCount / 3)))
+                ),
+              }));
+            }}
+            onQueueWordsToSrs={(texts) => handleQueueTextsToPrioritySrs(texts, true)}
+          />
         ) : state.mode === 'hsk3_readiness' ? (
           <Hsk3ReadinessView
             lang={lang}
@@ -3837,6 +3882,7 @@ export default function App() {
             focusedReviewCount={dashboardFocusedReviewCount}
             hsk1BestScore={crossLevelBestScores.hsk1BestScore}
             hsk2BestScore={crossLevelBestScores.hsk2BestScore}
+            hsk3BestScore={crossLevelBestScores.hsk3BestScore}
             onLaunchFocusedReview={() => launchFocusedReview()}
             onOpenFlashcards={() => launchActivity('flash')}
             onOpenToneTrainer={() => launchActivity('tone_trainer')}
@@ -3845,6 +3891,12 @@ export default function App() {
               switchLevel('hsk2');
               openLessonsSection('map');
             }}
+            onOpenLessonsHsk3={() => {
+              switchLevel('hsk3');
+              openLessonsSection('map');
+            }}
+            onOpenWritingStudio={() => launchActivity('writing')}
+            onOpenExams={() => launchActivity('exam')}
             onOpenHskk={() => launchActivity('hskk')}
             onOpenRolePlay={() => launchActivity('roleplay')}
             onBack={openDashboard}
@@ -3897,6 +3949,9 @@ export default function App() {
             onBackToDashboard={openDashboard}
             onRecordAnswer={handleRecordDictationAnswer}
             onLaunchFocusedReview={(evs) => launchFocusedReview(evs)}
+            onQueueWordsToSrs={(texts) => {
+              handleQueueTextsToPrioritySrs(texts, true);
+            }}
             onSubscribed={setWaitlistEmail}
           />
         ) : state.mode === 'focused_review' ? (
@@ -5310,6 +5365,38 @@ export default function App() {
                     </div>
 
                     <div className="flex flex-wrap justify-center gap-2 pt-1">
+                      {(() => {
+                        const missedInSession = listeningGymStats.sessionQuestions.filter(
+                          (q) =>
+                            state.listeningGymAnswers[q.id] &&
+                            !state.listeningGymAnswers[q.id].isCorrect
+                        );
+                        if (missedInSession.length === 0) return null;
+                        const missedTexts = missedInSession
+                          .map((q) => q.scriptZh)
+                          .filter((t): t is string => Boolean(t));
+                        const previewCount = extractVocabIdsFromChineseTexts(
+                          missedTexts,
+                          activeVocab,
+                          allVocab,
+                          16
+                        ).length;
+                        if (previewCount === 0) return null;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleQueueTextsToPrioritySrs(missedTexts, true)}
+                            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--hsk-red)] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[var(--hsk-red-dark)] cursor-pointer whitespace-nowrap"
+                          >
+                            <Layers className="h-3.5 w-3.5" />
+                            <span>
+                              {lang === 'en'
+                                ? `Send ${previewCount} missed words to SRS`
+                                : `Invia ${previewCount} vocaboli degli errori in SRS`}
+                            </span>
+                          </button>
+                        );
+                      })()}
                       <button
                         type="button"
                         onClick={() => setListeningGymSummaryOpen(false)}

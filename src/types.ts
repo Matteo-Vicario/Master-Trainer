@@ -26,6 +26,7 @@ export type TrainingMode =
   | 'challenge'
   | 'focused_review'
   | 'errors'
+  | 'arcade'
   | 'analytics_backup';
 export type DailyPlanMinutes = 5 | 10 | 20;
 export type ScreenView = 'dashboard' | 'training';

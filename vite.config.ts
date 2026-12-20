@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'HSK Master — Preparazione Esame HSK 3.0',
           short_name: 'HSK Master',
           description:
-            'Preparazione completa all’esame HSK 3.0 per HSK 1 e HSK 2: 5 simulazioni per livello, 500 vocaboli, lezioni, ascolto, scrittura e flashcard SRS.',
+            'Preparazione completa all’esame HSK 3.0 per HSK 1, HSK 2 e HSK 3: 15 simulazioni, 1.000 vocaboli, lezioni, palestra ascolto, storie, scrittura e flashcard SRS.',
           theme_color: '#F6F2E9',
           background_color: '#F6F2E9',
           display: 'standalone',
@@ -53,7 +53,7 @@ export default defineConfig(() => {
           skipWaiting: true,
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
           globIgnores: ['**/assets/aistudio/**'],
           runtimeCaching: [

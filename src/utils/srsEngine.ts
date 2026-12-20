@@ -227,3 +227,67 @@ export function sortVocabSmartRandom(
 
   return [...shuffleList(tier0), ...shuffleList(tier1), ...shuffleList(tier2)];
 }
+
+/**
+ * Extracts matching vocabulary item IDs from Chinese sentences/dialogues
+ * (prioritizing longer multi-character terms and active-level vocabulary first).
+ */
+export function extractVocabIdsFromChineseTexts(
+  texts: string[],
+  primaryVocab: VocabItem[],
+  fallbackVocab: VocabItem[] = [],
+  maxItems = 14
+): string[] {
+  const joined = texts.filter(Boolean).join(' ');
+  if (!joined) return [];
+
+  const picked: string[] = [];
+  const seenIds = new Set<string>();
+
+  const scanPool = (pool: VocabItem[]) => {
+    const sorted = [...pool].sort((a, b) => b.hanzi.length - a.hanzi.length);
+    for (const item of sorted) {
+      if (picked.length >= maxItems) return;
+      if (seenIds.has(item.id)) continue;
+      if (!item.hanzi || item.hanzi.length === 0) continue;
+      if (joined.includes(item.hanzi)) {
+        seenIds.add(item.id);
+        picked.push(item.id);
+      }
+    }
+  };
+
+  // Prefer multi-char words from the active level first, then single-char, then fallback levels
+  scanPool(primaryVocab.filter((v) => v.hanzi.length >= 2));
+  if (picked.length < maxItems) scanPool(fallbackVocab.filter((v) => v.hanzi.length >= 2));
+  if (picked.length < maxItems) scanPool(primaryVocab.filter((v) => v.hanzi.length === 1));
+  if (picked.length < maxItems) scanPool(fallbackVocab.filter((v) => v.hanzi.length === 1));
+
+  return picked;
+}
+
+/**
+ * Marks the given vocabulary IDs as immediately due in SRS (Tier 0 priority queue)
+ * so the user's next Flashcards / SRS review surfaces them first.
+ */
+export function enqueueVocabIdsToPrioritySrs(
+  existing: Record<string, SrsCardState>,
+  vocabIds: string[],
+  now = Date.now()
+): Record<string, SrsCardState> {
+  if (vocabIds.length === 0) return existing;
+  const next: Record<string, SrsCardState> = { ...existing };
+  for (let i = 0; i < vocabIds.length; i += 1) {
+    const id = vocabIds[i];
+    const prev = existing[id];
+    next[id] = {
+      intervalDays: 0,
+      easeFactor: Math.max(1.3, Number(((prev?.easeFactor ?? 2.4) - 0.1).toFixed(2))),
+      repetitions: 0,
+      lapses: (prev?.lapses ?? 0) + 1,
+      dueAt: now - (vocabIds.length - i) * 1000,
+      lastReviewedAt: now,
+    };
+  }
+  return next;
+}

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Compass,
+  Gamepad2,
   Headphones,
   Keyboard,
   Layers,
@@ -103,6 +104,7 @@ interface EditorialHubProps {
   onOpenHandsFree: () => void;
   onOpenRolePlay: () => void;
   onOpenPracticalDrills: () => void;
+  onOpenArcade: () => void;
   onOpenHsk3Readiness: () => void;
   onOpenAnalyticsBackup: () => void;
   onOpenExamReport: (track?: ExamTrackKey) => void;
@@ -169,6 +171,7 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   onOpenHandsFree,
   onOpenRolePlay,
   onOpenPracticalDrills,
+  onOpenArcade,
   onOpenHsk3Readiness,
   onOpenAnalyticsBackup,
   onOpenExamReport,
@@ -992,14 +995,23 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   if (activeTab === 'practice') {
     const practiceItems = [
       {
+        id: 'arcade',
+        icon: <Gamepad2 className="h-[18px] w-[18px] text-[var(--hsk-red)] shrink-0" strokeWidth={1.7} />,
+        title: isEn ? 'HSK 1 Arcade Room (5 Minigames)' : 'Sala Giochi HSK 1 (5 Minigiochi)',
+        desc: isEn
+          ? 'Pinyin-first rapid learning · Match Blitz · Tone Drop · Audio Sniper · Syntax Train · Market & Classifiers'
+          : 'Apprendimento rapido Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Treno Sintassi · Cassa & Classificatori',
+        onClick: onOpenArcade,
+      },
+      {
         id: 'listening',
         icon: <Headphones {...iconProps} />,
         title: isEn ? 'Listening gym' : 'Palestra di ascolto',
         desc:
           level === 'hsk3'
             ? isEn
-              ? '60 original HSK 3 dialogues · Easy, Medium & Hard'
-              : '60 dialoghi originali HSK 3 · Facile, Medio e Difficile'
+              ? '150 original HSK 3 dialogues · Easy, Medium & Hard'
+              : '150 dialoghi originali HSK 3 · Facile, Medio e Difficile'
             : isEn
             ? '265 exercises total · Original dialogues & Parts 1–4'
             : '265 esercizi in totale · Dialoghi originali e Parti 1–4',

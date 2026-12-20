@@ -710,6 +710,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                   { id: 'all', label: isEn ? `All (${CONFUSABLE_CHAR_GROUPS.length})` : `Tutte (${CONFUSABLE_CHAR_GROUPS.length})` },
                   { id: 'hsk1', label: 'HSK 1' },
                   { id: 'hsk2', label: 'HSK 2' },
+                  { id: 'hsk3', label: 'HSK 3' },
                 ] as const
               ).map((opt) => (
                 <button

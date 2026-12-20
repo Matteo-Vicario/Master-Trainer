@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Headphones,
+  Layers,
   RotateCcw,
   Target,
   Volume2,
@@ -48,6 +49,7 @@ interface DictationViewProps {
   onBackToDashboard: () => void;
   onRecordAnswer: (isCorrect: boolean, event?: DiagnosticEvent) => void;
   onLaunchFocusedReview?: (sessionEvents?: DiagnosticEvent[]) => void;
+  onQueueWordsToSrs?: (texts: string[]) => void;
   onSubscribed?: (email: string) => void;
 }
 
@@ -73,6 +75,7 @@ export const DictationView: React.FC<DictationViewProps> = ({
   onBackToDashboard,
   onRecordAnswer,
   onLaunchFocusedReview,
+  onQueueWordsToSrs,
   onSubscribed,
 }) => {
   const isEn = lang === 'en';
@@ -353,12 +356,30 @@ export const DictationView: React.FC<DictationViewProps> = ({
             <button
               type="button"
               onClick={() => onLaunchFocusedReview(sessionEvents)}
-              className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-4 py-2.5 text-sm font-extrabold text-white hover:bg-[var(--hsk-red-dark)] transition cursor-pointer whitespace-nowrap"
             >
               <Target className="h-4 w-4" />
               {isEn
                 ? 'Start Targeted Zero-Error Review'
                 : 'Avvia Ripasso Mirato (Zero Errori)'}
+            </button>
+          )}
+          {hasMistakes && onQueueWordsToSrs && (
+            <button
+              type="button"
+              onClick={() => {
+                const wrongTexts = [
+                  ...missedWordsSummary,
+                  ...sessionEvents
+                    .filter((ev) => !ev.isCorrect)
+                    .map((ev) => ev.sampleZh || ''),
+                ].filter(Boolean);
+                onQueueWordsToSrs(wrongTexts);
+              }}
+              className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] border border-[var(--ink)] bg-[var(--bg-cream)] px-4 py-2.5 text-sm font-extrabold text-[var(--ink)] hover:bg-[var(--ink)] hover:text-[#FAF7F1] transition cursor-pointer whitespace-nowrap"
+            >
+              <Layers className="h-4 w-4" />
+              {isEn ? 'Send mistakes to SRS queue' : 'Invia errori in SRS prioritario'}
             </button>
           )}
           <button
