@@ -571,6 +571,20 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                 hskkHistory.length > 0 ? hskkHistory[hskkHistory.length - 1] : null;
               const featured = [
                 {
+                  id: 'home_arcade',
+                  icon: (
+                    <Gamepad2
+                      className="h-[18px] w-[18px] text-[var(--hsk-red)] shrink-0"
+                      strokeWidth={1.7}
+                    />
+                  ),
+                  title: isEn ? 'HSK 1 Arcade Room (5 Minigames)' : 'Sala Giochi HSK 1 (5 Minigiochi)',
+                  desc: isEn
+                    ? 'Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Syntax Train · Market'
+                    : 'Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Treno · Cassa',
+                  onClick: onOpenArcade,
+                },
+                {
                   id: 'home_stories',
                   icon: <BookText {...iconProps} />,
                   title: isEn ? 'Graded stories & reading gym' : 'Storie graduate e Palestra Lettura',
@@ -617,32 +631,39 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                 },
               ];
 
-              return featured.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={item.onClick}
-                  className={`group w-full py-4 px-2 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer ${
-                    !isMobileView && idx % 2 === 1 ? 'sm:pl-5 sm:border-l sm:border-[var(--border)]' : 'sm:pr-5'
-                  } ${!isMobileView && idx < 2 ? 'sm:border-b sm:border-[var(--border)]' : ''}`}
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    {item.icon}
-                    <div className="min-w-0">
-                      <div className="text-[15px] font-semibold text-[var(--ink)]">
-                        {item.title}
-                      </div>
-                      <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
-                        {item.desc}
+              return featured.map((item, idx) => {
+                const gridIdx = idx - 1;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className={`group w-full py-4 px-2 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer ${
+                      !isMobileView && idx === 0
+                        ? 'sm:col-span-2 sm:border-b sm:border-[var(--border)]'
+                        : !isMobileView && gridIdx % 2 === 1
+                        ? 'sm:pl-5 sm:border-l sm:border-[var(--border)]'
+                        : 'sm:pr-5'
+                    } ${!isMobileView && gridIdx >= 0 && gridIdx < 2 ? 'sm:border-b sm:border-[var(--border)]' : ''}`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {item.icon}
+                      <div className="min-w-0">
+                        <div className="text-[15px] font-semibold text-[var(--ink)]">
+                          {item.title}
+                        </div>
+                        <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                          {item.desc}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <ChevronRight
-                    className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
-                    strokeWidth={1.6}
-                  />
-                </button>
-              ));
+                    <ChevronRight
+                      className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                      strokeWidth={1.6}
+                    />
+                  </button>
+                );
+              });
             })()}
           </div>
         </section>
