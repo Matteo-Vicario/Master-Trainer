@@ -88,10 +88,15 @@ export function buildMatchBlitzWave(
   category: VocabCategoryKey,
   recentlyUsedIds: Set<string>,
   pairCount = 6,
-  excludeImmediateIds?: Set<string>
+  excludeImmediateIds?: Set<string>,
+  customPool?: VocabItem[]
 ): MatchBlitzPair[] {
   const basePool =
-    category === 'all' ? RAW_VOCAB : RAW_VOCAB.filter((w) => w.category === category);
+    customPool && customPool.length > 0
+      ? customPool
+      : category === 'all'
+      ? RAW_VOCAB
+      : RAW_VOCAB.filter((w) => w.category === category);
 
   const isImmediate = (id: string) => Boolean(excludeImmediateIds && excludeImmediateIds.has(id));
   const unseenNonImmediate = shuffleCopy(

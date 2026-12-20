@@ -1,13 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
   Delete,
+  Pause,
   Play,
   Volume2,
   XCircle,
 } from 'lucide-react';
-import type { AppLanguage, AudioSpeed } from '../types';
 import {
   CLASSIFIER_SPRINT_BANK,
   type CashRegisterChallenge,
@@ -26,20 +26,11 @@ import {
 import { speakSingleText, stopAudio } from '../utils/audioEngine';
 import { PinyinText } from '../utils/toneColor';
 import { playArcadeHit, playArcadeMiss } from '../utils/arcadeAudioFx';
+import { normalizeErrorKey } from '../utils/arcadeStorage';
 import type {
-  ArcadeGameResult,
   ArcadeMistakeDetail,
+  SharedGameProps,
 } from './ArcadeGamesPart1';
-
-interface SharedGameProps {
-  lang: AppLanguage;
-  audioSpeed: AudioSpeed;
-  toneColors: boolean;
-  showHanzi: boolean;
-  sfxEnabled: boolean;
-  onFinish: (result: ArcadeGameResult) => void;
-  onExit: () => void;
-}
 
 function addUniqueMistake(
   list: ArcadeMistakeDetail[],
@@ -56,7 +47,7 @@ function addUniqueMistake(
 // GAME 4: TRENO DELLA SINTASSI (Grammatica & Ordine Frase HSK 1)
 // ============================================================================
 
-type SyntaxTrainMode = 'mixed' | 'slot' | 'order';
+type SyntaxTrainMode = 'mixed' | 'slot' | 'order' | 'mistakes';
 
 export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
   lang,
@@ -64,14 +55,36 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
   toneColors,
   showHanzi,
   sfxEnabled,
+  errorTexts,
+  initialMistakesOnly,
+  dailyMode,
   onFinish,
   onExit,
 }) => {
   const isEn = lang === 'en';
-  const [phase, setPhase] = useState<'ready' | 'playing'>('ready');
-  const [mode, setMode] = useState<SyntaxTrainMode>('mixed');
 
-  const totalRounds = 12;
+  const mistakeSyntaxPool = useMemo<SyntaxTrainItem[]>(() => {
+    if (!errorTexts || errorTexts.size === 0) return [];
+    const allItems: SyntaxTrainItem[] = [...SYNTAX_TRAIN_SLOTS, ...SYNTAX_TRAIN_ORDERS];
+    return allItems.filter(
+      (item) =>
+        errorTexts.has(normalizeErrorKey(item.fullZh)) ||
+        errorTexts.has(normalizeErrorKey(item.fullPy))
+    );
+  }, [errorTexts]);
+
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'paused'>('ready');
+  const [mode, setMode] = useState<SyntaxTrainMode>(
+    initialMistakesOnly && mistakeSyntaxPool.length > 0 ? 'mistakes' : 'mixed'
+  );
+  const [zenMode, setZenMode] = useState<boolean>(false);
+
+  const totalRounds = dailyMode
+    ? dailyMode.targetCount
+    : mode === 'mistakes' && mistakeSyntaxPool.length > 0
+    ? Math.min(12, Math.max(4, mistakeSyntaxPool.length))
+    : 12;
+
   const [roundNum, setRoundNum] = useState(1);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
@@ -79,9 +92,7 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
 
   const [currentItem, setCurrentItem] = useState<SyntaxTrainItem | null>(null);
-  // Slot sub-state
   const [pickedSlotIdx, setPickedSlotIdx] = useState<number | null>(null);
-  // Order sub-state (train carriages)
   const [bankCarriages, setBankCarriages] = useState<
     { uid: number; py: string; zh: string; used: boolean }[]
   >([]);
@@ -93,9 +104,11 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
 
   const slotBagRef = useRef<NonRepeatingBag<SyntaxSlotItem> | null>(null);
   const orderBagRef = useRef<NonRepeatingBag<SyntaxOrderItem> | null>(null);
+  const mistakeBagRef = useRef<NonRepeatingBag<SyntaxTrainItem> | null>(null);
   const missedTextsRef = useRef<string[]>([]);
   const mistakesRef = useRef<ArcadeMistakeDetail[]>([]);
   const advanceTimerRef = useRef<number | null>(null);
+  const dailyAutoStartedRef = useRef(false);
 
   const scoreRef = useRef(0);
   const comboRef = useRef(0);
@@ -103,6 +116,7 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
   const correctRef = useRef(0);
   const roundNumRef = useRef(1);
   const roundTimeLeftRef = useRef(18);
+  const zenModeRef = useRef(zenMode);
 
   scoreRef.current = score;
   comboRef.current = combo;
@@ -110,53 +124,79 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
   correctRef.current = correctCount;
   roundNumRef.current = roundNum;
   roundTimeLeftRef.current = roundTimeLeft;
+  zenModeRef.current = zenMode;
 
   const prepareRound = useCallback((selectedMode: SyntaxTrainMode, idxNum: number) => {
-    const pickKind: 'slot' | 'order' =
-      selectedMode === 'mixed' ? (idxNum % 2 === 1 ? 'slot' : 'order') : selectedMode;
-
     setResolved('idle');
     setPickedSlotIdx(null);
     setTrainCarriages([]);
 
-    if (pickKind === 'slot') {
-      const item = slotBagRef.current!.next();
-      setCurrentItem(item);
-      setBankCarriages([]);
-      setRoundTimeLeft(14);
+    let item: SyntaxTrainItem;
+    if (selectedMode === 'mistakes' && mistakeBagRef.current) {
+      item = mistakeBagRef.current.next();
     } else {
-      const item = orderBagRef.current!.next();
-      setCurrentItem(item);
-      // Guarantee shuffled bank is never accidentally already in exact solved order
+      const pickKind: 'slot' | 'order' =
+        selectedMode === 'mixed'
+          ? idxNum % 2 === 1
+            ? 'slot'
+            : 'order'
+          : selectedMode === 'order'
+          ? 'order'
+          : 'slot';
+      item = pickKind === 'slot' ? slotBagRef.current!.next() : orderBagRef.current!.next();
+    }
+
+    setCurrentItem(item);
+    if (item.kind === 'slot') {
+      setBankCarriages([]);
+      setRoundTimeLeft(18);
+      roundTimeLeftRef.current = 18;
+    } else {
       let shuffled = shuffleCopy(item.tokens.map((t, i) => ({ uid: i, ...t, used: false })));
       if (shuffled.every((t, i) => t.py === item.tokens[i].py) && shuffled.length > 1) {
         [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
       }
       setBankCarriages(shuffled);
-      setRoundTimeLeft(20);
+      setRoundTimeLeft(25);
+      roundTimeLeftRef.current = 25;
     }
   }, []);
 
-  const startGame = () => {
-    stopAudio();
-    if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
-    slotBagRef.current = new NonRepeatingBag(SYNTAX_TRAIN_SLOTS);
-    orderBagRef.current = new NonRepeatingBag(SYNTAX_TRAIN_ORDERS);
-    missedTextsRef.current = [];
-    mistakesRef.current = [];
-    setRoundNum(1);
-    roundNumRef.current = 1;
-    setScore(0);
-    scoreRef.current = 0;
-    setCombo(0);
-    comboRef.current = 0;
-    setMaxCombo(0);
-    maxComboRef.current = 0;
-    setCorrectCount(0);
-    correctRef.current = 0;
-    setPhase('playing');
-    prepareRound(mode, 1);
-  };
+  const startGame = useCallback(
+    (overrideDaily = false) => {
+      stopAudio();
+      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+      slotBagRef.current = new NonRepeatingBag(SYNTAX_TRAIN_SLOTS);
+      orderBagRef.current = new NonRepeatingBag(SYNTAX_TRAIN_ORDERS);
+      mistakeBagRef.current =
+        mistakeSyntaxPool.length > 0 ? new NonRepeatingBag(mistakeSyntaxPool) : null;
+      missedTextsRef.current = [];
+      mistakesRef.current = [];
+      setRoundNum(1);
+      roundNumRef.current = 1;
+      setScore(0);
+      scoreRef.current = 0;
+      setCombo(0);
+      comboRef.current = 0;
+      setMaxCombo(0);
+      maxComboRef.current = 0;
+      setCorrectCount(0);
+      correctRef.current = 0;
+      setPhase('playing');
+      prepareRound(overrideDaily ? 'mixed' : mode, 1);
+    },
+    [mistakeSyntaxPool, mode, prepareRound]
+  );
+
+  useEffect(() => {
+    if (dailyMode && !dailyAutoStartedRef.current) {
+      dailyAutoStartedRef.current = true;
+      setZenMode(false);
+      zenModeRef.current = false;
+      setMode('mixed');
+      startGame(true);
+    }
+  }, [dailyMode, startGame]);
 
   useEffect(() => {
     return () => {
@@ -172,7 +212,8 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
 
       if (isOk) {
         const nextCombo = comboRef.current + 1;
-        const pts = 35 + Math.min(35, nextCombo * 5) + roundTimeLeftRef.current;
+        const timeBonus = zenModeRef.current ? 10 : Math.min(20, roundTimeLeftRef.current);
+        const pts = 35 + Math.min(35, nextCombo * 5) + timeBonus;
         setCombo(nextCombo);
         comboRef.current = nextCombo;
         setMaxCombo((m) => Math.max(m, nextCombo));
@@ -222,13 +263,13 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
       const next = roundNumRef.current + 1;
       setRoundNum(next);
       roundNumRef.current = next;
-      prepareRound(mode, next);
+      prepareRound(dailyMode ? 'mixed' : mode, next);
     }
-  }, [mode, onFinish, prepareRound, totalRounds]);
+  }, [dailyMode, mode, onFinish, prepareRound, totalRounds]);
 
-  // Countdown per train departure
+  // Countdown per train departure (disabled in Zen mode or when paused)
   useEffect(() => {
-    if (phase !== 'playing' || resolved !== 'idle' || !currentItem) return;
+    if (phase !== 'playing' || resolved !== 'idle' || !currentItem || zenMode) return;
     const id = window.setInterval(() => {
       setRoundTimeLeft((t) => {
         if (t <= 1) {
@@ -240,7 +281,7 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [phase, resolved, currentItem, finalizeRound]);
+  }, [phase, resolved, currentItem, zenMode, finalizeRound]);
 
   const handlePickSlot = (idx: number) => {
     if (!currentItem || currentItem.kind !== 'slot' || resolved !== 'idle') return;
@@ -271,11 +312,13 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
 
   if (phase === 'ready') {
     return (
-      <div className="rounded-[6px] border border-[var(--border)] bg-white p-6 sm:p-8">
-        <div className="text-xs font-semibold text-[var(--muted)]">
+      <div className="rounded-[8px] border border-[var(--border-strong)] bg-[#FAF7F1] overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+        <div className="h-1 w-full bg-[var(--forest-green)]" aria-hidden="true" />
+        <div className="p-5 sm:p-8">
+        <div className="text-xs font-semibold text-[var(--forest-green)]">
           {isEn ? 'Game 04 · Grammar & Word Order' : 'Gioco 04 · Grammatica & Ordine della Frase'}
         </div>
-        <h2 className="mt-1.5 text-2xl font-bold text-[var(--ink)] tracking-tight">
+        <h2 className="mt-1.5 font-editorial text-2xl sm:text-3xl font-semibold text-[var(--ink)] tracking-tight">
           {isEn ? 'Syntax Train' : 'Treno della Sintassi'}
         </h2>
         <p className="mt-2 text-sm text-[var(--muted)] max-w-2xl leading-relaxed">
@@ -284,60 +327,108 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
             : 'Aggancia il vagone grammaticale mancante (shì, yǒu, zài, bù/méi, ma, le, de) oppure componi il convoglio di 4 vagoni Pinyin nell’ordine cinese esatto prima che parta il treno. 48 sfide HSK 1 originali.'}
         </p>
 
-        <div className="mt-5">
-          <div className="text-xs font-semibold text-[var(--muted)] mb-2">
-            {isEn ? 'Track mode' : 'Modalità binario'}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['mixed', isEn ? 'Mixed (Alternating)' : 'Misto (Alternato)'],
-                ['slot', isEn ? 'Snap Missing Particle (24)' : 'Aggancia Particella (24)'],
-                ['order', isEn ? 'Build the Train (24)' : 'Componi il Convoglio (24)'],
-              ] as const
-            ).map(([id, lbl]) => (
+        <div className="mt-5 space-y-4">
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+              {isEn ? 'Track mode' : 'Modalità binario'}
+            </div>
+            <div className="flex flex-wrap gap-2">
               <button
-                key={id}
                 type="button"
-                onClick={() => setMode(id)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  mode === id
+                disabled={mistakeSyntaxPool.length === 0}
+                onClick={() => setMode('mistakes')}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums disabled:opacity-45 disabled:cursor-not-allowed ${
+                  mode === 'mistakes'
+                    ? 'bg-[var(--hsk-red)] text-white'
+                    : 'border border-[#E8B8B8] bg-[var(--hsk-red-light)]/55 text-[var(--hsk-red-dark)] hover:bg-[var(--hsk-red-light)]'
+                }`}
+              >
+                {isEn
+                  ? `My Mistakes (${mistakeSyntaxPool.length})`
+                  : `Solo i miei errori (${mistakeSyntaxPool.length})`}
+              </button>
+              {(
+                [
+                  ['mixed', isEn ? 'Mixed (Alternating)' : 'Misto (Alternato)'],
+                  ['slot', isEn ? 'Snap Missing Particle (24)' : 'Aggancia Particella (24)'],
+                  ['order', isEn ? 'Build the Train (24)' : 'Componi il Convoglio (24)'],
+                ] as const
+              ).map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setMode(id)}
+                  className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    mode === id
+                      ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                      : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+              {isEn ? 'Pace / Timer' : 'Ritmo / Timer'}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setZenMode(false)}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  !zenMode
                     ? 'bg-[var(--ink)] text-[#FAF7F1]'
                     : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
                 }`}
               >
-                {lbl}
+                {isEn ? 'Timed (18s / 25s)' : 'A tempo (18s / 25s)'}
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setZenMode(true)}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  zenMode
+                    ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                    : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                }`}
+              >
+                {isEn ? 'Zen (No timer)' : 'Zen (Senza timer)'}
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 pt-5 border-t border-[var(--border)] flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={startGame}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => startGame(false)}
+            className="min-h-[46px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] border-b-2 border-[#851F17] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
           >
             <Play className="h-4 w-4" />
-            {isEn ? 'Start 12-Train Run' : 'Avvia 12 Convogli'}
+            {isEn ? `Start ${totalRounds}-Train Run` : `Avvia ${totalRounds} Convogli`}
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[46px] rounded-[5px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {isEn ? 'Back to Arcade' : 'Torna alla Sala Giochi'}
           </button>
+        </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-[6px] border border-[var(--border)] bg-white p-4 sm:p-6">
+    <div className="rounded-[8px] border border-[var(--border-strong)] bg-white overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+      <div className="h-1 w-full bg-[var(--forest-green)]" aria-hidden="true" />
       {/* HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-4 text-sm tabular-nums">
+      <div className="px-4 sm:px-6 py-3.5 bg-[#FAF7F1] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 sm:gap-4 text-sm tabular-nums">
           <div className="font-bold text-[var(--ink)]">
             {isEn ? `Train ${roundNum}/${totalRounds}` : `Treno ${roundNum}/${totalRounds}`}
           </div>
@@ -346,10 +437,10 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
             <span className="text-xs text-[var(--muted)]">{isEn ? 'Departure' : 'Partenza'} </span>
             <span
               className={`font-bold ${
-                roundTimeLeft <= 5 ? 'text-[var(--hsk-red)]' : 'text-[var(--ink)]'
+                !zenMode && roundTimeLeft <= 5 ? 'text-[var(--hsk-red)]' : 'text-[var(--ink)]'
               }`}
             >
-              {roundTimeLeft}s
+              {zenMode ? 'Zen ∞' : `${roundTimeLeft}s`}
             </span>
           </div>
           <span className="text-[var(--border-strong)]">·</span>
@@ -363,19 +454,48 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
             <span className="font-bold text-[var(--forest-green)]">{combo}</span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onExit}
-          className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
-        >
-          {isEn ? 'Exit' : 'Esci'}
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              stopAudio();
+              setPhase((p) => (p === 'playing' ? 'paused' : 'playing'));
+            }}
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer whitespace-nowrap"
+          >
+            {phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            {phase === 'paused' ? (isEn ? 'Resume' : 'Riprendi') : isEn ? 'Pause' : 'Pausa'}
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
+          >
+            {isEn ? 'Exit' : 'Esci'}
+          </button>
+        </div>
       </div>
 
-      {currentItem && (
-        <div className="mt-5">
+      <div className="p-4 sm:p-6">
+      {phase === 'paused' ? (
+        <div className="py-14 text-center rounded-[6px] border border-[var(--border)] bg-[#FAF7F1]">
+          <p className="font-editorial text-xl font-semibold text-[var(--ink)]">
+            {isEn ? 'Train paused' : 'Convoglio in pausa'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPhase('playing')}
+            className="mt-3 min-h-[44px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] px-5 py-2 text-sm font-bold text-white cursor-pointer"
+          >
+            <Play className="h-4 w-4" />
+            {isEn ? 'Resume' : 'Riprendi'}
+          </button>
+        </div>
+      ) : (
+        currentItem && (
+        <div>
           {/* Prompt Meaning */}
-          <div className="text-xs font-semibold text-[var(--muted)]">
+          <div className="text-xs font-semibold text-[var(--forest-green)]">
             {currentItem.kind === 'slot'
               ? isEn
                 ? 'Snap the right particle wagon into the gap'
@@ -384,14 +504,14 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
               ? 'Tap the Pinyin carriages in exact Chinese order'
               : 'Tocca i vagoni Pinyin nell’ordine cinese corretto'}
           </div>
-          <div className="mt-1 text-lg sm:text-xl font-bold text-[var(--ink)]">
+          <div className="mt-1 font-editorial text-xl sm:text-2xl font-semibold text-[var(--ink)]">
             “{isEn ? currentItem.meaningEn : currentItem.meaningIt}”
           </div>
 
           {/* SLOT MODE */}
           {currentItem.kind === 'slot' ? (
             <>
-              <div className="mt-4 rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)]/60 p-5 text-center">
+              <div className="mt-4 rounded-[6px] border border-[var(--border-strong)] bg-[#FAF7F1] p-5 text-center">
                 <div className="flex flex-wrap items-center justify-center gap-2 text-xl sm:text-2xl font-bold">
                   {currentItem.beforePy && (
                     <PinyinText text={currentItem.beforePy} toneColors={toneColors} />
@@ -420,12 +540,12 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
                   const isCorrectOpt = idx === currentItem.correctIndex;
                   const isPicked = idx === pickedSlotIdx;
                   let btnCls =
-                    'border-[var(--border)] bg-white hover:bg-[var(--bg-cream)] hover:border-[var(--ink)]';
+                    'border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-white hover:bg-[#FAF7F1] hover:border-[var(--ink)] active:translate-y-[1px]';
                   if (resolved !== 'idle') {
                     if (isCorrectOpt) {
-                      btnCls = 'border-[var(--forest-green)] bg-[var(--forest-green-light)]';
+                      btnCls = 'border-[var(--forest-green)] border-b-2 bg-[var(--forest-green-light)]';
                     } else if (isPicked) {
-                      btnCls = 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)]';
+                      btnCls = 'border-[var(--hsk-red)] border-b-2 bg-[var(--hsk-red-light)]';
                     } else {
                       btnCls = 'border-[var(--border)] bg-white opacity-50';
                     }
@@ -436,7 +556,7 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
                       type="button"
                       disabled={resolved !== 'idle'}
                       onClick={() => handlePickSlot(idx)}
-                      className={`min-h-[64px] rounded-[6px] border p-3 text-center transition-all cursor-pointer disabled:cursor-default ${btnCls}`}
+                      className={`min-h-[68px] rounded-[6px] border p-3 text-center transition-all cursor-pointer disabled:cursor-default ${btnCls}`}
                     >
                       <div className="text-lg font-bold">
                         <PinyinText text={opt.py} toneColors={toneColors} />
@@ -522,10 +642,10 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
                       type="button"
                       disabled={c.used || resolved !== 'idle'}
                       onClick={() => handleAddCarriage(c.uid)}
-                      className={`min-h-[52px] px-4 py-2 rounded-[4px] border text-left transition-all ${
+                      className={`min-h-[54px] px-4 py-2 rounded-[6px] border text-left transition-all active:translate-y-[1px] ${
                         c.used
                           ? 'border-dashed border-[var(--border)] bg-transparent opacity-30 cursor-default'
-                          : 'border-[var(--border-strong)] bg-white hover:border-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer'
+                          : 'border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-white hover:border-[var(--ink)] hover:bg-[#FAF7F1] cursor-pointer'
                       }`}
                     >
                       <div className="text-base font-bold">
@@ -601,7 +721,9 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
             </div>
           )}
         </div>
+        )
       )}
+      </div>
     </div>
   );
 };
@@ -610,7 +732,7 @@ export const SyntaxTrainGame: React.FC<SharedGameProps> = ({
 // GAME 5: CASSA & CLASSIFICATORI SPRINT (Numeri, Orologio SVG, Prezzi, Classificatori)
 // ============================================================================
 
-type MarketMode = 'mixed' | 'cash' | 'clock' | 'classifiers';
+type MarketMode = 'mixed' | 'cash' | 'clock' | 'classifiers' | 'mistakes';
 
 type MarketRound =
   | { kind: 'cash'; data: CashRegisterChallenge }
@@ -668,14 +790,59 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
   toneColors,
   showHanzi,
   sfxEnabled,
+  errorTexts,
+  initialMistakesOnly,
+  dailyMode,
   onFinish,
   onExit,
 }) => {
   const isEn = lang === 'en';
-  const [phase, setPhase] = useState<'ready' | 'playing'>('ready');
-  const [mode, setMode] = useState<MarketMode>('mixed');
 
-  const totalRounds = 12;
+  const mistakeClassifierPool = useMemo(() => {
+    if (!errorTexts || errorTexts.size === 0) return [];
+    return CLASSIFIER_SPRINT_BANK.filter((d) => {
+      const cleanNoun = d.nounZh.replace(/（.*）/g, '').trim();
+      const phraseZh = `${d.qtyZh}${d.correctClassifier.zh}${cleanNoun}`;
+      const phrasePy = `${d.qtyPy} ${d.correctClassifier.py} ${d.nounPy}`;
+      return (
+        errorTexts.has(normalizeErrorKey(phraseZh)) ||
+        errorTexts.has(normalizeErrorKey(phrasePy)) ||
+        errorTexts.has(normalizeErrorKey(cleanNoun))
+      );
+    });
+  }, [errorTexts]);
+
+  const hasClockMistakes = useMemo(() => {
+    if (!errorTexts || errorTexts.size === 0) return false;
+    for (const key of errorTexts) {
+      if (key.includes('点') || key.includes('diǎn')) return true;
+    }
+    return false;
+  }, [errorTexts]);
+
+  const hasCashMistakes = useMemo(() => {
+    if (!errorTexts || errorTexts.size === 0) return false;
+    for (const key of errorTexts) {
+      if (key.includes('块') || key.includes('kuài') || key.includes('元')) return true;
+    }
+    return false;
+  }, [errorTexts]);
+
+  const marketErrorCount =
+    mistakeClassifierPool.length + (hasClockMistakes ? 1 : 0) + (hasCashMistakes ? 1 : 0);
+
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'paused'>('ready');
+  const [mode, setMode] = useState<MarketMode>(
+    initialMistakesOnly && marketErrorCount > 0 ? 'mistakes' : 'mixed'
+  );
+  const [zenMode, setZenMode] = useState<boolean>(false);
+
+  const totalRounds = dailyMode
+    ? dailyMode.targetCount
+    : mode === 'mistakes' && marketErrorCount > 0
+    ? Math.min(12, Math.max(6, marketErrorCount * 2))
+    : 12;
+
   const [roundNum, setRoundNum] = useState(1);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
@@ -685,20 +852,23 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
   const [keypadVal, setKeypadVal] = useState('');
   const [pickedOpt, setPickedOpt] = useState<number | null>(null);
   const [resolved, setResolved] = useState<'idle' | 'correct' | 'wrong'>('idle');
-  const [roundSeconds, setRoundSeconds] = useState(12);
+  const [roundSeconds, setRoundSeconds] = useState(18);
 
   const classifierBagRef = useRef<NonRepeatingBag<ClassifierSprintChallenge> | null>(null);
+  const mistakeClassifierBagRef = useRef<NonRepeatingBag<ClassifierSprintChallenge> | null>(null);
   const lastCashRef = useRef<string | undefined>(undefined);
   const lastClockRef = useRef<string | undefined>(undefined);
   const missedTextsRef = useRef<string[]>([]);
   const mistakesRef = useRef<ArcadeMistakeDetail[]>([]);
+  const dailyAutoStartedRef = useRef(false);
 
   const scoreRef = useRef(0);
   const comboRef = useRef(0);
   const maxComboRef = useRef(0);
   const correctRef = useRef(0);
   const roundNumRef = useRef(1);
-  const roundSecondsRef = useRef(12);
+  const roundSecondsRef = useRef(18);
+  const zenModeRef = useRef(zenMode);
 
   scoreRef.current = score;
   comboRef.current = combo;
@@ -706,11 +876,19 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
   correctRef.current = correctCount;
   roundNumRef.current = roundNum;
   roundSecondsRef.current = roundSeconds;
+  zenModeRef.current = zenMode;
 
   const dealMarketRound = useCallback(
     (selectedMode: MarketMode, idxNum: number) => {
       let nextKind: 'cash' | 'clock' | 'classifier';
-      if (selectedMode === 'mixed') {
+      if (selectedMode === 'mistakes') {
+        const available: ('cash' | 'clock' | 'classifier')[] = [];
+        if (mistakeClassifierPool.length > 0) available.push('classifier');
+        if (hasCashMistakes) available.push('cash');
+        if (hasClockMistakes) available.push('clock');
+        const cycle = available.length > 0 ? available : (['cash', 'clock', 'classifier'] as const);
+        nextKind = cycle[(idxNum - 1) % cycle.length];
+      } else if (selectedMode === 'mixed') {
         const cycle: ('cash' | 'clock' | 'classifier')[] = ['cash', 'clock', 'classifier'];
         nextKind = cycle[(idxNum - 1) % 3];
       } else if (selectedMode === 'classifiers') {
@@ -727,47 +905,68 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
         const data = generateCashRegisterChallenge(lastCashRef.current);
         lastCashRef.current = data.expectedInput;
         setRound({ kind: 'cash', data });
-        setRoundSeconds(12);
+        setRoundSeconds(18);
+        roundSecondsRef.current = 18;
         speakSingleText(data.promptZh, Math.min(1.0, audioSpeed));
       } else if (nextKind === 'clock') {
         const data = generateClockSprintChallenge(lastClockRef.current);
         lastClockRef.current = data.options[data.correctIndex].label;
         setRound({ kind: 'clock', data });
-        setRoundSeconds(12);
+        setRoundSeconds(17);
+        roundSecondsRef.current = 17;
         speakSingleText(data.promptZh, Math.min(1.0, audioSpeed));
       } else {
-        const data = classifierBagRef.current!.next();
+        const data =
+          selectedMode === 'mistakes' && mistakeClassifierBagRef.current
+            ? mistakeClassifierBagRef.current.next()
+            : classifierBagRef.current!.next();
         setRound({ kind: 'classifier', data });
-        setRoundSeconds(10);
+        setRoundSeconds(15);
+        roundSecondsRef.current = 15;
         const cleanNoun = data.nounZh.replace(/（.*）/g, '').trim();
         if (cleanNoun) {
           speakSingleText(cleanNoun, Math.min(1.0, audioSpeed));
         }
       }
     },
-    [audioSpeed]
+    [audioSpeed, hasCashMistakes, hasClockMistakes, mistakeClassifierPool.length]
   );
 
-  const startGame = () => {
-    stopAudio();
-    classifierBagRef.current = new NonRepeatingBag(CLASSIFIER_SPRINT_BANK);
-    lastCashRef.current = undefined;
-    lastClockRef.current = undefined;
-    missedTextsRef.current = [];
-    mistakesRef.current = [];
-    setRoundNum(1);
-    roundNumRef.current = 1;
-    setScore(0);
-    scoreRef.current = 0;
-    setCombo(0);
-    comboRef.current = 0;
-    setMaxCombo(0);
-    maxComboRef.current = 0;
-    setCorrectCount(0);
-    correctRef.current = 0;
-    setPhase('playing');
-    dealMarketRound(mode, 1);
-  };
+  const startGame = useCallback(
+    (overrideDaily = false) => {
+      stopAudio();
+      classifierBagRef.current = new NonRepeatingBag(CLASSIFIER_SPRINT_BANK);
+      mistakeClassifierBagRef.current =
+        mistakeClassifierPool.length > 0 ? new NonRepeatingBag(mistakeClassifierPool) : null;
+      lastCashRef.current = undefined;
+      lastClockRef.current = undefined;
+      missedTextsRef.current = [];
+      mistakesRef.current = [];
+      setRoundNum(1);
+      roundNumRef.current = 1;
+      setScore(0);
+      scoreRef.current = 0;
+      setCombo(0);
+      comboRef.current = 0;
+      setMaxCombo(0);
+      maxComboRef.current = 0;
+      setCorrectCount(0);
+      correctRef.current = 0;
+      setPhase('playing');
+      dealMarketRound(overrideDaily ? 'mixed' : mode, 1);
+    },
+    [dealMarketRound, mistakeClassifierPool, mode]
+  );
+
+  useEffect(() => {
+    if (dailyMode && !dailyAutoStartedRef.current) {
+      dailyAutoStartedRef.current = true;
+      setZenMode(false);
+      zenModeRef.current = false;
+      setMode('mixed');
+      startGame(true);
+    }
+  }, [dailyMode, startGame]);
 
   useEffect(() => {
     return () => stopAudio();
@@ -783,7 +982,8 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
       }
       if (isOk) {
         const nextCombo = comboRef.current + 1;
-        const pts = 30 + roundSecondsRef.current * 2 + Math.min(30, nextCombo * 5);
+        const speedBonus = zenModeRef.current ? 12 : Math.min(24, roundSecondsRef.current * 2);
+        const pts = 30 + speedBonus + Math.min(30, nextCombo * 5);
         setCombo(nextCombo);
         comboRef.current = nextCombo;
         setMaxCombo((m) => Math.max(m, nextCombo));
@@ -846,13 +1046,13 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
       const next = roundNumRef.current + 1;
       setRoundNum(next);
       roundNumRef.current = next;
-      dealMarketRound(mode, next);
+      dealMarketRound(dailyMode ? 'mixed' : mode, next);
     }
-  }, [dealMarketRound, mode, onFinish, totalRounds]);
+  }, [dailyMode, dealMarketRound, mode, onFinish, totalRounds]);
 
-  // Round countdown
+  // Round countdown (disabled in Zen mode or when paused)
   useEffect(() => {
-    if (phase !== 'playing' || resolved !== 'idle' || !round) return;
+    if (phase !== 'playing' || resolved !== 'idle' || !round || zenMode) return;
     const id = window.setInterval(() => {
       setRoundSeconds((s) => {
         if (s <= 1) {
@@ -864,7 +1064,7 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [phase, resolved, round, concludeRound]);
+  }, [phase, resolved, round, zenMode, concludeRound]);
 
   const handleKeypadPress = useCallback(
     (key: string) => {
@@ -909,11 +1109,13 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
 
   if (phase === 'ready') {
     return (
-      <div className="rounded-[6px] border border-[var(--border)] bg-white p-6 sm:p-8">
-        <div className="text-xs font-semibold text-[var(--muted)]">
+      <div className="rounded-[8px] border border-[var(--border-strong)] bg-[#FAF7F1] overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+        <div className="h-1 w-full bg-[var(--gold)]" aria-hidden="true" />
+        <div className="p-5 sm:p-8">
+        <div className="text-xs font-semibold text-[var(--gold)]">
           {isEn ? 'Game 05 · Practical Reflexes' : 'Gioco 05 · Numeri, Ore, Prezzi & Classificatori'}
         </div>
-        <h2 className="mt-1.5 text-2xl font-bold text-[var(--ink)] tracking-tight">
+        <h2 className="mt-1.5 font-editorial text-2xl sm:text-3xl font-semibold text-[var(--ink)] tracking-tight">
           {isEn ? 'Market & Classifiers Sprint' : 'Cassa & Classificatori Sprint'}
         </h2>
         <p className="mt-2 text-sm text-[var(--muted)] max-w-2xl leading-relaxed">
@@ -922,61 +1124,109 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
             : 'Tre meccaniche pratiche in un solo sprint: digita numeri e prezzi RMB sul tastierino di cassa, abbina gli orari cinesi agli orologi analogici e cattura al volo il classificatore HSK 1 giusto (gè, běn, bēi, zhī, zhāng, jiàn, wǎn, wèi).'}
         </p>
 
-        <div className="mt-5">
-          <div className="text-xs font-semibold text-[var(--muted)] mb-2">
-            {isEn ? 'Sprint mode' : 'Modalità sprint'}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['mixed', isEn ? 'Market Mix (All 3)' : 'Mercato Misto (Tutti e 3)'],
-                ['cash', isEn ? 'Cash Register (Numbers & ¥)' : 'Cassa Rapida (Numeri & ¥)'],
-                ['clock', isEn ? 'Live Clocks (diǎn/bàn/kè)' : 'Orologio Live (diǎn/bàn/kè)'],
-                ['classifiers', isEn ? 'Classifiers Catcher (28)' : 'Classificatori al Volo (28)'],
-              ] as const
-            ).map(([id, lbl]) => (
+        <div className="mt-5 space-y-4">
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+              {isEn ? 'Sprint mode' : 'Modalità sprint'}
+            </div>
+            <div className="flex flex-wrap gap-2">
               <button
-                key={id}
                 type="button"
-                onClick={() => setMode(id)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  mode === id
+                disabled={marketErrorCount === 0}
+                onClick={() => setMode('mistakes')}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums disabled:opacity-45 disabled:cursor-not-allowed ${
+                  mode === 'mistakes'
+                    ? 'bg-[var(--hsk-red)] text-white'
+                    : 'border border-[#E8B8B8] bg-[var(--hsk-red-light)]/55 text-[var(--hsk-red-dark)] hover:bg-[var(--hsk-red-light)]'
+                }`}
+              >
+                {isEn
+                  ? `My Mistakes (${marketErrorCount})`
+                  : `Solo i miei errori (${marketErrorCount})`}
+              </button>
+              {(
+                [
+                  ['mixed', isEn ? 'Market Mix (All 3)' : 'Mercato Misto (Tutti e 3)'],
+                  ['cash', isEn ? 'Cash Register (Numbers & ¥)' : 'Cassa Rapida (Numeri & ¥)'],
+                  ['clock', isEn ? 'Live Clocks (diǎn/bàn/kè)' : 'Orologio Live (diǎn/bàn/kè)'],
+                  ['classifiers', isEn ? 'Classifiers Catcher (28)' : 'Classificatori al Volo (28)'],
+                ] as const
+              ).map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setMode(id)}
+                  className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    mode === id
+                      ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                      : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+              {isEn ? 'Pace / Timer' : 'Ritmo / Timer'}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setZenMode(false)}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  !zenMode
                     ? 'bg-[var(--ink)] text-[#FAF7F1]'
                     : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
                 }`}
               >
-                {lbl}
+                {isEn ? 'Timed (15s–18s)' : 'A tempo (15s–18s)'}
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setZenMode(true)}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  zenMode
+                    ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                    : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                }`}
+              >
+                {isEn ? 'Zen (No timer)' : 'Zen (Senza timer)'}
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 pt-5 border-t border-[var(--border)] flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={startGame}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => startGame(false)}
+            className="min-h-[46px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] border-b-2 border-[#851F17] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
           >
             <Play className="h-4 w-4" />
-            {isEn ? 'Start 12-Round Sprint' : 'Avvia Sprint 12 Turni'}
+            {isEn ? `Start ${totalRounds}-Round Sprint` : `Avvia Sprint ${totalRounds} Turni`}
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[46px] rounded-[5px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {isEn ? 'Back to Arcade' : 'Torna alla Sala Giochi'}
           </button>
+        </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-[6px] border border-[var(--border)] bg-white p-4 sm:p-6">
+    <div className="rounded-[8px] border border-[var(--border-strong)] bg-white overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+      <div className="h-1 w-full bg-[var(--gold)]" aria-hidden="true" />
       {/* HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-4 text-sm tabular-nums">
+      <div className="px-4 sm:px-6 py-3.5 bg-[#FAF7F1] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 sm:gap-4 text-sm tabular-nums">
           <div className="font-bold text-[var(--ink)]">
             {isEn ? `Round ${roundNum}/${totalRounds}` : `Turno ${roundNum}/${totalRounds}`}
           </div>
@@ -985,10 +1235,10 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
             <span className="text-xs text-[var(--muted)]">{isEn ? 'Time' : 'Tempo'} </span>
             <span
               className={`font-bold ${
-                roundSeconds <= 4 ? 'text-[var(--hsk-red)]' : 'text-[var(--ink)]'
+                !zenMode && roundSeconds <= 5 ? 'text-[var(--hsk-red)]' : 'text-[var(--ink)]'
               }`}
             >
-              {roundSeconds}s
+              {zenMode ? 'Zen ∞' : `${roundSeconds}s`}
             </span>
           </div>
           <span className="text-[var(--border-strong)]">·</span>
@@ -1002,19 +1252,49 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
             <span className="font-bold text-[var(--forest-green)]">{combo}</span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onExit}
-          className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
-        >
-          {isEn ? 'Exit' : 'Esci'}
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              stopAudio();
+              setPhase((p) => (p === 'playing' ? 'paused' : 'playing'));
+            }}
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer whitespace-nowrap"
+          >
+            {phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            {phase === 'paused' ? (isEn ? 'Resume' : 'Riprendi') : isEn ? 'Pause' : 'Pausa'}
+          </button>
+          <button
+            type="button"
+            onClick={onExit}
+            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
+          >
+            {isEn ? 'Exit' : 'Esci'}
+          </button>
+        </div>
       </div>
 
+      <div className="p-4 sm:p-6">
+      {phase === 'paused' ? (
+        <div className="py-14 text-center rounded-[6px] border border-[var(--border)] bg-[#FAF7F1]">
+          <p className="font-editorial text-xl font-semibold text-[var(--ink)]">
+            {isEn ? 'Sprint paused' : 'Sprint in pausa'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setPhase('playing')}
+            className="mt-3 min-h-[44px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] px-5 py-2 text-sm font-bold text-white cursor-pointer"
+          >
+            <Play className="h-4 w-4" />
+            {isEn ? 'Resume' : 'Riprendi'}
+          </button>
+        </div>
+      ) : (
+        <>
       {/* SUB-MODE A: CASH REGISTER KEYPAD */}
       {round?.kind === 'cash' && (
-        <div className="mt-4 sm:mt-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 items-start">
-          <div className="rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)]/60 p-3.5 sm:p-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 items-start">
+          <div className="rounded-[6px] border border-[var(--border-strong)] bg-[#FAF7F1] p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[11px] sm:text-xs font-semibold text-[var(--muted)]">
@@ -1075,7 +1355,7 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
                   type="button"
                   disabled={resolved !== 'idle'}
                   onClick={() => handleKeypadPress(digit)}
-                  className="min-h-[48px] rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-[var(--bg-sand)] active:scale-[0.97] text-lg font-bold font-mono tabular-nums text-[var(--ink)] cursor-pointer disabled:opacity-50"
+                  className="min-h-[50px] rounded-[5px] border border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-[#FAF7F1] hover:bg-[var(--bg-sand)] active:translate-y-[1px] text-lg font-bold font-mono tabular-nums text-[var(--ink)] cursor-pointer disabled:opacity-50"
                 >
                   {digit}
                 </button>
@@ -1084,7 +1364,7 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
                 type="button"
                 disabled={resolved !== 'idle' || round.data.subKind === 'number'}
                 onClick={() => handleKeypadPress('.')}
-                className="min-h-[48px] rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-[var(--bg-sand)] active:scale-[0.97] text-lg font-bold font-mono text-[var(--ink)] cursor-pointer disabled:opacity-35"
+                className="min-h-[50px] rounded-[5px] border border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-[#FAF7F1] hover:bg-[var(--bg-sand)] active:translate-y-[1px] text-lg font-bold font-mono text-[var(--ink)] cursor-pointer disabled:opacity-35"
               >
                 .
               </button>
@@ -1092,7 +1372,7 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
                 type="button"
                 disabled={resolved !== 'idle'}
                 onClick={() => handleKeypadPress('0')}
-                className="min-h-[48px] rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)]/60 hover:bg-[var(--bg-sand)] active:scale-[0.97] text-lg font-bold font-mono text-[var(--ink)] cursor-pointer disabled:opacity-50"
+                className="min-h-[50px] rounded-[5px] border border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-[#FAF7F1] hover:bg-[var(--bg-sand)] active:translate-y-[1px] text-lg font-bold font-mono text-[var(--ink)] cursor-pointer disabled:opacity-50"
               >
                 0
               </button>
@@ -1101,7 +1381,7 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
                 disabled={resolved !== 'idle'}
                 onClick={() => handleKeypadPress('DEL')}
                 aria-label={isEn ? 'Delete' : 'Cancella'}
-                className="min-h-[48px] rounded-[4px] border border-[var(--border)] bg-white hover:bg-[var(--bg-cream)] active:scale-[0.97] flex items-center justify-center text-[var(--ink)] cursor-pointer disabled:opacity-50"
+                className="min-h-[50px] rounded-[5px] border border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-white hover:bg-[#FAF7F1] active:translate-y-[1px] flex items-center justify-center text-[var(--ink)] cursor-pointer disabled:opacity-50"
               >
                 <Delete className="h-5 w-5" />
               </button>
@@ -1111,7 +1391,7 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
               type="button"
               disabled={resolved !== 'idle' || !keypadVal}
               onClick={() => handleKeypadPress('OK')}
-              className="mt-2.5 w-full min-h-[48px] rounded-[4px] bg-[var(--hsk-red)] text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] active:scale-[0.99] disabled:opacity-45 cursor-pointer"
+              className="mt-2.5 w-full min-h-[48px] rounded-[5px] bg-[var(--hsk-red)] border-b-2 border-[#851F17] text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] active:translate-y-[1px] disabled:opacity-45 cursor-pointer"
             >
               <span>{isEn ? 'Confirm on Register' : 'Conferma in Cassa'}</span>
               <span className="hidden sm:inline opacity-80 font-normal ml-1">
@@ -1152,12 +1432,12 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
               const isCorrectOpt = idx === round.data.correctIndex;
               const isPicked = idx === pickedOpt;
               let cls =
-                'border-[var(--border)] bg-white hover:bg-[var(--bg-cream)] hover:border-[var(--ink)]';
+                'border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-white hover:bg-[#FAF7F1] hover:border-[var(--ink)] active:translate-y-[1px]';
               if (resolved !== 'idle') {
                 if (isCorrectOpt) {
-                  cls = 'border-[var(--forest-green)] bg-[var(--forest-green-light)]';
+                  cls = 'border-[var(--forest-green)] border-b-2 bg-[var(--forest-green-light)]';
                 } else if (isPicked) {
-                  cls = 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)]';
+                  cls = 'border-[var(--hsk-red)] border-b-2 bg-[var(--hsk-red-light)]';
                 } else {
                   cls = 'border-[var(--border)] bg-white opacity-50';
                 }
@@ -1221,12 +1501,12 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
               const isCorrectOpt = idx === round.data.correctIndex;
               const isPicked = idx === pickedOpt;
               let cls =
-                'border-[var(--border)] bg-white hover:bg-[var(--bg-cream)] hover:border-[var(--ink)]';
+                'border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-white hover:bg-[#FAF7F1] hover:border-[var(--ink)] active:translate-y-[1px]';
               if (resolved !== 'idle') {
                 if (isCorrectOpt) {
-                  cls = 'border-[var(--forest-green)] bg-[var(--forest-green-light)]';
+                  cls = 'border-[var(--forest-green)] border-b-2 bg-[var(--forest-green-light)]';
                 } else if (isPicked) {
-                  cls = 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)]';
+                  cls = 'border-[var(--hsk-red)] border-b-2 bg-[var(--hsk-red-light)]';
                 } else {
                   cls = 'border-[var(--border)] bg-white opacity-50';
                 }
@@ -1307,6 +1587,9 @@ export const MarketClassifierSprintGame: React.FC<SharedGameProps> = ({
           </button>
         </div>
       )}
+        </>
+      )}
+      </div>
     </div>
   );
 };

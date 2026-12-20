@@ -3861,6 +3861,18 @@ export default function App() {
             audioSpeed={state.audioSpeed}
             toneColors={state.toneColors}
             initialShowHanzi={showHanzi}
+            srsPriorityTexts={(() => {
+              const now = Date.now();
+              const errorSet = new Set(state.errorIds);
+              const texts: string[] = [];
+              for (const v of allVocab) {
+                const srs = state.srsCards[v.id];
+                if (errorSet.has(v.id) || (srs && (srs.lapses > 0 || srs.dueAt <= now))) {
+                  texts.push(v.hanzi, v.pinyin);
+                }
+              }
+              return texts;
+            })()}
             onBack={openDashboard}
             onRecordArcadeActivity={(correctCount) => {
               setState((prev) => ({

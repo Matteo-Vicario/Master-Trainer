@@ -578,10 +578,10 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                       strokeWidth={1.7}
                     />
                   ),
-                  title: isEn ? 'HSK 1 Arcade Room (5 Minigames)' : 'Sala Giochi HSK 1 (5 Minigiochi)',
+                  title: isEn ? 'HSK 1 Arcade Room (6 Minigames)' : 'Sala Giochi HSK 1 (6 Minigiochi)',
                   desc: isEn
-                    ? 'Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Syntax Train · Market'
-                    : 'Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Treno · Cassa',
+                    ? 'Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Syntax Train · Market · Compass'
+                    : 'Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Treno · Cassa · Bussola',
                   onClick: onOpenArcade,
                 },
                 {
@@ -1018,10 +1018,10 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
       {
         id: 'arcade',
         icon: <Gamepad2 className="h-[18px] w-[18px] text-[var(--hsk-red)] shrink-0" strokeWidth={1.7} />,
-        title: isEn ? 'HSK 1 Arcade Room (5 Minigames)' : 'Sala Giochi HSK 1 (5 Minigiochi)',
+        title: isEn ? 'HSK 1 Arcade Room (6 Minigames)' : 'Sala Giochi HSK 1 (6 Minigiochi)',
         desc: isEn
-          ? 'Pinyin-first rapid learning · Match Blitz · Tone Drop · Audio Sniper · Syntax Train · Market & Classifiers'
-          : 'Apprendimento rapido Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Treno Sintassi · Cassa & Classificatori',
+          ? 'Pinyin-first rapid learning · Match Blitz · Tone Drop · Audio Sniper · Syntax Train · Market · Visual Compass & Positions'
+          : 'Apprendimento rapido Pinyin-first · Match Blitz · Tone Drop · Audio Sniper · Treno Sintassi · Cassa · Bussola & Posizioni',
         onClick: onOpenArcade,
       },
       {

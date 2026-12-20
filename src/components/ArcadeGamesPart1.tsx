@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Headphones,
   Heart,
+  Minus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Volume2,
   XCircle,
@@ -29,13 +32,15 @@ import {
   playArcadeTick,
   playArcadeWaveClear,
 } from '../utils/arcadeAudioFx';
+import { normalizeErrorKey } from '../utils/arcadeStorage';
 
 export type ArcadeGameId =
   | 'match_blitz'
   | 'tone_drop'
   | 'audio_sniper'
   | 'syntax_train'
-  | 'market_sprint';
+  | 'market_sprint'
+  | 'spatial_compass';
 
 export interface ArcadeMistakeDetail {
   pinyin: string;
@@ -55,12 +60,21 @@ export interface ArcadeGameResult {
   mistakes: ArcadeMistakeDetail[];
 }
 
-interface SharedGameProps {
+export interface DailyStageConfig {
+  targetCount: number;
+  stageIndex: number;
+  totalStages: number;
+}
+
+export interface SharedGameProps {
   lang: AppLanguage;
   audioSpeed: AudioSpeed;
   toneColors: boolean;
   showHanzi: boolean;
   sfxEnabled: boolean;
+  errorTexts?: Set<string>;
+  initialMistakesOnly?: boolean;
+  dailyMode?: DailyStageConfig;
   onFinish: (result: ArcadeGameResult) => void;
   onExit: () => void;
 }
@@ -80,18 +94,39 @@ function addUniqueMistake(
 // GAME 1: PINYIN MATCH BLITZ (Vocabolario & Memoria Rapida)
 // ============================================================================
 
+type MatchDurationSetting = 45 | 60 | 'untimed';
+type MatchDisplayMode = 'pinyin' | 'audio_only';
+
 export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
   lang,
   audioSpeed,
   toneColors,
   showHanzi,
   sfxEnabled,
+  errorTexts,
+  initialMistakesOnly,
+  dailyMode,
   onFinish,
   onExit,
 }) => {
   const isEn = lang === 'en';
+
+  const mistakeVocabPool = useMemo(() => {
+    if (!errorTexts || errorTexts.size === 0) return [];
+    return RAW_VOCAB.filter(
+      (w) =>
+        errorTexts.has(normalizeErrorKey(w.hanzi)) ||
+        errorTexts.has(normalizeErrorKey(w.pinyin))
+    );
+  }, [errorTexts]);
+
   const [phase, setPhase] = useState<'ready' | 'playing' | 'paused'>('ready');
   const [category, setCategory] = useState<VocabCategoryKey>('all');
+  const [useMistakesOnly, setUseMistakesOnly] = useState<boolean>(
+    Boolean(initialMistakesOnly && mistakeVocabPool.length > 0)
+  );
+  const [displayMode, setDisplayMode] = useState<MatchDisplayMode>('pinyin');
+  const [durationSetting, setDurationSetting] = useState<MatchDurationSetting>(60);
   const [timeLeft, setTimeLeft] = useState(60);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
@@ -113,27 +148,54 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
   const missedTextsRef = useRef<string[]>([]);
   const mistakesRef = useRef<ArcadeMistakeDetail[]>([]);
   const finishedRef = useRef(false);
+  const dailyAutoStartedRef = useRef(false);
 
   const scoreRef = useRef(0);
   const maxComboRef = useRef(0);
   const correctRef = useRef(0);
   const attemptsRef = useRef(0);
   const wavesRef = useRef(0);
+  const durationSettingRef = useRef<MatchDurationSetting>(durationSetting);
 
   scoreRef.current = score;
   maxComboRef.current = maxCombo;
   correctRef.current = correctCount;
   attemptsRef.current = totalAttempts;
   wavesRef.current = wavesCleared;
+  durationSettingRef.current = durationSetting;
+
+  const finishRun = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    stopAudio();
+    if (!dailyMode && attemptsRef.current === 0) {
+      onExit();
+      return;
+    }
+    onFinish({
+      gameId: 'match_blitz',
+      score: scoreRef.current,
+      correctCount: correctRef.current,
+      totalAttempts: attemptsRef.current,
+      maxCombo: maxComboRef.current,
+      wavesOrRounds: wavesRef.current,
+      missedTexts: [...missedTextsRef.current],
+      mistakes: [...mistakesRef.current],
+    });
+  }, [dailyMode, onExit, onFinish]);
 
   const dealWave = useCallback(
-    (cat: VocabCategoryKey) => {
-      const catPoolSize =
-        cat === 'all' ? RAW_VOCAB.length : RAW_VOCAB.filter((w) => w.category === cat).length;
+    (cat: VocabCategoryKey, mistakesFlag: boolean) => {
+      const customPool = mistakesFlag && mistakeVocabPool.length > 0 ? mistakeVocabPool : undefined;
+      const catPoolSize = customPool
+        ? customPool.length
+        : cat === 'all'
+        ? RAW_VOCAB.length
+        : RAW_VOCAB.filter((w) => w.category === cat).length;
       if (seenIdsRef.current.size >= Math.max(6, catPoolSize - 5)) {
         seenIdsRef.current.clear();
       }
-      const pairs = buildMatchBlitzWave(cat, seenIdsRef.current, 6, prevWaveIdsRef.current);
+      const pairs = buildMatchBlitzWave(cat, seenIdsRef.current, 6, prevWaveIdsRef.current, customPool);
       prevWaveIdsRef.current = new Set(pairs.map((p) => p.id));
       pairs.forEach((p) => seenIdsRef.current.add(p.id));
       setLeftCol(shuffleCopy(pairs));
@@ -143,26 +205,45 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
       setSelectedRightId(null);
       setWrongFlash(null);
     },
-    []
+    [mistakeVocabPool]
   );
 
-  const startGame = () => {
-    stopAudio();
-    finishedRef.current = false;
-    seenIdsRef.current.clear();
-    prevWaveIdsRef.current.clear();
-    missedTextsRef.current = [];
-    mistakesRef.current = [];
-    setTimeLeft(60);
-    setScore(0);
-    setCombo(0);
-    setMaxCombo(0);
-    setWavesCleared(0);
-    setCorrectCount(0);
-    setTotalAttempts(0);
-    dealWave(category);
-    setPhase('playing');
-  };
+  const startGame = useCallback(
+    (overrideDaily = false) => {
+      stopAudio();
+      finishedRef.current = false;
+      seenIdsRef.current.clear();
+      prevWaveIdsRef.current.clear();
+      missedTextsRef.current = [];
+      mistakesRef.current = [];
+      const activeDuration = overrideDaily ? 75 : durationSettingRef.current;
+      setTimeLeft(typeof activeDuration === 'number' ? activeDuration : 0);
+      setScore(0);
+      scoreRef.current = 0;
+      setCombo(0);
+      setMaxCombo(0);
+      maxComboRef.current = 0;
+      setWavesCleared(0);
+      wavesRef.current = 0;
+      setCorrectCount(0);
+      correctRef.current = 0;
+      setTotalAttempts(0);
+      attemptsRef.current = 0;
+      dealWave(overrideDaily ? 'all' : category, overrideDaily ? false : useMistakesOnly);
+      setPhase('playing');
+    },
+    [category, dealWave, useMistakesOnly]
+  );
+
+  useEffect(() => {
+    if (dailyMode && !dailyAutoStartedRef.current) {
+      dailyAutoStartedRef.current = true;
+      setDurationSetting(60);
+      durationSettingRef.current = 60;
+      setDisplayMode('pinyin');
+      startGame(true);
+    }
+  }, [dailyMode, startGame]);
 
   useEffect(() => {
     return () => {
@@ -170,26 +251,16 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
     };
   }, []);
 
+  const isTimed = Boolean(dailyMode) || durationSetting !== 'untimed';
+  const baseTimerTotal = dailyMode ? 75 : typeof durationSetting === 'number' ? durationSetting : 60;
+
   useEffect(() => {
-    if (phase !== 'playing') return;
+    if (phase !== 'playing' || !isTimed) return;
     const timer = window.setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(timer);
-          if (!finishedRef.current) {
-            finishedRef.current = true;
-            stopAudio();
-            onFinish({
-              gameId: 'match_blitz',
-              score: scoreRef.current,
-              correctCount: correctRef.current,
-              totalAttempts: attemptsRef.current,
-              maxCombo: maxComboRef.current,
-              wavesOrRounds: wavesRef.current,
-              missedTexts: [...missedTextsRef.current],
-              mistakes: [...mistakesRef.current],
-            });
-          }
+          finishRun();
           return 0;
         }
         if (prev <= 6) playArcadeTick(sfxEnabled);
@@ -197,19 +268,23 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [phase, onFinish, sfxEnabled]);
+  }, [phase, isTimed, finishRun, sfxEnabled]);
 
   const resolvePair = useCallback(
     (lId: string, rId: string) => {
       setTotalAttempts((n) => n + 1);
+      attemptsRef.current += 1;
       if (lId === rId) {
         const nextCombo = combo + 1;
         const mult = Math.min(4, 1 + Math.floor(nextCombo / 3));
-        const pts = 20 * mult;
+        const pts = (displayMode === 'audio_only' ? 25 : 20) * mult;
         setCombo(nextCombo);
         setMaxCombo((m) => Math.max(m, nextCombo));
+        maxComboRef.current = Math.max(maxComboRef.current, nextCombo);
         setScore((s) => s + pts);
+        scoreRef.current += pts;
         setCorrectCount((c) => c + 1);
+        correctRef.current += 1;
         playArcadeHit(sfxEnabled, nextCombo);
 
         const nextMatched = new Set(matchedIds);
@@ -220,13 +295,22 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
 
         if (nextMatched.size >= leftCol.length) {
           playArcadeWaveClear(sfxEnabled);
-          setWavesCleared((w) => w + 1);
+          const nextWaves = wavesRef.current + 1;
+          setWavesCleared(nextWaves);
+          wavesRef.current = nextWaves;
           setScore((s) => s + 60);
-          setTimeLeft((t) => Math.min(90, t + 6));
+          scoreRef.current += 60;
+          if (isTimed && !dailyMode) {
+            setTimeLeft((t) => Math.min(90, t + 6));
+          }
           setWaveBonusBanner(true);
           window.setTimeout(() => {
             setWaveBonusBanner(false);
-            dealWave(category);
+            if (dailyMode && nextWaves >= dailyMode.targetCount) {
+              finishRun();
+            } else {
+              dealWave(dailyMode ? 'all' : category, dailyMode ? false : useMistakesOnly);
+            }
           }, 340);
         }
       } else {
@@ -249,7 +333,19 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
         }, 320);
       }
     },
-    [combo, matchedIds, leftCol, sfxEnabled, dealWave, category]
+    [
+      combo,
+      displayMode,
+      matchedIds,
+      leftCol,
+      sfxEnabled,
+      isTimed,
+      dailyMode,
+      finishRun,
+      dealWave,
+      category,
+      useMistakesOnly,
+    ]
   );
 
   const handlePickLeft = (item: MatchBlitzPair) => {
@@ -272,33 +368,124 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
   };
 
   if (phase === 'ready') {
+    const startLabel =
+      durationSetting === 'untimed'
+        ? isEn
+          ? 'Start Untimed Practice'
+          : 'Inizia Senza Timer'
+        : isEn
+        ? `Start ${durationSetting}s Blitz`
+        : `Inizia Blitz ${durationSetting}s`;
+
     return (
-      <div className="rounded-[6px] border border-[var(--border)] bg-white p-6 sm:p-8">
-        <div className="text-xs font-semibold text-[var(--muted)]">
+      <div className="rounded-[8px] border border-[var(--border-strong)] bg-[#FAF7F1] overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+        <div className="h-1 w-full bg-[var(--hsk-red)]" aria-hidden="true" />
+        <div className="p-5 sm:p-8">
+        <div className="text-xs font-semibold text-[var(--hsk-red)]">
           {isEn ? 'Game 01 · Vocabulary & Speed Recall' : 'Gioco 01 · Vocabolario & Memoria Rapida'}
         </div>
-        <h2 className="mt-1.5 text-2xl font-bold text-[var(--ink)] tracking-tight">
+        <h2 className="mt-1.5 font-editorial text-2xl sm:text-3xl font-semibold text-[var(--ink)] tracking-tight">
           Pinyin Match Blitz
         </h2>
         <p className="mt-2 text-sm text-[var(--muted)] max-w-2xl leading-relaxed">
           {isEn
-            ? 'Match 6 Pinyin cards on the left with their meanings on the right. Every cleared board adds +6 seconds and deals a brand-new non-repeating HSK 1 wave. Tapping any Pinyin tile speaks it aloud.'
-            : 'Abbina le 6 tessere Pinyin a sinistra ai rispettivi significati a destra. Ogni griglia completata regala +6 secondi e distribuisce una nuova ondata HSK 1 senza ripetizioni. Toccare una tessera Pinyin la pronuncia subito.'}
+            ? 'Match 6 cards on the left with their meanings on the right. Choose standard Pinyin or Audio-Only ear training, and pick 45s, 60s, or untimed practice.'
+            : 'Abbina le 6 tessere a sinistra ai significati a destra. Scegli tra Pinyin classico o modalità Solo Audio per allenare l’orecchio, con timer da 45s, 60s oppure senza timer.'}
         </p>
 
-        <div className="mt-5">
+        {/* Display Mode + Duration Row */}
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+              {isEn ? 'Card mode' : 'Modalità tessere'}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setDisplayMode('pinyin')}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[5px] text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  displayMode === 'pinyin'
+                    ? 'bg-[var(--ink)] text-[#FAF7F1] border border-[var(--ink)]'
+                    : 'border border-[var(--border)] bg-white text-[var(--ink)] hover:bg-[var(--bg-sand)]/70'
+                }`}
+              >
+                {isEn ? 'Pinyin + Audio' : 'Pinyin + Audio'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDisplayMode('audio_only')}
+                className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  displayMode === 'audio_only'
+                    ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                    : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                }`}
+              >
+                <Headphones className="h-3.5 w-3.5" />
+                {isEn ? 'Audio Only (Hidden text)' : 'Solo Audio (Testo nascosto)'}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+              {isEn ? 'Session duration' : 'Durata partita'}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  [45, '45s'],
+                  [60, '60s'],
+                  ['untimed', isEn ? '∞ No timer' : '∞ Senza timer'],
+                ] as const
+              ).map(([dur, lbl]) => (
+                <button
+                  key={String(dur)}
+                  type="button"
+                  onClick={() => setDurationSetting(dur)}
+                  className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                    durationSetting === dur
+                      ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                      : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Category & My Mistakes Deck */}
+        <div className="mt-4">
           <div className="text-xs font-semibold text-[var(--muted)] mb-2">
-            {isEn ? 'Choose HSK 1 category deck' : 'Scegli mazzo di categorie HSK 1'}
+            {isEn ? 'Choose HSK 1 deck' : 'Scegli mazzo HSK 1'}
           </div>
           <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              disabled={mistakeVocabPool.length === 0}
+              onClick={() => setUseMistakesOnly(true)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums disabled:opacity-45 disabled:cursor-not-allowed ${
+                useMistakesOnly
+                  ? 'bg-[var(--hsk-red)] text-white'
+                  : 'border border-[#E8B8B8] bg-[var(--hsk-red-light)]/55 text-[var(--hsk-red-dark)] hover:bg-[var(--hsk-red-light)]'
+              }`}
+            >
+              {isEn
+                ? `My Mistakes (${mistakeVocabPool.length})`
+                : `Solo i miei errori (${mistakeVocabPool.length})`}
+            </button>
             {CATEGORIES.map((c) => {
-              const active = category === c.key;
+              const active = !useMistakesOnly && category === c.key;
               return (
                 <button
                   key={c.key}
                   type="button"
-                  onClick={() => setCategory(c.key)}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  onClick={() => {
+                    setUseMistakesOnly(false);
+                    setCategory(c.key);
+                  }}
+                  className={`min-h-[44px] px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-[var(--ink)] text-[#FAF7F1]'
                       : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
@@ -311,22 +498,23 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 pt-5 border-t border-[var(--border)] flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={startGame}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => startGame(false)}
+            className="min-h-[46px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] border-b-2 border-[#851F17] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
           >
             <Play className="h-4 w-4" />
-            {isEn ? 'Start 60s Blitz' : 'Inizia Blitz 60s'}
+            {startLabel}
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[46px] rounded-[5px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {isEn ? 'Back to Arcade' : 'Torna alla Sala Giochi'}
           </button>
+        </div>
         </div>
       </div>
     );
@@ -335,18 +523,19 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
   const mult = Math.min(4, 1 + Math.floor(combo / 3));
 
   return (
-    <div className="rounded-[6px] border border-[var(--border)] bg-white p-4 sm:p-6">
+    <div className="rounded-[8px] border border-[var(--border-strong)] bg-white overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+      <div className="h-1 w-full bg-[var(--hsk-red)]" aria-hidden="true" />
       {/* Compact Arcade HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-4 text-sm tabular-nums">
+      <div className="px-4 sm:px-6 py-3.5 bg-[#FAF7F1] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 sm:gap-4 text-sm tabular-nums">
           <div>
             <span className="text-xs text-[var(--muted)]">{isEn ? 'Time' : 'Tempo'} </span>
             <span
               className={`font-bold text-base ${
-                timeLeft <= 10 ? 'text-[var(--hsk-red)]' : 'text-[var(--ink)]'
+                isTimed && timeLeft <= 10 ? 'text-[var(--hsk-red)]' : 'text-[var(--ink)]'
               }`}
             >
-              {timeLeft}s
+              {isTimed ? `${timeLeft}s` : '∞'}
             </span>
           </div>
           <span className="text-[var(--border-strong)]">·</span>
@@ -363,11 +552,17 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
           </div>
           <span className="text-[var(--border-strong)] hidden sm:inline">·</span>
           <div className="hidden sm:block text-xs text-[var(--muted)]">
-            {isEn ? `Wave ${wavesCleared + 1}` : `Ondata ${wavesCleared + 1}`}
+            {dailyMode
+              ? isEn
+                ? `Board ${Math.min(wavesCleared + 1, dailyMode.targetCount)}/${dailyMode.targetCount}`
+                : `Griglia ${Math.min(wavesCleared + 1, dailyMode.targetCount)}/${dailyMode.targetCount}`
+              : isEn
+              ? `Wave ${wavesCleared + 1}`
+              : `Ondata ${wavesCleared + 1}`}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setPhase((p) => (p === 'playing' ? 'paused' : 'playing'))}
@@ -376,87 +571,127 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
             {phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
             {phase === 'paused' ? (isEn ? 'Resume' : 'Riprendi') : isEn ? 'Pause' : 'Pausa'}
           </button>
-          <button
-            type="button"
-            onClick={startGame}
-            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] cursor-pointer whitespace-nowrap"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {isEn ? 'Restart' : 'Riavvia'}
-          </button>
+          {!dailyMode && isTimed && (
+            <button
+              type="button"
+              onClick={() => startGame(false)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] cursor-pointer whitespace-nowrap"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {isEn ? 'Restart' : 'Riavvia'}
+            </button>
+          )}
+          {!dailyMode && !isTimed && (
+            <button
+              type="button"
+              onClick={finishRun}
+              className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
+            >
+              {isEn ? 'End' : 'Fine'}
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Time progress hairline */}
-      <div className="mt-3 h-1.5 w-full rounded-full bg-[var(--bg-sand)] overflow-hidden">
-        <div
-          className="h-full transition-all duration-300"
-          style={{
-            width: `${Math.min(100, (timeLeft / 60) * 100)}%`,
-            backgroundColor: timeLeft <= 10 ? 'var(--hsk-red)' : 'var(--forest-green)',
-          }}
-        />
-      </div>
+      {/* Time progress hairline (only when timed) */}
+      {isTimed && (
+        <div className="h-1 w-full bg-[var(--bg-sand)] overflow-hidden">
+          <div
+            className="h-full transition-all duration-300"
+            style={{
+              width: `${Math.min(100, (timeLeft / baseTimerTotal) * 100)}%`,
+              backgroundColor: timeLeft <= 10 ? 'var(--hsk-red)' : 'var(--forest-green)',
+            }}
+          />
+        </div>
+      )}
 
+      <div className="p-4 sm:p-6">
       {waveBonusBanner && (
-        <div className="mt-3 rounded-[4px] bg-[var(--forest-green-light)] border border-[#B9DEC8] px-3 py-2 text-center text-xs font-bold text-[var(--forest-green-dark)]">
-          {isEn ? 'Board cleared! +60 pts · +6s bonus' : 'Griglia completata! +60 punti · +6s bonus'}
+        <div className="mb-3 rounded-[5px] bg-[var(--forest-green-light)] border border-[#B9DEC8] px-3 py-2 text-center text-xs font-bold text-[var(--forest-green-dark)]">
+          {dailyMode
+            ? isEn
+              ? 'Board cleared! +60 pts'
+              : 'Griglia completata! +60 punti'
+            : isTimed
+            ? isEn
+              ? 'Board cleared! +60 pts · +6s bonus'
+              : 'Griglia completata! +60 punti · +6s bonus'
+            : isEn
+            ? 'Board cleared! +60 pts'
+            : 'Griglia completata! +60 punti'}
         </div>
       )}
 
       {phase === 'paused' ? (
-        <div className="py-16 text-center">
-          <p className="text-base font-bold text-[var(--ink)]">
+        <div className="py-16 text-center rounded-[6px] border border-[var(--border)] bg-[#FAF7F1]">
+          <p className="font-editorial text-xl font-semibold text-[var(--ink)]">
             {isEn ? 'Game paused' : 'Partita in pausa'}
           </p>
           <button
             type="button"
             onClick={() => setPhase('playing')}
-            className="mt-4 min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2 text-sm font-bold text-white cursor-pointer"
+            className="mt-4 min-h-[44px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] px-5 py-2 text-sm font-bold text-white cursor-pointer"
           >
             <Play className="h-4 w-4" />
             {isEn ? 'Resume' : 'Riprendi'}
           </button>
         </div>
       ) : (
-        <div className="mt-4 sm:mt-5 grid grid-cols-2 gap-2 sm:gap-5">
-          {/* Left column: Pinyin + Audio */}
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-5">
+          {/* Left column: Pinyin or Audio-Only */}
           <div className="space-y-2 sm:space-y-2.5">
             <div className="text-[11px] sm:text-xs font-semibold text-[var(--muted)] px-1">
-              Pinyin {showHanzi ? '+ Hanzi' : ''}
+              {displayMode === 'audio_only'
+                ? isEn
+                  ? 'Tap to hear audio'
+                  : 'Tocca per ascoltare'
+                : `Pinyin ${showHanzi ? '+ Hanzi' : ''}`}
             </div>
-            {leftCol.map((item) => {
+            {leftCol.map((item, idx) => {
               const isMatched = matchedIds.has(item.id);
               const isSelected = selectedLeftId === item.id;
               const isWrong = wrongFlash?.leftId === item.id;
+              const hideText = displayMode === 'audio_only' && !isMatched;
               return (
                 <button
                   key={item.id}
                   type="button"
                   disabled={isMatched}
                   onClick={() => handlePickLeft(item)}
-                  className={`w-full min-h-[52px] sm:min-h-[56px] rounded-[4px] border px-2.5 sm:px-3.5 py-2 text-left transition-all duration-150 flex items-center justify-between gap-1.5 active:scale-[0.98] ${
+                  className={`w-full min-h-[54px] sm:min-h-[58px] rounded-[6px] border px-2.5 sm:px-3.5 py-2 text-left transition-all duration-150 flex items-center justify-between gap-1.5 active:translate-y-[1px] ${
                     isMatched
                       ? 'border-transparent bg-[var(--bg-cream)]/60 opacity-30 cursor-default'
                       : isWrong
-                      ? 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)] text-[var(--hsk-red-dark)] translate-x-1'
+                      ? 'border-[var(--hsk-red)] border-b-2 bg-[var(--hsk-red-light)] text-[var(--hsk-red-dark)] translate-x-1'
                       : isSelected
-                      ? 'border-[var(--ink)] bg-[var(--bg-sand)] ring-1 ring-[var(--ink)] cursor-pointer'
-                      : 'border-[var(--border)] bg-[var(--bg-cream)]/40 hover:bg-[var(--bg-cream)] hover:border-[var(--border-strong)] cursor-pointer'
+                      ? 'border-[var(--ink)] border-b-2 bg-[var(--bg-sand)] ring-1 ring-[var(--ink)] cursor-pointer'
+                      : 'border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-[#FAF7F1] hover:bg-[var(--bg-sand)]/70 hover:border-[var(--ink)] cursor-pointer'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="text-[15px] sm:text-lg font-bold leading-snug break-words">
-                      <PinyinText text={item.pinyin} toneColors={toneColors} />
+                  {hideText ? (
+                    <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-[var(--ink)]">
+                      <Volume2 className="h-4 w-4 text-[var(--hsk-red)] shrink-0" />
+                      <span className="tabular-nums">
+                        {isEn ? `Audio #${idx + 1}` : `Audio #${idx + 1}`}
+                      </span>
                     </div>
-                    {showHanzi && (
-                      <div className="hanzi-text text-[11px] sm:text-xs text-[var(--muted)] mt-0.5">
-                        {item.hanzi}
+                  ) : (
+                    <>
+                      <div className="min-w-0">
+                        <div className="text-[15px] sm:text-lg font-bold leading-snug break-words">
+                          <PinyinText text={item.pinyin} toneColors={toneColors} />
+                        </div>
+                        {showHanzi && (
+                          <div className="hanzi-text text-[11px] sm:text-xs text-[var(--muted)] mt-0.5">
+                            {item.hanzi}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                  {!isMatched && (
-                    <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--muted)] shrink-0" />
+                      {!isMatched && (
+                        <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--muted)] shrink-0" />
+                      )}
+                    </>
                   )}
                 </button>
               );
@@ -478,14 +713,14 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
                   type="button"
                   disabled={isMatched}
                   onClick={() => handlePickRight(item)}
-                  className={`w-full min-h-[52px] sm:min-h-[56px] rounded-[4px] border px-2.5 sm:px-3.5 py-2 text-left transition-all duration-150 flex items-center active:scale-[0.98] ${
+                  className={`w-full min-h-[54px] sm:min-h-[58px] rounded-[6px] border px-2.5 sm:px-3.5 py-2 text-left transition-all duration-150 flex items-center active:translate-y-[1px] ${
                     isMatched
                       ? 'border-transparent bg-[var(--bg-cream)]/60 opacity-30 cursor-default'
                       : isWrong
-                      ? 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)] text-[var(--hsk-red-dark)] -translate-x-1'
+                      ? 'border-[var(--hsk-red)] border-b-2 bg-[var(--hsk-red-light)] text-[var(--hsk-red-dark)] -translate-x-1'
                       : isSelected
-                      ? 'border-[var(--ink)] bg-[var(--bg-sand)] ring-1 ring-[var(--ink)] cursor-pointer'
-                      : 'border-[var(--border)] bg-white hover:bg-[var(--bg-cream)] hover:border-[var(--border-strong)] cursor-pointer'
+                      ? 'border-[var(--ink)] border-b-2 bg-[var(--bg-sand)] ring-1 ring-[var(--ink)] cursor-pointer'
+                      : 'border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-white hover:bg-[#FAF7F1] hover:border-[var(--ink)] cursor-pointer'
                   }`}
                 >
                   <span className="text-[13px] sm:text-[15px] font-semibold text-[var(--ink)] leading-snug line-clamp-2">
@@ -497,21 +732,97 @@ export const PinyinMatchBlitzGame: React.FC<SharedGameProps> = ({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };
 
 // ============================================================================
-// GAME 2: TONE DROP (PIOGGIA DEI 4 TONI) — 60FPS TRANSFORM DROP + 4 TONE CURVES
+// SHARED LIVES SELECTOR (1..20 OR UNLIMITED) FOR ARCADE SURVIVAL GAMES
+// ============================================================================
+
+type LivesSetting = number | 'unlimited';
+
+const LIVES_PRESETS: LivesSetting[] = [1, 3, 5, 10, 'unlimited'];
+
+const LivesSelector: React.FC<{
+  value: LivesSetting;
+  onChange: (next: LivesSetting) => void;
+  isEn: boolean;
+}> = ({ value, onChange, isEn }) => {
+  const numericVal = typeof value === 'number' ? value : 3;
+  return (
+    <div>
+      <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+        {isEn ? 'Lives (1 to unlimited)' : 'Vite (da 1 a illimitate)'}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {LIVES_PRESETS.map((preset) => {
+          const active = value === preset;
+          return (
+            <button
+              key={String(preset)}
+              type="button"
+              onClick={() => onChange(preset)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                active
+                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                  : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+              }`}
+            >
+              {preset === 'unlimited'
+                ? isEn
+                  ? '∞ Unlimited'
+                  : '∞ Illimitate'
+                : `${preset} ${preset === 1 ? (isEn ? 'life' : 'vita') : isEn ? 'lives' : 'vite'}`}
+            </button>
+          );
+        })}
+
+        {/* Fine-grained stepper for any custom count (e.g., 2, 4, 7...) */}
+        <div
+          className="inline-flex items-center rounded-[4px] border border-[var(--border)] bg-white overflow-hidden"
+          role="group"
+          aria-label={isEn ? 'Custom lives count' : 'Numero personalizzato di vite'}
+        >
+          <button
+            type="button"
+            onClick={() => onChange(Math.max(1, numericVal - 1))}
+            disabled={typeof value === 'number' && value <= 1}
+            aria-label={isEn ? 'Decrease lives' : 'Riduci vite'}
+            className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--bg-cream)] disabled:opacity-35 cursor-pointer"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="px-2.5 text-xs font-bold text-[var(--ink)] tabular-nums min-w-[34px] text-center">
+            {value === 'unlimited' ? '∞' : value}
+          </span>
+          <button
+            type="button"
+            onClick={() => onChange(typeof value === 'number' ? Math.min(20, value + 1) : 1)}
+            disabled={typeof value === 'number' && value >= 20}
+            aria-label={isEn ? 'Increase lives' : 'Aumenta vite'}
+            className="min-h-[44px] min-w-[40px] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--bg-cream)] disabled:opacity-35 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================================
+// GAME 2: TONE DROP (PIOGGIA DEI 4 TONI) — 60FPS TRANSFORM DROP + 2x AUTO AUDIO
 // ============================================================================
 
 type ToneDropSpeed = 'calm' | 'normal' | 'turbo';
-type ToneDropDeck = 'all' | 'twins';
+type ToneDropDeck = 'all' | 'twins' | 'mistakes';
 
 const DROP_DURATION_MS: Record<ToneDropSpeed, number> = {
-  calm: 9500,
-  normal: 6800,
-  turbo: 4600,
+  calm: 10500,
+  normal: 7800,
+  turbo: 5200,
 };
 
 const TONE_BUTTON_META: {
@@ -562,13 +873,29 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
   toneColors,
   showHanzi,
   sfxEnabled,
+  errorTexts,
+  initialMistakesOnly,
+  dailyMode,
   onFinish,
   onExit,
 }) => {
   const isEn = lang === 'en';
+
+  const mistakeTonePool = useMemo(() => {
+    if (!errorTexts || errorTexts.size === 0) return [];
+    return TONE_DROP_BANK.filter(
+      (i) =>
+        errorTexts.has(normalizeErrorKey(i.hanzi)) ||
+        errorTexts.has(normalizeErrorKey(i.pinyin))
+    );
+  }, [errorTexts]);
+
   const [phase, setPhase] = useState<'ready' | 'playing' | 'paused'>('ready');
   const [speed, setSpeed] = useState<ToneDropSpeed>('normal');
-  const [deckMode, setDeckMode] = useState<ToneDropDeck>('all');
+  const [deckMode, setDeckMode] = useState<ToneDropDeck>(
+    initialMistakesOnly && mistakeTonePool.length > 0 ? 'mistakes' : 'all'
+  );
+  const [livesConfig, setLivesConfig] = useState<LivesSetting>(dailyMode ? 'unlimited' : 3);
 
   const [lives, setLives] = useState(3);
   const [score, setScore] = useState(0);
@@ -590,11 +917,13 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
   const arenaRef = useRef<HTMLDivElement | null>(null);
   const pausedProgressRef = useRef<number>(0);
   const feedbackTimerRef = useRef<number | null>(null);
+  const repeatAudioTimerRef = useRef<number | null>(null);
   const missedTextsRef = useRef<string[]>([]);
   const mistakesRef = useRef<ArcadeMistakeDetail[]>([]);
   const finishedRef = useRef(false);
 
   // Latest refs for callbacks
+  const livesConfigRef = useRef<LivesSetting>(livesConfig);
   const livesRef = useRef(lives);
   const scoreRef = useRef(score);
   const comboRef = useRef(combo);
@@ -604,6 +933,7 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
   const currentItemRef = useRef(currentItem);
   const feedbackRef = useRef(feedback);
 
+  livesConfigRef.current = livesConfig;
   livesRef.current = lives;
   scoreRef.current = score;
   comboRef.current = combo;
@@ -612,6 +942,13 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
   attemptsRef.current = totalAttempts;
   currentItemRef.current = currentItem;
   feedbackRef.current = feedback;
+
+  const clearRepeatAudio = useCallback(() => {
+    if (repeatAudioTimerRef.current !== null) {
+      window.clearTimeout(repeatAudioTimerRef.current);
+      repeatAudioTimerRef.current = null;
+    }
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (rafRef.current !== null) {
@@ -622,7 +959,21 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
       window.clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = null;
     }
-  }, []);
+    clearRepeatAudio();
+  }, [clearRepeatAudio]);
+
+  const playWordTwice = useCallback(
+    (text: string, rate: number) => {
+      clearRepeatAudio();
+      speakSingleText(text, rate, 'n', () => {
+        repeatAudioTimerRef.current = window.setTimeout(() => {
+          repeatAudioTimerRef.current = null;
+          speakSingleText(text, rate, 'n');
+        }, 650);
+      });
+    },
+    [clearRepeatAudio]
+  );
 
   useEffect(() => {
     return () => {
@@ -636,6 +987,10 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
     finishedRef.current = true;
     clearTimers();
     stopAudio();
+    if (attemptsRef.current === 0) {
+      onExit();
+      return;
+    }
     onFinish({
       gameId: 'tone_drop',
       score: scoreRef.current,
@@ -646,7 +1001,7 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
       missedTexts: [...missedTextsRef.current],
       mistakes: [...mistakesRef.current],
     });
-  }, [clearTimers, onFinish]);
+  }, [clearTimers, onExit, onFinish]);
 
   const spawnNext = useCallback(() => {
     if (!bagRef.current) return;
@@ -656,14 +1011,15 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
     setDropProgress(0);
     pausedProgressRef.current = 0;
     dropStartRef.current = performance.now();
-    speakSingleText(nextItem.hanzi, Math.min(1.0, audioSpeed));
-  }, [audioSpeed]);
+    playWordTwice(nextItem.hanzi, Math.min(1.0, audioSpeed));
+  }, [audioSpeed, playWordTwice]);
 
   const handleResolveTone = useCallback(
     (pickedTone: number | null) => {
       const item = currentItemRef.current;
       if (!item || feedbackRef.current) return;
       clearTimers();
+      stopAudio();
 
       const ok = pickedTone === item.tone;
       setTotalAttempts((n) => n + 1);
@@ -684,7 +1040,11 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
         setFeedback({ ok: true, item, pickedTone });
 
         feedbackTimerRef.current = window.setTimeout(() => {
-          spawnNext();
+          if (dailyMode && attemptsRef.current >= dailyMode.targetCount) {
+            triggerGameOver();
+          } else {
+            spawnNext();
+          }
         }, 560);
       } else {
         setCombo(0);
@@ -696,13 +1056,20 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
           meaning: isEn ? item.meaningEn : item.meaningIt,
           tip: isEn ? item.twinHintEn : item.twinHintIt,
         });
-        const nextLives = livesRef.current - 1;
-        setLives(nextLives);
-        livesRef.current = nextLives;
+
+        const isUnlimited = Boolean(dailyMode) || livesConfigRef.current === 'unlimited';
+        const nextLives = isUnlimited ? livesRef.current : livesRef.current - 1;
+        if (!isUnlimited) {
+          setLives(nextLives);
+          livesRef.current = nextLives;
+        }
         setFeedback({ ok: false, item, pickedTone });
 
         feedbackTimerRef.current = window.setTimeout(() => {
-          if (nextLives <= 0) {
+          if (
+            (dailyMode && attemptsRef.current >= dailyMode.targetCount) ||
+            (!isUnlimited && nextLives <= 0)
+          ) {
             triggerGameOver();
           } else {
             spawnNext();
@@ -710,7 +1077,7 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
         }, 1450);
       }
     },
-    [clearTimers, isEn, sfxEnabled, spawnNext, triggerGameOver]
+    [clearTimers, dailyMode, isEn, sfxEnabled, spawnNext, triggerGameOver]
   );
 
   // Smooth 60fps falling animation via requestAnimationFrame
@@ -724,8 +1091,8 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
     }
 
     const baseDuration = DROP_DURATION_MS[speed];
-    // Gently speed up as score increases, capped so it remains fair
-    const duration = Math.max(3200, baseDuration - Math.min(1800, correctCount * 65));
+    // Gently speed up as score increases, capped so 2x audio always fits comfortably
+    const duration = Math.max(3800, baseDuration - Math.min(1800, correctCount * 65));
     dropStartRef.current = performance.now() - pausedProgressRef.current * duration;
 
     const tick = (now: number) => {
@@ -758,53 +1125,88 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
         handleResolveTone(Number(e.key));
       } else if (e.code === 'Space' && currentItemRef.current) {
         e.preventDefault();
+        clearRepeatAudio();
         speakSingleText(currentItemRef.current.hanzi, Math.min(1.0, audioSpeed));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, handleResolveTone, audioSpeed]);
+  }, [phase, handleResolveTone, audioSpeed, clearRepeatAudio]);
 
-  const startGame = () => {
-    clearTimers();
-    stopAudio();
-    finishedRef.current = false;
-    missedTextsRef.current = [];
-    mistakesRef.current = [];
-    const pool =
-      deckMode === 'twins'
-        ? TONE_DROP_BANK.filter((i) => i.isTwinPair)
-        : TONE_DROP_BANK;
-    bagRef.current = new NonRepeatingBag(pool);
-    setLives(3);
-    livesRef.current = 3;
-    setScore(0);
-    scoreRef.current = 0;
-    setCombo(0);
-    comboRef.current = 0;
-    setMaxCombo(0);
-    maxComboRef.current = 0;
-    setCorrectCount(0);
-    correctRef.current = 0;
-    setTotalAttempts(0);
-    attemptsRef.current = 0;
-    setPhase('playing');
-    spawnNext();
+  const togglePause = () => {
+    setPhase((p) => {
+      if (p === 'playing') {
+        clearRepeatAudio();
+        stopAudio();
+        return 'paused';
+      }
+      return 'playing';
+    });
   };
+
+  const dailyAutoStartedRef = useRef(false);
+
+  const startGame = useCallback(
+    (overrideDaily = false) => {
+      clearTimers();
+      stopAudio();
+      finishedRef.current = false;
+      missedTextsRef.current = [];
+      mistakesRef.current = [];
+      const activeDeck = overrideDaily ? 'all' : deckMode;
+      const pool =
+        activeDeck === 'mistakes' && mistakeTonePool.length > 0
+          ? mistakeTonePool
+          : activeDeck === 'twins'
+          ? TONE_DROP_BANK.filter((i) => i.isTwinPair)
+          : TONE_DROP_BANK;
+      bagRef.current = new NonRepeatingBag(pool);
+      const initialLives =
+        overrideDaily || livesConfigRef.current === 'unlimited'
+          ? 999
+          : (livesConfigRef.current as number);
+      setLives(initialLives);
+      livesRef.current = initialLives;
+      setScore(0);
+      scoreRef.current = 0;
+      setCombo(0);
+      comboRef.current = 0;
+      setMaxCombo(0);
+      maxComboRef.current = 0;
+      setCorrectCount(0);
+      correctRef.current = 0;
+      setTotalAttempts(0);
+      attemptsRef.current = 0;
+      setPhase('playing');
+      spawnNext();
+    },
+    [clearTimers, deckMode, mistakeTonePool, spawnNext]
+  );
+
+  useEffect(() => {
+    if (dailyMode && !dailyAutoStartedRef.current) {
+      dailyAutoStartedRef.current = true;
+      setLivesConfig('unlimited');
+      livesConfigRef.current = 'unlimited';
+      startGame(true);
+    }
+  }, [dailyMode, startGame]);
 
   if (phase === 'ready') {
     return (
-      <div className="rounded-[6px] border border-[var(--border)] bg-white p-6 sm:p-8">
-        <div className="text-xs font-semibold text-[var(--muted)]">
+      <div className="rounded-[8px] border border-[var(--border-strong)] bg-[#FAF7F1] overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+        <div className="h-1 w-full bg-[var(--slate-teal)]" aria-hidden="true" />
+        <div className="p-5 sm:p-8">
+        <div className="text-xs font-semibold text-[var(--slate-teal)]">
           {isEn ? 'Game 02 · Tones & Listening Reflex' : 'Gioco 02 · Toni & Orecchio'}
         </div>
-        <h2 className="mt-1.5 text-2xl font-bold text-[var(--ink)] tracking-tight">
+        <h2 className="mt-1.5 font-editorial text-2xl sm:text-3xl font-semibold text-[var(--ink)] tracking-tight">
           Tone Drop — {isEn ? 'Rain of the 4 Tones' : 'Pioggia dei 4 Toni'}
         </h2>
         <p className="mt-2 text-sm text-[var(--muted)] max-w-2xl leading-relaxed">
           {isEn
-            ? 'Listen to each falling HSK 1 syllable (shown without tone mark) and press tone 1, 2, 3, or 4 before it lands. Supports keys 1–4 and Space to replay audio. You have 3 lives.'
-            : 'Ascolta ogni sillaba HSK 1 che cade (senza accento) e premi il tono 1, 2, 3 o 4 prima che tocchi terra. Supporta i tasti 1–4 e Spazio per riascoltare. Hai 3 vite.'}
+            ? 'Each falling HSK 1 syllable plays automatically twice (2×) without tone marks. Pick tone 1, 2, 3, or 4 before it lands. Choose how many lives you want—from 1 to unlimited (play until you tap End).'
+            : 'Ogni sillaba HSK 1 che cade viene pronunciata automaticamente 2 volte (2×) senza accento. Premi il tono 1, 2, 3 o 4 prima che tocchi terra. Scegli quante vite avere, da 1 fino a illimitate (termini quando premi Fine).'}
         </p>
 
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -813,6 +1215,20 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
               {isEn ? 'Syllable pool' : 'Mazzo sillabe'}
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={mistakeTonePool.length === 0}
+                onClick={() => setDeckMode('mistakes')}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums disabled:opacity-45 disabled:cursor-not-allowed ${
+                  deckMode === 'mistakes'
+                    ? 'bg-[var(--hsk-red)] text-white'
+                    : 'border border-[#E8B8B8] bg-[var(--hsk-red-light)]/55 text-[var(--hsk-red-dark)] hover:bg-[var(--hsk-red-light)]'
+                }`}
+              >
+                {isEn
+                  ? `My Mistakes (${mistakeTonePool.length})`
+                  : `Solo i miei errori (${mistakeTonePool.length})`}
+              </button>
               {(
                 [
                   ['all', isEn ? 'All HSK 1 (64)' : 'Tutto HSK 1 (64)'],
@@ -823,7 +1239,7 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
                   key={id}
                   type="button"
                   onClick={() => setDeckMode(id)}
-                  className={`min-h-[40px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     deckMode === id
                       ? 'bg-[var(--ink)] text-[#FAF7F1]'
                       : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
@@ -842,16 +1258,16 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  ['calm', isEn ? 'Calm (9.5s)' : 'Calma (9,5s)'],
-                  ['normal', isEn ? 'Normal (6.8s)' : 'Normale (6,8s)'],
-                  ['turbo', isEn ? 'Turbo (4.6s)' : 'Turbo (4,6s)'],
+                  ['calm', isEn ? 'Calm (10.5s)' : 'Calma (10,5s)'],
+                  ['normal', isEn ? 'Normal (7.8s)' : 'Normale (7,8s)'],
+                  ['turbo', isEn ? 'Turbo (5.2s)' : 'Turbo (5,2s)'],
                 ] as const
               ).map(([id, lbl]) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setSpeed(id)}
-                  className={`min-h-[40px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     speed === id
                       ? 'bg-[var(--ink)] text-[#FAF7F1]'
                       : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
@@ -864,11 +1280,15 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
           </div>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-4">
+          <LivesSelector value={livesConfig} onChange={setLivesConfig} isEn={isEn} />
+        </div>
+
+        <div className="mt-6 pt-5 border-t border-[var(--border)] flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={startGame}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => startGame(false)}
+            className="min-h-[46px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] border-b-2 border-[#851F17] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
           >
             <Play className="h-4 w-4" />
             {isEn ? 'Start Tone Drop' : 'Avvia Tone Drop'}
@@ -876,26 +1296,42 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
           <button
             type="button"
             onClick={onExit}
-            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[46px] rounded-[5px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {isEn ? 'Back to Arcade' : 'Torna alla Sala Giochi'}
           </button>
+        </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-[6px] border border-[var(--border)] bg-white p-4 sm:p-6">
+    <div className="rounded-[8px] border border-[var(--border-strong)] bg-white overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+      <div className="h-1 w-full bg-[var(--slate-teal)]" aria-hidden="true" />
       {/* HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-4 text-sm tabular-nums">
-          <div className="inline-flex items-center gap-1.5 font-bold text-[var(--hsk-red)]">
-            <Heart className="h-4 w-4 fill-current" />
-            <span>
-              {isEn ? `Lives ${lives}/3` : `Vite ${lives}/3`}
-            </span>
-          </div>
+      <div className="px-4 sm:px-6 py-3.5 bg-[#FAF7F1] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 sm:gap-4 text-sm tabular-nums">
+          {dailyMode ? (
+            <div className="font-bold text-[var(--ink)]">
+              {isEn
+                ? `Syllable ${Math.min(totalAttempts + 1, dailyMode.targetCount)}/${dailyMode.targetCount}`
+                : `Sillaba ${Math.min(totalAttempts + 1, dailyMode.targetCount)}/${dailyMode.targetCount}`}
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 font-bold text-[var(--hsk-red)]">
+              <Heart className="h-4 w-4 fill-current" />
+              <span>
+                {livesConfig === 'unlimited'
+                  ? isEn
+                    ? 'Lives ∞'
+                    : 'Vite ∞'
+                  : isEn
+                  ? `Lives ${lives}/${livesConfig}`
+                  : `Vite ${lives}/${livesConfig}`}
+              </span>
+            </div>
+          )}
           <span className="text-[var(--border-strong)]">·</span>
           <div>
             <span className="text-xs text-[var(--muted)]">{isEn ? 'Score' : 'Punti'} </span>
@@ -912,7 +1348,10 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
           <button
             type="button"
             onClick={() => {
-              if (currentItem) speakSingleText(currentItem.hanzi, Math.min(1.0, audioSpeed));
+              if (currentItem) {
+                clearRepeatAudio();
+                speakSingleText(currentItem.hanzi, Math.min(1.0, audioSpeed));
+              }
             }}
             className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--ink)] bg-[var(--bg-cream)] px-3 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--bg-sand)] cursor-pointer whitespace-nowrap"
           >
@@ -924,7 +1363,7 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setPhase((p) => (p === 'playing' ? 'paused' : 'playing'))}
+            onClick={togglePause}
             className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] cursor-pointer whitespace-nowrap"
           >
             {phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
@@ -940,29 +1379,44 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
         </div>
       </div>
 
+      <div className="p-4 sm:p-6">
       {/* Falling Arena */}
       <div
         ref={arenaRef}
-        className="relative mt-3.5 h-[205px] sm:h-[268px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)]/65 overflow-hidden"
+        className="relative h-[215px] sm:h-[272px] rounded-[6px] border border-[var(--border-strong)] bg-gradient-to-b from-[#FAF7F1] to-[#F1EAE0] overflow-hidden"
       >
+        {/* Subtle vertical pitch track lines */}
+        <div
+          className="absolute inset-y-0 left-1/4 border-l border-[var(--border)]/50 pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-y-0 left-1/2 border-l border-dashed border-[var(--border-strong)]/60 pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="absolute inset-y-0 left-3/4 border-l border-[var(--border)]/50 pointer-events-none"
+          aria-hidden="true"
+        />
+
         {/* Horizontal danger threshold line */}
         <div
-          className="absolute inset-x-0 bottom-9 border-t border-dashed border-[var(--hsk-red)]/45 pointer-events-none"
+          className="absolute inset-x-0 bottom-9 border-t-2 border-dashed border-[var(--hsk-red)]/45 pointer-events-none"
           aria-hidden="true"
         />
         <div className="absolute right-3 bottom-1.5 text-[11px] font-medium text-[var(--muted)] pointer-events-none">
-          {isEn ? 'Landing zone' : 'Linea di impatto'}
+          {isEn ? 'Landing zone · Auto 2× audio' : 'Linea di impatto · Audio 2× automatico'}
         </div>
 
         {phase === 'paused' ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85">
-            <p className="text-sm font-bold text-[var(--ink)]">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#FAF7F1]/90">
+            <p className="font-editorial text-xl font-semibold text-[var(--ink)]">
               {isEn ? 'Paused' : 'In pausa'}
             </p>
             <button
               type="button"
-              onClick={() => setPhase('playing')}
-              className="mt-3 min-h-[44px] rounded-[4px] bg-[var(--hsk-red)] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              onClick={togglePause}
+              className="mt-3 min-h-[44px] rounded-[5px] bg-[var(--hsk-red)] px-4 py-2 text-xs font-bold text-white cursor-pointer"
             >
               {isEn ? 'Resume' : 'Riprendi'}
             </button>
@@ -1026,14 +1480,15 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
       </div>
 
       {/* 4 Tactile Tone Pitch Buttons */}
-      <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+      <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
         {TONE_BUTTON_META.map((tb) => (
           <button
             key={tb.tone}
             type="button"
             disabled={phase !== 'playing' || Boolean(feedback)}
             onClick={() => handleResolveTone(tb.tone)}
-            className="min-h-[68px] sm:min-h-[76px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)]/50 hover:bg-[var(--bg-sand)] hover:border-[var(--ink)] active:scale-[0.97] transition-all px-2.5 py-2 flex flex-col items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+            style={{ borderBottomColor: tb.color }}
+            className="min-h-[72px] sm:min-h-[80px] rounded-[6px] border border-[var(--border)] border-b-[3px] bg-white hover:bg-[#FAF7F1] hover:border-[var(--ink)] active:translate-y-[1px] transition-all px-2.5 py-2.5 flex flex-col items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
           >
             <svg width="56" height="32" viewBox="0 0 60 36" aria-hidden="true">
               <path
@@ -1051,13 +1506,18 @@ export const ToneDropGame: React.FC<SharedGameProps> = ({
           </button>
         ))}
       </div>
+      </div>
     </div>
   );
 };
 
 // ============================================================================
-// GAME 3: AUDIO SNIPER (ASCOLTO LAMPO — CACCIA ALLA PAROLA)
+// GAME 3: AUDIO SNIPER (ASCOLTO LAMPO — 2x AUTO AUDIO + CUSTOM LIVES 1..∞)
 // ============================================================================
+
+const AUDIO_SNIPER_ROUND_MS = 7500;
+
+type AudioSniperMode = 'traps' | 'full300' | 'mistakes';
 
 export const AudioSniperGame: React.FC<SharedGameProps> = ({
   lang,
@@ -1065,40 +1525,67 @@ export const AudioSniperGame: React.FC<SharedGameProps> = ({
   toneColors,
   showHanzi,
   sfxEnabled,
+  errorTexts,
+  initialMistakesOnly,
+  dailyMode,
   onFinish,
   onExit,
 }) => {
   const isEn = lang === 'en';
-  const [phase, setPhase] = useState<'ready' | 'playing'>('ready');
-  const [mode, setMode] = useState<'traps' | 'full300'>('traps');
+
+  const mistakeVocabPool = useMemo(() => {
+    if (!errorTexts || errorTexts.size === 0) return [];
+    return RAW_VOCAB.filter(
+      (w) =>
+        errorTexts.has(normalizeErrorKey(w.hanzi)) ||
+        errorTexts.has(normalizeErrorKey(w.pinyin))
+    );
+  }, [errorTexts]);
+
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'paused'>('ready');
+  const [mode, setMode] = useState<AudioSniperMode>(
+    initialMistakesOnly && mistakeVocabPool.length > 0 ? 'mistakes' : 'traps'
+  );
+  const [livesConfig, setLivesConfig] = useState<LivesSetting>(dailyMode ? 'unlimited' : 3);
+  const [lives, setLives] = useState(3);
   const [roundNum, setRoundNum] = useState(1);
-  const [totalRounds] = useState(14);
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
+  const [totalAttempts, setTotalAttempts] = useState(0);
   const [currentRound, setCurrentRound] = useState<AudioSniperRound | null>(null);
-  const [roundTimeMs, setRoundTimeMs] = useState(6000);
+  const [roundTimeMs, setRoundTimeMs] = useState(AUDIO_SNIPER_ROUND_MS);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
 
   const curatedBagRef = useRef<NonRepeatingBag<AudioSniperRound> | null>(null);
   const vocabBagRef = useRef<NonRepeatingBag<(typeof RAW_VOCAB)[number]> | null>(null);
+  const mistakeBagRef = useRef<NonRepeatingBag<(typeof RAW_VOCAB)[number]> | null>(null);
   const missedTextsRef = useRef<string[]>([]);
   const mistakesRef = useRef<ArcadeMistakeDetail[]>([]);
   const advanceTimerRef = useRef<number | null>(null);
+  const repeatAudioTimerRef = useRef<number | null>(null);
+  const finishedRef = useRef(false);
+  const dailyAutoStartedRef = useRef(false);
 
+  const livesConfigRef = useRef<LivesSetting>(livesConfig);
+  const livesRef = useRef(lives);
   const scoreRef = useRef(0);
   const comboRef = useRef(0);
   const maxComboRef = useRef(0);
   const correctRef = useRef(0);
+  const attemptsRef = useRef(0);
   const roundNumRef = useRef(1);
-  const roundTimeMsRef = useRef(6000);
+  const roundTimeMsRef = useRef(AUDIO_SNIPER_ROUND_MS);
 
+  livesConfigRef.current = livesConfig;
+  livesRef.current = lives;
   scoreRef.current = score;
   comboRef.current = combo;
   maxComboRef.current = maxCombo;
   correctRef.current = correctCount;
+  attemptsRef.current = totalAttempts;
   roundNumRef.current = roundNum;
   roundTimeMsRef.current = roundTimeMs;
 
@@ -1108,10 +1595,61 @@ export const AudioSniperGame: React.FC<SharedGameProps> = ({
     return Number(Math.min(1.22, audioSpeed * 0.92 + boost).toFixed(2));
   }, [audioSpeed, combo]);
 
+  const clearRepeatAudio = useCallback(() => {
+    if (repeatAudioTimerRef.current !== null) {
+      window.clearTimeout(repeatAudioTimerRef.current);
+      repeatAudioTimerRef.current = null;
+    }
+  }, []);
+
+  const clearAllTimers = useCallback(() => {
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+    clearRepeatAudio();
+  }, [clearRepeatAudio]);
+
+  const playTargetTwice = useCallback(
+    (text: string, rate: number) => {
+      clearRepeatAudio();
+      speakSingleText(text, rate, 'n', () => {
+        repeatAudioTimerRef.current = window.setTimeout(() => {
+          repeatAudioTimerRef.current = null;
+          speakSingleText(text, rate, 'n');
+        }, 650);
+      });
+    },
+    [clearRepeatAudio]
+  );
+
+  const triggerGameOver = useCallback(() => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    clearAllTimers();
+    stopAudio();
+    if (attemptsRef.current === 0) {
+      onExit();
+      return;
+    }
+    onFinish({
+      gameId: 'audio_sniper',
+      score: scoreRef.current,
+      correctCount: correctRef.current,
+      totalAttempts: attemptsRef.current,
+      maxCombo: maxComboRef.current,
+      wavesOrRounds: attemptsRef.current,
+      missedTexts: [...missedTextsRef.current],
+      mistakes: [...mistakesRef.current],
+    });
+  }, [clearAllTimers, onExit, onFinish]);
+
   const drawRound = useCallback(
-    (selectedMode: 'traps' | 'full300', idxNum: number): AudioSniperRound => {
+    (selectedMode: AudioSniperMode, idxNum: number): AudioSniperRound => {
+      if (selectedMode === 'mistakes' && mistakeBagRef.current) {
+        return buildDynamicAudioSniperRound(mistakeBagRef.current.next());
+      }
       if (selectedMode === 'traps') {
-        // Alternate curated traps with dynamic close-sound HSK 1 words after round 8 for zero repetition
         if (idxNum <= 10 || Math.random() < 0.7) {
           return curatedBagRef.current!.next();
         }
@@ -1123,55 +1661,85 @@ export const AudioSniperGame: React.FC<SharedGameProps> = ({
   );
 
   const loadRound = useCallback(
-    (selectedMode: 'traps' | 'full300', nextNum: number, speedRate: number) => {
+    (selectedMode: AudioSniperMode, nextNum: number, speedRate: number) => {
       const r = drawRound(selectedMode, nextNum);
       setCurrentRound(r);
       setSelectedIdx(null);
       setRevealed(false);
-      setRoundTimeMs(6000);
-      speakSingleText(r.target.hanzi, speedRate);
+      setRoundTimeMs(AUDIO_SNIPER_ROUND_MS);
+      roundTimeMsRef.current = AUDIO_SNIPER_ROUND_MS;
+      playTargetTwice(r.target.hanzi, speedRate);
     },
-    [drawRound]
+    [drawRound, playTargetTwice]
   );
 
-  const startGame = () => {
-    stopAudio();
-    if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
-    curatedBagRef.current = new NonRepeatingBag(AUDIO_SNIPER_CURATED);
-    vocabBagRef.current = new NonRepeatingBag(RAW_VOCAB);
-    missedTextsRef.current = [];
-    mistakesRef.current = [];
-    setRoundNum(1);
-    roundNumRef.current = 1;
-    setScore(0);
-    scoreRef.current = 0;
-    setCombo(0);
-    comboRef.current = 0;
-    setMaxCombo(0);
-    maxComboRef.current = 0;
-    setCorrectCount(0);
-    correctRef.current = 0;
-    setPhase('playing');
-    loadRound(mode, 1, Number((audioSpeed * 0.92).toFixed(2)));
-  };
+  const startGame = useCallback(
+    (overrideDaily = false) => {
+      clearAllTimers();
+      stopAudio();
+      finishedRef.current = false;
+      curatedBagRef.current = new NonRepeatingBag(AUDIO_SNIPER_CURATED);
+      vocabBagRef.current = new NonRepeatingBag(RAW_VOCAB);
+      mistakeBagRef.current =
+        mistakeVocabPool.length > 0 ? new NonRepeatingBag(mistakeVocabPool) : null;
+      missedTextsRef.current = [];
+      mistakesRef.current = [];
+      const initialLives =
+        overrideDaily || livesConfigRef.current === 'unlimited'
+          ? 999
+          : (livesConfigRef.current as number);
+      setLives(initialLives);
+      livesRef.current = initialLives;
+      setRoundNum(1);
+      roundNumRef.current = 1;
+      setScore(0);
+      scoreRef.current = 0;
+      setCombo(0);
+      comboRef.current = 0;
+      setMaxCombo(0);
+      maxComboRef.current = 0;
+      setCorrectCount(0);
+      correctRef.current = 0;
+      setTotalAttempts(0);
+      attemptsRef.current = 0;
+      setPhase('playing');
+      loadRound(overrideDaily ? 'traps' : mode, 1, Number((audioSpeed * 0.92).toFixed(2)));
+    },
+    [audioSpeed, clearAllTimers, loadRound, mistakeVocabPool, mode]
+  );
+
+  useEffect(() => {
+    if (dailyMode && !dailyAutoStartedRef.current) {
+      dailyAutoStartedRef.current = true;
+      setLivesConfig('unlimited');
+      livesConfigRef.current = 'unlimited';
+      startGame(true);
+    }
+  }, [dailyMode, startGame]);
 
   useEffect(() => {
     return () => {
-      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+      clearAllTimers();
       stopAudio();
     };
-  }, []);
+  }, [clearAllTimers]);
 
   const handleAnswer = useCallback(
     (choiceIdx: number | null) => {
       if (!currentRound || revealed) return;
+      clearRepeatAudio();
+      stopAudio();
       setSelectedIdx(choiceIdx);
       setRevealed(true);
+      setTotalAttempts((n) => n + 1);
+      attemptsRef.current += 1;
 
       const isCorrect = choiceIdx === currentRound.correctIndex;
+      let survived = true;
+
       if (isCorrect) {
         const nextCombo = comboRef.current + 1;
-        const speedPts = Math.round((roundTimeMsRef.current / 6000) * 20);
+        const speedPts = Math.round((roundTimeMsRef.current / AUDIO_SNIPER_ROUND_MS) * 20);
         const pts = 30 + speedPts + Math.min(30, nextCombo * 5);
         setCombo(nextCombo);
         comboRef.current = nextCombo;
@@ -1193,34 +1761,37 @@ export const AudioSniperGame: React.FC<SharedGameProps> = ({
           meaning: currentRound.target.meaning,
           tip: isEn ? currentRound.trapLabelEn : currentRound.trapLabelIt,
         });
+        const isUnlimited = Boolean(dailyMode) || livesConfigRef.current === 'unlimited';
+        if (!isUnlimited) {
+          const nextLives = livesRef.current - 1;
+          setLives(nextLives);
+          livesRef.current = nextLives;
+          if (nextLives <= 0) {
+            survived = false;
+          }
+        }
       }
 
       advanceTimerRef.current = window.setTimeout(() => {
-        if (roundNumRef.current >= totalRounds) {
-          stopAudio();
-          onFinish({
-            gameId: 'audio_sniper',
-            score: scoreRef.current,
-            correctCount: correctRef.current,
-            totalAttempts: totalRounds,
-            maxCombo: maxComboRef.current,
-            wavesOrRounds: totalRounds,
-            missedTexts: [...missedTextsRef.current],
-            mistakes: [...mistakesRef.current],
-          });
+        if (!survived || (dailyMode && attemptsRef.current >= dailyMode.targetCount)) {
+          triggerGameOver();
         } else {
           const next = roundNumRef.current + 1;
           setRoundNum(next);
           roundNumRef.current = next;
           const boost = Math.min(0.24, Math.floor(comboRef.current / 4) * 0.08);
-          loadRound(mode, next, Number(Math.min(1.22, audioSpeed * 0.92 + boost).toFixed(2)));
+          loadRound(
+            dailyMode ? 'traps' : mode,
+            next,
+            Number(Math.min(1.22, audioSpeed * 0.92 + boost).toFixed(2))
+          );
         }
       }, isCorrect ? 650 : 1350);
     },
-    [audioSpeed, currentRound, isEn, loadRound, mode, onFinish, revealed, sfxEnabled, totalRounds]
+    [audioSpeed, clearRepeatAudio, currentRound, dailyMode, isEn, loadRound, mode, revealed, sfxEnabled, triggerGameOver]
   );
 
-  // Per-target 6s countdown
+  // Per-target 7.5s countdown (freezes when paused or revealed)
   useEffect(() => {
     if (phase !== 'playing' || revealed || !currentRound) return;
     const id = window.setInterval(() => {
@@ -1245,87 +1816,142 @@ export const AudioSniperGame: React.FC<SharedGameProps> = ({
         handleAnswer(Number(e.key) - 1);
       } else if (e.code === 'Space' && currentRound) {
         e.preventDefault();
+        clearRepeatAudio();
         speakSingleText(currentRound.target.hanzi, effectiveSpeed);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, handleAnswer, currentRound, effectiveSpeed]);
+  }, [phase, handleAnswer, currentRound, effectiveSpeed, clearRepeatAudio]);
+
+  const togglePause = () => {
+    setPhase((p) => {
+      if (p === 'playing') {
+        clearRepeatAudio();
+        stopAudio();
+        return 'paused';
+      }
+      return 'playing';
+    });
+  };
 
   if (phase === 'ready') {
     return (
-      <div className="rounded-[6px] border border-[var(--border)] bg-white p-6 sm:p-8">
-        <div className="text-xs font-semibold text-[var(--muted)]">
+      <div className="rounded-[8px] border border-[var(--border-strong)] bg-[#FAF7F1] overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+        <div className="h-1 w-full bg-[var(--ink)]" aria-hidden="true" />
+        <div className="p-5 sm:p-8">
+        <div className="text-xs font-semibold text-[var(--ink)]">
           {isEn ? 'Game 03 · Rapid Listening Discrimination' : 'Gioco 03 · Ascolto Lampo'}
         </div>
-        <h2 className="mt-1.5 text-2xl font-bold text-[var(--ink)] tracking-tight">
+        <h2 className="mt-1.5 font-editorial text-2xl sm:text-3xl font-semibold text-[var(--ink)] tracking-tight">
           Audio Sniper — {isEn ? 'Word Target Hunt' : 'Caccia alla Parola'}
         </h2>
         <p className="mt-2 text-sm text-[var(--muted)] max-w-2xl leading-relaxed">
           {isEn
-            ? 'Hear an HSK 1 word and hit the matching Pinyin target among 4 phonetically close decoys within 6 seconds. Every 4 streak hits speeds up the voice slightly.'
-            : 'Ascolta una parola HSK 1 e colpisci il bersaglio Pinyin esatto tra 4 suoni ingannevoli entro 6 secondi. Ogni 4 centri di fila la velocità audio aumenta leggermente.'}
+            ? 'Each HSK 1 word plays automatically twice (2×). Hit the matching Pinyin target among 4 phonetically close decoys within 7.5 seconds. Choose from 1 to unlimited lives (play until you tap End).'
+            : 'Ogni parola HSK 1 viene pronunciata automaticamente 2 volte (2×). Colpisci il bersaglio Pinyin esatto tra 4 suoni ingannevoli entro 7,5 secondi. Scegli da 1 a vite illimitate (termini quando premi Fine).'}
         </p>
 
-        <div className="mt-5">
-          <div className="text-xs font-semibold text-[var(--muted)] mb-2">
-            {isEn ? 'Target bank' : 'Modalità bersagli'}
+        <div className="mt-5 space-y-4">
+          <div>
+            <div className="text-xs font-semibold text-[var(--muted)] mb-2">
+              {isEn ? 'Target bank' : 'Modalità bersagli'}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={mistakeVocabPool.length === 0}
+                onClick={() => setMode('mistakes')}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums disabled:opacity-45 disabled:cursor-not-allowed ${
+                  mode === 'mistakes'
+                    ? 'bg-[var(--hsk-red)] text-white'
+                    : 'border border-[#E8B8B8] bg-[var(--hsk-red-light)]/55 text-[var(--hsk-red-dark)] hover:bg-[var(--hsk-red-light)]'
+                }`}
+              >
+                {isEn
+                  ? `My Mistakes (${mistakeVocabPool.length})`
+                  : `Solo i miei errori (${mistakeVocabPool.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('traps')}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  mode === 'traps'
+                    ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                    : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                }`}
+              >
+                {isEn ? 'Phonetic Traps (j/q/x, s/sh, twins)' : 'Trappole Fonetiche (j/q/x, s/sh, gemelle)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('full300')}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  mode === 'full300'
+                    ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                    : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
+                }`}
+              >
+                {isEn ? 'All 300 HSK 1 Words (Dynamic Decoys)' : 'Tutti i 300 vocaboli HSK 1 (Distrattori dinamici)'}
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setMode('traps')}
-              className={`min-h-[40px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mode === 'traps'
-                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
-                  : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
-              }`}
-            >
-              {isEn ? 'Phonetic Traps (j/q/x, s/sh, twins)' : 'Trappole Fonetiche (j/q/x, s/sh, gemelle)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('full300')}
-              className={`min-h-[40px] px-3.5 py-1.5 rounded-[4px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mode === 'full300'
-                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
-                  : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:bg-[var(--bg-sand)]'
-              }`}
-            >
-              {isEn ? 'All 300 HSK 1 Words (Dynamic Decoys)' : 'Tutti i 300 vocaboli HSK 1 (Distrattori dinamici)'}
-            </button>
-          </div>
+
+          <LivesSelector value={livesConfig} onChange={setLivesConfig} isEn={isEn} />
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div className="mt-6 pt-5 border-t border-[var(--border)] flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={startGame}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-[4px] bg-[var(--hsk-red)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => startGame(false)}
+            className="min-h-[46px] inline-flex items-center gap-2 rounded-[5px] bg-[var(--hsk-red)] border-b-2 border-[#851F17] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--hsk-red-dark)] active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
           >
             <Play className="h-4 w-4" />
-            {isEn ? 'Start 14-Target Run' : 'Avvia 14 Bersagli'}
+            {isEn ? 'Start Audio Sniper' : 'Avvia Audio Sniper'}
           </button>
           <button
             type="button"
             onClick={onExit}
-            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[46px] rounded-[5px] border border-[var(--border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/60 transition-colors cursor-pointer whitespace-nowrap"
           >
             {isEn ? 'Back to Arcade' : 'Torna alla Sala Giochi'}
           </button>
+        </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-[6px] border border-[var(--border)] bg-white p-4 sm:p-6">
+    <div className="rounded-[8px] border border-[var(--border-strong)] bg-white overflow-hidden shadow-[0_1px_2px_rgba(26,25,23,0.04)]">
+      <div className="h-1 w-full bg-[var(--ink)]" aria-hidden="true" />
       {/* HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
-        <div className="flex items-center gap-4 text-sm tabular-nums">
-          <div className="font-bold text-[var(--ink)]">
-            {isEn ? `Target ${roundNum}/${totalRounds}` : `Bersaglio ${roundNum}/${totalRounds}`}
-          </div>
+      <div className="px-4 sm:px-6 py-3.5 bg-[#FAF7F1] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 sm:gap-4 text-sm tabular-nums">
+          {dailyMode ? (
+            <div className="font-bold text-[var(--ink)]">
+              {isEn
+                ? `Target ${Math.min(roundNum, dailyMode.targetCount)}/${dailyMode.targetCount}`
+                : `Bersaglio ${Math.min(roundNum, dailyMode.targetCount)}/${dailyMode.targetCount}`}
+            </div>
+          ) : (
+            <>
+              <div className="inline-flex items-center gap-1.5 font-bold text-[var(--hsk-red)]">
+                <Heart className="h-4 w-4 fill-current" />
+                <span>
+                  {livesConfig === 'unlimited'
+                    ? isEn
+                      ? 'Lives ∞'
+                      : 'Vite ∞'
+                    : isEn
+                    ? `Lives ${lives}/${livesConfig}`
+                    : `Vite ${lives}/${livesConfig}`}
+                </span>
+              </div>
+              <span className="text-[var(--border-strong)]">·</span>
+              <div className="font-bold text-[var(--ink)]">#{roundNum}</div>
+            </>
+          )}
           <span className="text-[var(--border-strong)]">·</span>
           <div>
             <span className="text-xs text-[var(--muted)]">{isEn ? 'Score' : 'Punti'} </span>
@@ -1341,101 +1967,146 @@ export const AudioSniperGame: React.FC<SharedGameProps> = ({
             {effectiveSpeed.toFixed(2)}×
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onExit}
-          className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
-        >
-          {isEn ? 'Exit' : 'Esci'}
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={togglePause}
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--bg-cream)] cursor-pointer whitespace-nowrap"
+          >
+            {phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            {phase === 'paused' ? (isEn ? 'Resume' : 'Riprendi') : isEn ? 'Pause' : 'Pausa'}
+          </button>
+          <button
+            type="button"
+            onClick={triggerGameOver}
+            className="min-h-[44px] rounded-[4px] border border-[var(--border)] bg-white px-3 py-2 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer whitespace-nowrap"
+          >
+            {isEn ? 'End' : 'Fine'}
+          </button>
+        </div>
       </div>
 
       {/* Countdown bar */}
-      <div className="mt-3 h-1.5 w-full rounded-full bg-[var(--bg-sand)] overflow-hidden">
+      <div className="h-1 w-full bg-[var(--bg-sand)] overflow-hidden">
         <div
           className="h-full transition-all duration-100"
           style={{
-            width: `${(roundTimeMs / 6000) * 100}%`,
-            backgroundColor: roundTimeMs <= 1800 ? 'var(--hsk-red)' : 'var(--slate-teal)',
+            width: `${(roundTimeMs / AUDIO_SNIPER_ROUND_MS) * 100}%`,
+            backgroundColor: roundTimeMs <= 2000 ? 'var(--hsk-red)' : 'var(--slate-teal)',
           }}
         />
       </div>
 
-      {currentRound && (
-        <>
-          {/* Radar Audio Emitter */}
-          <div className="mt-4 rounded-[6px] border border-[var(--border)] bg-[var(--bg-cream)]/60 p-4 sm:p-5 text-center">
-            <div className="text-xs font-semibold text-[var(--muted)]">
-              {isEn ? currentRound.trapLabelEn : currentRound.trapLabelIt}
-            </div>
-            <button
-              type="button"
-              onClick={() => speakSingleText(currentRound.target.hanzi, effectiveSpeed)}
-              className="mt-2.5 min-h-[48px] sm:min-h-[52px] inline-flex items-center gap-2 rounded-[6px] bg-[var(--ink)] px-5 sm:px-6 py-2.5 text-sm font-bold text-[#FAF7F1] hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
-            >
-              <Volume2 className="h-5 w-5" />
-              <span>{isEn ? 'Play Target Audio' : 'Riascolta Bersaglio'}</span>
-              <span className="hidden sm:inline opacity-75 font-normal">
-                {isEn ? '(Space)' : '(Spazio)'}
-              </span>
-            </button>
-            <div className="mt-1.5 text-xs text-[var(--muted)] tabular-nums">
-              {(roundTimeMs / 1000).toFixed(1)}s {isEn ? 'remaining' : 'rimasti'}
-            </div>
-          </div>
-
-          {/* 2x2 Thumb Target Grid */}
-          <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:gap-3">
-            {currentRound.options.map((opt, idx) => {
-              const isCorrectOpt = idx === currentRound.correctIndex;
-              const isPicked = idx === selectedIdx;
-              let cardStyle =
-                'border-[var(--border)] bg-white hover:bg-[var(--bg-cream)] hover:border-[var(--ink)]';
-              if (revealed) {
-                if (isCorrectOpt) {
-                  cardStyle =
-                    'border-[var(--forest-green)] bg-[var(--forest-green-light)]';
-                } else if (isPicked) {
-                  cardStyle = 'border-[var(--hsk-red)] bg-[var(--hsk-red-light)]';
-                } else {
-                  cardStyle = 'border-[var(--border)] bg-white opacity-55';
-                }
-              }
-
-              return (
+      <div className="p-4 sm:p-6">
+      {phase === 'paused' ? (
+        <div className="py-12 text-center rounded-[6px] border border-[var(--border)] bg-[#FAF7F1]">
+          <p className="font-editorial text-xl font-semibold text-[var(--ink)]">
+            {isEn ? 'Paused' : 'In pausa'}
+          </p>
+          <button
+            type="button"
+            onClick={togglePause}
+            className="mt-3 min-h-[44px] rounded-[5px] bg-[var(--hsk-red)] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+          >
+            {isEn ? 'Resume' : 'Riprendi'}
+          </button>
+        </div>
+      ) : (
+        currentRound && (
+          <>
+            {/* Radar Audio Emitter */}
+            <div className="relative rounded-[6px] border border-[var(--border-strong)] bg-[#FAF7F1] p-5 text-center overflow-hidden">
+              <svg
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.09]"
+                viewBox="0 0 400 160"
+                preserveAspectRatio="xMidYMid slice"
+                aria-hidden="true"
+              >
+                <circle cx="200" cy="80" r="36" fill="none" stroke="#1A1917" strokeWidth="1" />
+                <circle cx="200" cy="80" r="68" fill="none" stroke="#1A1917" strokeWidth="1" strokeDasharray="3 4" />
+                <circle cx="200" cy="80" r="102" fill="none" stroke="#1A1917" strokeWidth="1" />
+                <line x1="200" y1="0" x2="200" y2="160" stroke="#1A1917" strokeWidth="0.8" />
+                <line x1="0" y1="80" x2="400" y2="80" stroke="#1A1917" strokeWidth="0.8" />
+              </svg>
+              <div className="relative">
+                <div className="text-xs font-semibold text-[var(--slate-teal)]">
+                  {isEn ? currentRound.trapLabelEn : currentRound.trapLabelIt}
+                </div>
                 <button
-                  key={`${currentRound.id}_${idx}`}
                   type="button"
-                  disabled={revealed}
-                  onClick={() => handleAnswer(idx)}
-                  className={`min-h-[72px] sm:min-h-[76px] rounded-[6px] border p-3 sm:p-4 text-left transition-all active:scale-[0.98] flex items-center justify-between gap-2 cursor-pointer disabled:cursor-default ${cardStyle}`}
+                  onClick={() => {
+                    clearRepeatAudio();
+                    speakSingleText(currentRound.target.hanzi, effectiveSpeed);
+                  }}
+                  className="mt-2.5 min-h-[48px] sm:min-h-[52px] inline-flex items-center gap-2 rounded-[6px] bg-[var(--ink)] border-b-2 border-black px-5 sm:px-6 py-2.5 text-sm font-bold text-[#FAF7F1] hover:opacity-90 active:translate-y-[1px] transition-all cursor-pointer whitespace-nowrap"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="hidden sm:inline text-xs font-mono text-[var(--muted)] tabular-nums">
-                        {idx + 1}.
-                      </span>
-                      <span className="text-lg sm:text-xl font-bold break-words">
-                        <PinyinText text={opt.pinyin} toneColors={toneColors} />
-                      </span>
-                    </div>
-                    <div className="mt-1 text-[11px] sm:text-xs text-[var(--muted)] flex flex-wrap items-center gap-1.5">
-                      {showHanzi && <span className="hanzi-text text-sm text-[var(--ink)]">{opt.hanzi}</span>}
-                      {revealed && <span className="font-medium text-[var(--ink)]">{opt.meaning}</span>}
-                    </div>
-                  </div>
-                  {revealed && isCorrectOpt && (
-                    <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-[var(--forest-green)] shrink-0" />
-                  )}
-                  {revealed && isPicked && !isCorrectOpt && (
-                    <XCircle className="h-4 w-4 sm:h-5 sm:w-5 text-[var(--hsk-red)] shrink-0" />
-                  )}
+                  <Volume2 className="h-5 w-5 text-[#F2B8B5]" />
+                  <span>{isEn ? 'Play Target Audio' : 'Riascolta Bersaglio'}</span>
+                  <span className="hidden sm:inline opacity-75 font-normal">
+                    {isEn ? '(Space)' : '(Spazio)'}
+                  </span>
                 </button>
-              );
-            })}
-          </div>
-        </>
+                <div className="mt-2 text-xs text-[var(--muted)] tabular-nums">
+                  {(roundTimeMs / 1000).toFixed(1)}s{' '}
+                  {isEn ? 'remaining · Auto 2× audio' : 'rimasti · Audio 2× automatico'}
+                </div>
+              </div>
+            </div>
+
+            {/* 2x2 Thumb Target Grid */}
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
+              {currentRound.options.map((opt, idx) => {
+                const isCorrectOpt = idx === currentRound.correctIndex;
+                const isPicked = idx === selectedIdx;
+                let cardStyle =
+                  'border-[var(--border)] border-b-2 border-b-[var(--border-strong)] bg-white hover:bg-[#FAF7F1] hover:border-[var(--ink)]';
+                if (revealed) {
+                  if (isCorrectOpt) {
+                    cardStyle =
+                      'border-[var(--forest-green)] border-b-2 bg-[var(--forest-green-light)]';
+                  } else if (isPicked) {
+                    cardStyle = 'border-[var(--hsk-red)] border-b-2 bg-[var(--hsk-red-light)]';
+                  } else {
+                    cardStyle = 'border-[var(--border)] bg-white opacity-50';
+                  }
+                }
+
+                return (
+                  <button
+                    key={`${currentRound.id}_${idx}`}
+                    type="button"
+                    disabled={revealed}
+                    onClick={() => handleAnswer(idx)}
+                    className={`min-h-[76px] sm:min-h-[80px] rounded-[6px] border p-3.5 sm:p-4 text-left transition-all active:translate-y-[1px] flex items-center justify-between gap-2 cursor-pointer disabled:cursor-default ${cardStyle}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="hidden sm:inline text-xs font-mono text-[var(--muted)] tabular-nums">
+                          {idx + 1}.
+                        </span>
+                        <span className="text-lg sm:text-xl font-bold break-words">
+                          <PinyinText text={opt.pinyin} toneColors={toneColors} />
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] sm:text-xs text-[var(--muted)] flex flex-wrap items-center gap-1.5">
+                        {showHanzi && <span className="hanzi-text text-sm text-[var(--ink)]">{opt.hanzi}</span>}
+                        {revealed && <span className="font-medium text-[var(--ink)]">{opt.meaning}</span>}
+                      </div>
+                    </div>
+                    {revealed && isCorrectOpt && (
+                      <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-[var(--forest-green)] shrink-0" />
+                    )}
+                    {revealed && isPicked && !isCorrectOpt && (
+                      <XCircle className="h-4 w-4 sm:h-5 sm:w-5 text-[var(--hsk-red)] shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )
       )}
+      </div>
     </div>
   );
 };
