@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   BookmarkCheck,
   BookmarkPlus,
@@ -11,6 +12,8 @@ import {
   Pause,
   PenTool,
   Play,
+  Shuffle,
+  Star,
   Volume2,
   X,
 } from 'lucide-react';
@@ -20,6 +23,7 @@ import type {
   GradedStory,
   HskLevel,
   SrsCardState,
+  StoryQuizQuestion,
   StoryToken,
   VocabItem,
   WritingTargetItem,
@@ -40,6 +44,11 @@ interface StoriesViewProps {
   srsCards: Record<string, SrsCardState>;
   completedStoryIds: string[];
   storyQuizBest: Record<string, number>;
+  favoriteVocabIds?: string[];
+  vocabNotes?: Record<string, string>;
+  onToggleFavoriteVocab?: (vocabId: string) => void;
+  onSaveVocabNote?: (vocabId: string, note: string) => void;
+  onRecordReadingGymStep?: (isCorrect: boolean) => void;
   onBack: () => void;
   onAddVocabToSrs: (vocabId: string) => void;
   onOpenWritingModal: (target: WritingTargetItem) => void;
@@ -57,6 +66,11 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
   srsCards,
   completedStoryIds,
   storyQuizBest,
+  favoriteVocabIds = [],
+  vocabNotes = {},
+  onToggleFavoriteVocab,
+  onSaveVocabNote,
+  onRecordReadingGymStep,
   onBack,
   onAddVocabToSrs,
   onOpenWritingModal,
@@ -64,11 +78,24 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
 }) => {
   const isEn = lang === 'en';
   const [filterLevel, setFilterLevel] = useState<HskLevel>(level);
+  const [libraryTab, setLibraryTab] = useState<'stories' | 'reading_gym'>('stories');
   const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
   const [showPinyin, setShowPinyin] = useState(globalShowHanzi);
   const [toneColors, setToneColors] = useState(initialToneColors);
   const [showTranslations, setShowTranslations] = useState(false);
   const [slowMode, setSlowMode] = useState(false);
+
+  // Reading Fluency Gym (Palestra di Lettura) state
+  const [gymSeed, setGymSeed] = useState(1);
+  const [gymCursor, setGymCursor] = useState(0);
+  const [gymPicked, setGymPicked] = useState<number | null>(null);
+  const [gymShowPinyinLine, setGymShowPinyinLine] = useState(true);
+  const [gymShowTrans, setGymShowTrans] = useState(false);
+  const [gymCorrect, setGymCorrect] = useState(0);
+  const [gymAnswered, setGymAnswered] = useState(0);
+  const [gymStartTs, setGymStartTs] = useState<number>(() => Date.now());
+  const [gymLastSecs, setGymLastSecs] = useState<number | null>(null);
+  const [gymInspectedTok, setGymInspectedTok] = useState<StoryToken | null>(null);
 
   useEffect(() => {
     setShowPinyin(globalShowHanzi);
@@ -204,6 +231,69 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
   }, [selectedToken, allVocab, vocabByHanzi]);
 
   const isSelectedInSrs = Boolean(matchedVocab && srsCards[matchedVocab.id]);
+  const favoriteSet = useMemo(() => new Set(favoriteVocabIds), [favoriteVocabIds]);
+  const isSelectedFav = Boolean(matchedVocab && favoriteSet.has(matchedVocab.id));
+
+  // Build randomized Reading Fluency Gym deck from all stories of the selected level
+  const readingGymDeck = useMemo(() => {
+    const items: { story: GradedStory; question: StoryQuizQuestion; key: string }[] = [];
+    for (const story of storiesForLevel) {
+      for (const q of story.quiz) {
+        items.push({ story, question: q, key: `${story.id}_${q.id}` });
+      }
+    }
+    // Deterministic-per-seed Fisher-Yates shuffle
+    let s = gymSeed * 9301 + (filterLevel === 'hsk2' ? 49297 : 1237);
+    const nextRand = () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+    const arr = [...items];
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(nextRand() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }, [storiesForLevel, gymSeed, filterLevel]);
+
+  const currentGymItem =
+    readingGymDeck.length > 0 ? readingGymDeck[gymCursor % readingGymDeck.length] : null;
+
+  const handlePickGymOption = (oIdx: number) => {
+    if (gymPicked !== null || !currentGymItem) return;
+    const elapsed = Math.max(1, Math.round((Date.now() - gymStartTs) / 1000));
+    setGymLastSecs(elapsed);
+    setGymPicked(oIdx);
+    setGymAnswered((n) => n + 1);
+    const isCorrect = oIdx === currentGymItem.question.correctIndex;
+    if (isCorrect) {
+      setGymCorrect((n) => n + 1);
+    }
+    onRecordReadingGymStep?.(isCorrect);
+  };
+
+  const handleNextGymItem = () => {
+    stopStoryPlayback();
+    setGymPicked(null);
+    setGymShowTrans(false);
+    setGymInspectedTok(null);
+    setGymLastSecs(null);
+    setGymStartTs(Date.now());
+    setGymCursor((c) => c + 1);
+  };
+
+  const handleShuffleGym = () => {
+    stopStoryPlayback();
+    setGymSeed((n) => n + 1);
+    setGymCursor(0);
+    setGymPicked(null);
+    setGymShowTrans(false);
+    setGymInspectedTok(null);
+    setGymLastSecs(null);
+    setGymStartTs(Date.now());
+  };
 
   const handleSubmitQuiz = () => {
     if (!activeStory) return;
@@ -216,7 +306,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
   };
 
   // =========================================================================
-  // VIEW 1: STORY LIBRARY
+  // VIEW 1: STORY LIBRARY + READING FLUENCY GYM
   // =========================================================================
   if (!activeStory) {
     const doneCount = storiesForLevel.filter((s) => completedSet.has(s.id)).length;
@@ -257,24 +347,356 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
           </div>
         </div>
 
-        <header className="space-y-1.5">
-          <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
-            {filterLevel === 'hsk1' ? 'HSK 1' : 'HSK 2'} ·{' '}
-            {isEn ? 'Graded Reading' : 'Letture graduate'} ·{' '}
-            <span className="tabular-nums">
-              {doneCount}/{storiesForLevel.length}
-            </span>
+        <header className="space-y-3">
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+              {filterLevel === 'hsk1' ? 'HSK 1' : 'HSK 2'} ·{' '}
+              {isEn ? 'Graded Reading' : 'Letture graduate'} ·{' '}
+              <span className="tabular-nums">
+                {doneCount}/{storiesForLevel.length}
+              </span>
+            </div>
+            <h1 className="font-editorial text-[26px] sm:text-[32px] font-semibold leading-tight text-[var(--ink)]">
+              {isEn
+                ? 'Graded Stories & Reading Gym'
+                : 'Storie graduate e Palestra di Lettura'}
+            </h1>
+            <p className="text-[14px] text-[var(--muted)] max-w-2xl leading-relaxed">
+              {isEn
+                ? 'Read 20 original HSK 1–2 short stories with instant tap translation, or train reading speed and comprehension in randomized Reading Gym sprints.'
+                : 'Leggi 20 racconti originali HSK 1–2 con traduzione al tocco e salvataggio SRS, oppure allena la lettura fluida nella Palestra di Lettura randomizzata.'}
+            </p>
           </div>
-          <h1 className="font-editorial text-[26px] sm:text-[32px] font-semibold leading-tight text-[var(--ink)]">
-            {isEn ? 'Graded Stories with Tap Translation' : 'Storie graduate con traduzione al tocco'}
-          </h1>
-          <p className="text-[14px] text-[var(--muted)] max-w-2xl leading-relaxed">
-            {isEn
-              ? 'Read original HSK 3.0 short stories, listen sentence by sentence, tap any word for instant meaning, and save it straight into your SRS flashcards.'
-              : 'Leggi brevi racconti originali calibrati sul lessico HSK 3.0, ascolta frase per frase, tocca qualsiasi parola per traduzione e pinyin, e salvala nelle tue flashcard SRS.'}
-          </p>
+
+          <div
+            className="inline-flex rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] p-1 gap-1"
+            role="tablist"
+            aria-label={isEn ? 'Reading mode' : 'Modalità lettura'}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryTab === 'stories'}
+              onClick={() => setLibraryTab('stories')}
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-[4px] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                libraryTab === 'stories'
+                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {isEn
+                ? `Story Library (${storiesForLevel.length})`
+                : `Storie graduate (${storiesForLevel.length})`}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryTab === 'reading_gym'}
+              onClick={() => {
+                setLibraryTab('reading_gym');
+                setGymStartTs(Date.now());
+              }}
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-[4px] text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                libraryTab === 'reading_gym'
+                  ? 'bg-[var(--hsk-red)] text-[#FAF7F1]'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {isEn ? 'Reading Fluency Gym' : 'Palestra di Lettura'}
+            </button>
+          </div>
         </header>
 
+        {libraryTab === 'reading_gym' && currentGymItem ? (
+          <div className="space-y-5">
+            {/* Sprint status & toggles */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--border)] bg-[var(--card-white)] px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3 text-[13px] text-[var(--muted)] tabular-nums">
+                <span>
+                  {isEn ? 'Passage' : 'Brano'}{' '}
+                  <strong className="text-[var(--ink)]">
+                    {(gymCursor % readingGymDeck.length) + 1}/{readingGymDeck.length}
+                  </strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {isEn ? 'Accuracy' : 'Precisione'}{' '}
+                  <strong className="text-[var(--ink)]">
+                    {gymAnswered > 0 ? `${Math.round((gymCorrect / gymAnswered) * 100)}%` : '—'}
+                  </strong>{' '}
+                  ({gymCorrect}/{gymAnswered})
+                </span>
+                {gymLastSecs !== null && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {isEn ? 'Read time' : 'Tempo'}{' '}
+                      <strong className="text-[var(--ink)]">{gymLastSecs}s</strong>
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGymShowPinyinLine((v) => !v)}
+                  className={`min-h-[34px] rounded-[4px] border px-2.5 py-1 text-[12px] font-semibold cursor-pointer whitespace-nowrap ${
+                    gymShowPinyinLine
+                      ? 'border-[var(--ink)] bg-[var(--bg-sand)] text-[var(--ink)]'
+                      : 'border-[var(--border)] bg-[var(--card-white)] text-[var(--muted)]'
+                  }`}
+                >
+                  Pinyin {gymShowPinyinLine ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPinyin((v) => !v)}
+                  className={`min-h-[34px] rounded-[4px] border px-2.5 py-1 text-[12px] font-semibold cursor-pointer whitespace-nowrap ${
+                    showPinyin
+                      ? 'border-[var(--ink)] bg-[var(--bg-sand)] text-[var(--ink)]'
+                      : 'border-[var(--border)] bg-[var(--card-white)] text-[var(--muted)]'
+                  }`}
+                >
+                  {isEn ? 'Hanzi' : 'Caratteri'} {showPinyin ? 'ON' : 'OFF'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShuffleGym}
+                  className="min-h-[34px] inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer whitespace-nowrap"
+                >
+                  <Shuffle className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  <span>{isEn ? 'Shuffle' : 'Mescola'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Reading Passage + Question */}
+            <section className="rounded-[6px] border border-[var(--border)] bg-[var(--card-white)] p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
+                    {currentGymItem.story.level.toUpperCase()} ·{' '}
+                    {isEn ? currentGymItem.story.themeEn : currentGymItem.story.themeIt}
+                  </div>
+                  <h2 className="mt-0.5 text-[18px] font-bold text-[var(--ink)]">
+                    <PinyinText text={currentGymItem.story.titlePy} toneColors={toneColors} />
+                    {showPinyin && (
+                      <span className="font-chinese text-[14px] font-normal text-[var(--muted)] ml-2">
+                        ({currentGymItem.story.titleZh})
+                      </span>
+                    )}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fullZh = currentGymItem.story.sentences
+                      .map((s) => s.tokens.map((t) => t.zh).join(''))
+                      .join(' ');
+                    speakSingleText(fullZh, effectiveRate, 'n');
+                  }}
+                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-[5px] border border-[var(--border)] bg-[var(--bg-cream)] px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer whitespace-nowrap"
+                >
+                  <Volume2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  <span>{isEn ? 'Listen passage' : 'Ascolta brano'}</span>
+                </button>
+              </div>
+
+              {/* Tappable fluent text block */}
+              <div className="space-y-3">
+                {currentGymItem.story.sentences.map((sent) => (
+                  <div key={sent.id} className="space-y-1">
+                    <div className="flex flex-wrap items-end gap-x-1.5 gap-y-2 leading-snug">
+                      {sent.tokens.map((tok, idx) => {
+                        if (tok.isPunct) {
+                          return (
+                            <span
+                              key={`${sent.id}_g_${idx}`}
+                              className="text-[17px] text-[var(--muted)] select-none self-center"
+                            >
+                              {tok.zh}
+                            </span>
+                          );
+                        }
+                        const isInsp = gymInspectedTok?.zh === tok.zh && gymInspectedTok?.py === tok.py;
+                        return (
+                          <button
+                            key={`${sent.id}_g_${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setGymInspectedTok(tok);
+                              speakSingleText(tok.zh, 0.88, 'n');
+                            }}
+                            className={`inline-flex flex-col items-center rounded-[4px] px-1.5 py-0.5 transition-colors cursor-pointer ${
+                              isInsp
+                                ? 'bg-[var(--hsk-red-light)] text-[var(--hsk-red-dark)] ring-1 ring-[var(--hsk-red)]/40'
+                                : 'hover:bg-[var(--bg-sand)] text-[var(--ink)]'
+                            }`}
+                          >
+                            {(gymShowPinyinLine || !showPinyin) && (
+                              <span className="text-[15px] sm:text-[16px] font-semibold leading-tight">
+                                <PinyinText text={tok.py || tok.zh} toneColors={toneColors} />
+                              </span>
+                            )}
+                            {showPinyin && (
+                              <span
+                                className={`font-chinese leading-tight ${
+                                  gymShowPinyinLine
+                                    ? 'text-[13px] text-[var(--muted)] mt-0.5'
+                                    : 'text-[19px] font-medium text-[var(--ink)]'
+                                }`}
+                              >
+                                {tok.zh}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {gymShowTrans && (
+                      <p className="text-[12px] text-[var(--muted)]">
+                        {isEn ? sent.en : sent.it}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Inline tap-word tooltip */}
+              {gymInspectedTok && (
+                <div className="rounded-[5px] border border-[var(--border)] bg-[var(--bg-cream)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-2.5 text-[13px]">
+                    <span className="font-bold text-[16px] text-[var(--ink)]">
+                      <PinyinText text={gymInspectedTok.py || gymInspectedTok.zh} toneColors={toneColors} />
+                    </span>
+                    <span className="font-chinese text-[15px] text-[var(--muted)]">
+                      {gymInspectedTok.zh}
+                    </span>
+                    <span className="text-[var(--ink)] font-medium">
+                      — {isEn ? gymInspectedTok.en : gymInspectedTok.it}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGymInspectedTok(null)}
+                    className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    {isEn ? 'Hide' : 'Chiudi'}
+                  </button>
+                </div>
+              )}
+
+              {/* Focused comprehension question */}
+              <div className="pt-4 border-t border-[var(--border)] space-y-3">
+                <div className="text-[14px] font-bold text-[var(--ink)]">
+                  <PinyinProse
+                    text={
+                      isEn
+                        ? currentGymItem.question.promptEn
+                        : currentGymItem.question.promptIt
+                    }
+                    toneColors={toneColors}
+                    showHanzi={showPinyin}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {currentGymItem.question.options.map((opt, oIdx) => {
+                    const isPicked = gymPicked === oIdx;
+                    const isRight = oIdx === currentGymItem.question.correctIndex;
+                    let cls =
+                      'border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:border-[var(--ink)]';
+                    if (gymPicked !== null) {
+                      if (isRight) {
+                        cls =
+                          'border-[var(--forest-green)] bg-[var(--forest-green-light)] text-[var(--forest-green)]';
+                      } else if (isPicked && !isRight) {
+                        cls =
+                          'border-[var(--hsk-red)] bg-[var(--hsk-red-light)] text-[var(--hsk-red-dark)]';
+                      }
+                    }
+                    return (
+                      <button
+                        key={oIdx}
+                        type="button"
+                        disabled={gymPicked !== null}
+                        onClick={() => handlePickGymOption(oIdx)}
+                        className={`min-h-[46px] rounded-[5px] border px-3 py-2 text-left text-[13px] font-semibold transition-colors cursor-pointer disabled:cursor-default ${cls}`}
+                      >
+                        <div>{isEn ? opt.en : opt.it}</div>
+                        {opt.zh && (
+                          <div className="text-[12px] opacity-85 mt-0.5">
+                            <span>{hanziToPinyin(opt.zh)}</span>
+                            {showPinyin && (
+                              <span className="font-chinese opacity-75 ml-1">({opt.zh})</span>
+                            )}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {gymPicked !== null && (
+                  <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1 max-w-xl">
+                      <div
+                        className={`text-[13px] font-bold ${
+                          gymPicked === currentGymItem.question.correctIndex
+                            ? 'text-[var(--forest-green)]'
+                            : 'text-[var(--hsk-red-dark)]'
+                        }`}
+                      >
+                        {gymPicked === currentGymItem.question.correctIndex
+                          ? isEn
+                            ? 'Correct comprehension!'
+                            : 'Comprensione corretta!'
+                          : isEn
+                          ? 'Review the key sentence:'
+                          : 'Rivedi la frase chiave:'}
+                      </div>
+                      <p className="text-[12px] text-[var(--muted)]">
+                        <PinyinProse
+                          text={
+                            isEn
+                              ? currentGymItem.question.explanationEn
+                              : currentGymItem.question.explanationIt
+                          }
+                          toneColors={toneColors}
+                          showHanzi={showPinyin}
+                        />
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setGymShowTrans((v) => !v)}
+                        className="min-h-[38px] rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] px-3 py-1.5 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer whitespace-nowrap"
+                      >
+                        {gymShowTrans
+                          ? isEn
+                            ? 'Hide IT/EN'
+                            : 'Nascondi traduzione'
+                          : isEn
+                          ? 'Show translation'
+                          : 'Mostra traduzione'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNextGymItem}
+                        className="min-h-[38px] inline-flex items-center gap-1.5 rounded-[5px] bg-[var(--ink)] px-4 py-1.5 text-[13px] font-semibold text-[#FAF7F1] hover:bg-[#302E2B] cursor-pointer whitespace-nowrap"
+                      >
+                        <span>{isEn ? 'Next passage' : 'Prossimo brano'}</span>
+                        <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        ) : (
         <div className="divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
           {storiesForLevel.map((story) => {
             const isDone = completedSet.has(story.id);
@@ -338,6 +760,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
             );
           })}
         </div>
+        )}
       </div>
     );
   }
@@ -672,30 +1095,75 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                   </button>
 
                   {matchedVocab && (
-                    <button
-                      type="button"
-                      onClick={() => onAddVocabToSrs(matchedVocab.id)}
-                      className={`min-h-[42px] w-full inline-flex items-center justify-center gap-1.5 rounded-[5px] px-3.5 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
-                        isSelectedInSrs
-                          ? 'border border-[var(--forest-green)] bg-[var(--forest-green-light)] text-[var(--forest-green)]'
-                          : 'bg-[var(--ink)] text-[#FAF7F1] hover:bg-[#302E2B]'
-                      }`}
-                    >
-                      {isSelectedInSrs ? (
-                        <BookmarkCheck className="h-4 w-4" strokeWidth={1.7} />
-                      ) : (
-                        <BookmarkPlus className="h-4 w-4" strokeWidth={1.7} />
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onAddVocabToSrs(matchedVocab.id)}
+                        className={`min-h-[42px] w-full inline-flex items-center justify-center gap-1.5 rounded-[5px] px-3.5 py-2 text-[13px] font-semibold transition-colors cursor-pointer ${
+                          isSelectedInSrs
+                            ? 'border border-[var(--forest-green)] bg-[var(--forest-green-light)] text-[var(--forest-green)]'
+                            : 'bg-[var(--ink)] text-[#FAF7F1] hover:bg-[#302E2B]'
+                        }`}
+                      >
+                        {isSelectedInSrs ? (
+                          <BookmarkCheck className="h-4 w-4" strokeWidth={1.7} />
+                        ) : (
+                          <BookmarkPlus className="h-4 w-4" strokeWidth={1.7} />
+                        )}
+                        <span>
+                          {isSelectedInSrs
+                            ? isEn
+                              ? 'Saved in SRS Flashcards'
+                              : 'Nel mazzo Flashcard SRS'
+                            : isEn
+                            ? 'Save to SRS Flashcards'
+                            : 'Aggiungi alle Flashcard SRS'}
+                        </span>
+                      </button>
+
+                      {onToggleFavoriteVocab && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavoriteVocab(matchedVocab.id)}
+                          className={`min-h-[38px] w-full inline-flex items-center justify-center gap-1.5 rounded-[5px] border px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
+                            isSelectedFav
+                              ? 'border-[var(--gold)] bg-[var(--gold-light)] text-[var(--ink)]'
+                              : 'border-[var(--border)] bg-[var(--card-white)] text-[var(--muted)] hover:text-[var(--ink)]'
+                          }`}
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${isSelectedFav ? 'fill-[var(--gold)] text-[var(--gold)]' : ''}`}
+                            strokeWidth={1.7}
+                          />
+                          <span>
+                            {isSelectedFav
+                              ? isEn
+                                ? 'Saved in Favorites'
+                                : 'Nei tuoi Preferiti'
+                              : isEn
+                              ? 'Add to Favorites'
+                              : 'Aggiungi ai Preferiti'}
+                          </span>
+                        </button>
                       )}
-                      <span>
-                        {isSelectedInSrs
-                          ? isEn
-                            ? 'Saved in SRS Flashcards'
-                            : 'Nel mazzo Flashcard SRS'
-                          : isEn
-                          ? 'Save to SRS Flashcards'
-                          : 'Aggiungi alle Flashcard SRS'}
-                      </span>
-                    </button>
+
+                      {onSaveVocabNote && (
+                        <div className="pt-1">
+                          <label className="block text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--muted)] mb-1">
+                            {isEn ? 'Personal mnemonic note' : 'Nota mnemonica personale'}
+                          </label>
+                          <input
+                            type="text"
+                            value={vocabNotes[matchedVocab.id] || ''}
+                            onChange={(e) => onSaveVocabNote(matchedVocab.id, e.target.value)}
+                            placeholder={
+                              isEn ? 'Add your own memory cue...' : 'Scrivi un trucco per ricordarla...'
+                            }
+                            className="w-full min-h-[36px] rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] px-2.5 py-1.5 text-[12px] text-[var(--ink)] placeholder:text-[var(--muted-light)] focus:border-[var(--ink)] focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

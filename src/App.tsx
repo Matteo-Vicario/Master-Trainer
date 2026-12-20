@@ -122,13 +122,14 @@ import { EditorialHub } from './components/EditorialHub';
 import { FocusedReviewView } from './components/FocusedReviewView';
 import { StoriesView } from './components/StoriesView';
 import { ToneTrainerView } from './components/ToneTrainerView';
-import { RadicalsView } from './components/RadicalsView';
+import { RadicalsView, type RadicalsViewTab } from './components/RadicalsView';
 import { HskkSimulatorView } from './components/HskkSimulatorView';
 import { DictionaryModal } from './components/DictionaryModal';
 import { AudioHandsFreeView } from './components/AudioHandsFreeView';
 import { RolePlayView } from './components/RolePlayView';
 import { PracticalDrillsView } from './components/PracticalDrillsView';
 import { Hsk3ReadinessView } from './components/Hsk3ReadinessView';
+import { StudyAnalyticsBackupView } from './components/StudyAnalyticsBackupView';
 import { PinyinCharInput } from './components/PinyinCharInput';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { getDictationByLevel } from './data/dictationData';
@@ -199,6 +200,22 @@ function ensureTodayLog(log?: DailyActivityLog): DailyActivityLog {
   return createEmptyDailyLog(today);
 }
 
+function recordStudyActivity(
+  history: Record<string, number> | undefined,
+  delta = 1
+): Record<string, number> {
+  const today = getLocalDateKey();
+  const next: Record<string, number> = { ...(history || {}) };
+  next[today] = (next[today] || 0) + Math.max(1, delta);
+  const keys = Object.keys(next).sort();
+  if (keys.length > 140) {
+    for (const oldKey of keys.slice(0, keys.length - 140)) {
+      delete next[oldKey];
+    }
+  }
+  return next;
+}
+
 const DEFAULT_STATE: AppState = {
   screen: 'dashboard',
   level: 'hsk1',
@@ -239,6 +256,7 @@ const DEFAULT_STATE: AppState = {
   dailyPlanMinutes: 10,
   practicedChars: [],
   dailyActivityLog: createEmptyDailyLog(getLocalDateKey()),
+  studyActivityHistory: {},
   diagnosticEvents: [],
   subscription: {
     plan: 'free',
@@ -255,6 +273,7 @@ const DEFAULT_STATE: AppState = {
   storyQuizBest: {},
   toneDrillStats: {},
   masteredRadicalIds: [],
+  masteredConfusableIds: [],
   hskkHistory: [],
   completedRolePlayIds: [],
   practicalDrillStats: {},
@@ -326,6 +345,22 @@ function loadInitialState(): AppState {
           ? parsed.practicedChars.filter((c): c is string => typeof c === 'string')
           : [],
         dailyActivityLog: ensureTodayLog(parsed.dailyActivityLog),
+        studyActivityHistory:
+          parsed.studyActivityHistory &&
+          typeof parsed.studyActivityHistory === 'object' &&
+          !Array.isArray(parsed.studyActivityHistory)
+            ? Object.fromEntries(
+                Object.entries(parsed.studyActivityHistory)
+                  .filter(
+                    ([k, v]) =>
+                      /^\d{4}-\d{2}-\d{2}$/.test(k) &&
+                      typeof v === 'number' &&
+                      Number.isFinite(v) &&
+                      v > 0
+                  )
+                  .slice(-140)
+              )
+            : {},
         diagnosticEvents: pruneDiagnosticEvents(parsed.diagnosticEvents),
         subscription: mergedSub,
         language: safeLang,
@@ -349,6 +384,9 @@ function loadInitialState(): AppState {
             : {},
         masteredRadicalIds: Array.isArray(parsed.masteredRadicalIds)
           ? parsed.masteredRadicalIds.filter((id): id is string => typeof id === 'string')
+          : [],
+        masteredConfusableIds: Array.isArray(parsed.masteredConfusableIds)
+          ? parsed.masteredConfusableIds.filter((id): id is string => typeof id === 'string')
           : [],
         hskkHistory: Array.isArray(parsed.hskkHistory) ? parsed.hskkHistory.slice(-20) : [],
         completedRolePlayIds: Array.isArray(parsed.completedRolePlayIds)
@@ -504,6 +542,7 @@ export default function App() {
   const [vocabNoteDraft, setVocabNoteDraft] = useState('');
   const [flashWritingTarget, setFlashWritingTarget] = useState<WritingTargetItem | null>(null);
   const [lessonsInitialView, setLessonsInitialView] = useState<'map' | 'lesson'>('map');
+  const [radicalsInitialTab, setRadicalsInitialTab] = useState<RadicalsViewTab>('atlas');
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState<ProFeatureKey | null>(null);
   const [paywallOptionalHsk1, setPaywallOptionalHsk1] = useState(false);
@@ -961,6 +1000,7 @@ export default function App() {
       state.mode === 'roleplay' ||
       state.mode === 'practical_drills' ||
       state.mode === 'hsk3_readiness' ||
+      state.mode === 'analytics_backup' ||
       state.mode === 'dictation' ||
       state.mode === 'traps' ||
       state.mode === 'writing'
@@ -1314,6 +1354,7 @@ export default function App() {
           ...todayLog,
           lessonsDone: todayLog.lessonsDone + 1,
         },
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 5),
       };
     });
   }, []);
@@ -1331,6 +1372,7 @@ export default function App() {
           ...todayLog,
           writingDone: todayLog.writingDone + 1,
         },
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
       };
     });
   }, []);
@@ -1368,6 +1410,7 @@ export default function App() {
           ...todayLog,
           dictationDone: todayLog.dictationDone + 1,
         },
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
         diagnosticEvents: event
           ? pruneDiagnosticEvents([...(prev.diagnosticEvents || []), event])
           : prev.diagnosticEvents,
@@ -1387,6 +1430,7 @@ export default function App() {
           ...todayLog,
           trapsDone: todayLog.trapsDone + 1,
         },
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
         diagnosticEvents: event
           ? pruneDiagnosticEvents([...(prev.diagnosticEvents || []), event])
           : prev.diagnosticEvents,
@@ -1737,6 +1781,7 @@ export default function App() {
           examAnswers: nextExamAnswers,
           listeningGymAnswers: nextListeningGymAnswers,
           dailyActivityLog: nextDailyLog,
+          studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
         };
       });
     },
@@ -2373,6 +2418,7 @@ export default function App() {
             ...todayLog,
             flashDone: todayLog.flashDone + 1,
           },
+          studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
         };
       });
 
@@ -2416,9 +2462,9 @@ export default function App() {
     [waitlistUnlocked]
   );
 
-  const handleExportBackup = useCallback(() => {
+  const buildBackupJsonString = useCallback(() => {
     const payload = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       exportedAt: new Date().toISOString(),
       score: state.score,
       streak: state.streak,
@@ -2436,11 +2482,13 @@ export default function App() {
       diagnosticEvents: state.diagnosticEvents || [],
       dailyPlanMinutes: state.dailyPlanMinutes ?? 10,
       dailyActivityLog: state.dailyActivityLog,
+      studyActivityHistory: state.studyActivityHistory || {},
       examHistory: state.examHistory || {},
       completedStoryIds: state.completedStoryIds || [],
       storyQuizBest: state.storyQuizBest || {},
       toneDrillStats: state.toneDrillStats || {},
       masteredRadicalIds: state.masteredRadicalIds || [],
+      masteredConfusableIds: state.masteredConfusableIds || [],
       hskkHistory: state.hskkHistory || [],
       completedRolePlayIds: state.completedRolePlayIds || [],
       practicalDrillStats: state.practicalDrillStats || {},
@@ -2448,14 +2496,18 @@ export default function App() {
       vocabNotes: state.vocabNotes || {},
       showHanzi: state.showHanzi !== false,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    return JSON.stringify(payload, null, 2);
+  }, [state]);
+
+  const handleExportBackup = useCallback(() => {
+    const blob = new Blob([buildBackupJsonString()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `hsk-master-backup-${getLocalDateKey()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [state]);
+  }, [buildBackupJsonString]);
 
   const handleImportBackup = useCallback((rawJson: string): { ok: boolean; message: string } => {
     try {
@@ -2578,6 +2630,23 @@ export default function App() {
           rawLog && typeof rawLog.date === 'string'
             ? ensureTodayLog(rawLog as DailyActivityLog)
             : prev.dailyActivityLog,
+        studyActivityHistory:
+          parsed.studyActivityHistory &&
+          typeof parsed.studyActivityHistory === 'object' &&
+          !Array.isArray(parsed.studyActivityHistory)
+            ? Object.fromEntries(
+                Object.entries(parsed.studyActivityHistory as Record<string, unknown>)
+                  .filter(
+                    ([k, v]) =>
+                      /^\d{4}-\d{2}-\d{2}$/.test(k) &&
+                      typeof v === 'number' &&
+                      Number.isFinite(v) &&
+                      v > 0
+                  )
+                  .slice(-140)
+                  .map(([k, v]) => [k, Math.round(v as number)])
+              )
+            : prev.studyActivityHistory,
         examHistory:
           Object.keys(validExamHistory).length > 0 ? validExamHistory : prev.examHistory,
         completedStoryIds: isStrArr(parsed.completedStoryIds)
@@ -2598,6 +2667,9 @@ export default function App() {
         masteredRadicalIds: isStrArr(parsed.masteredRadicalIds)
           ? parsed.masteredRadicalIds
           : prev.masteredRadicalIds,
+        masteredConfusableIds: isStrArr(parsed.masteredConfusableIds)
+          ? parsed.masteredConfusableIds
+          : prev.masteredConfusableIds,
         hskkHistory: Array.isArray(parsed.hskkHistory)
           ? (parsed.hskkHistory as HskkAttemptEntry[]).slice(-20)
           : prev.hskkHistory,
@@ -2674,8 +2746,19 @@ export default function App() {
           ...(prev.storyQuizBest || {}),
           [storyId]: Math.max(prevBest, quizScore),
         },
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 4),
       };
     });
+  }, []);
+
+  const handleRecordReadingGymStep = useCallback((isCorrect: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      answered: prev.answered + 1,
+      correct: prev.correct + (isCorrect ? 1 : 0),
+      score: prev.score + (isCorrect ? 10 : 0),
+      studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
+    }));
   }, []);
 
   const handleRecordToneResult = useCallback((category: ToneDrillCategory, isCorrect: boolean) => {
@@ -2691,6 +2774,7 @@ export default function App() {
             total: cur.total + 1,
           },
         },
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
       };
     });
   }, []);
@@ -2702,6 +2786,19 @@ export default function App() {
       return {
         ...prev,
         masteredRadicalIds: [...existing, radicalId],
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
+      };
+    });
+  }, []);
+
+  const handleMarkConfusableMastered = useCallback((groupId: string) => {
+    setState((prev) => {
+      const existing = prev.masteredConfusableIds || [];
+      if (existing.includes(groupId)) return prev;
+      return {
+        ...prev,
+        masteredConfusableIds: [...existing, groupId],
+        studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 1),
       };
     });
   }, []);
@@ -2710,6 +2807,7 @@ export default function App() {
     setState((prev) => ({
       ...prev,
       hskkHistory: [...(prev.hskkHistory || []), entry].slice(-20),
+      studyActivityHistory: recordStudyActivity(prev.studyActivityHistory, 8),
     }));
   }, []);
 
@@ -2810,6 +2908,8 @@ export default function App() {
           storyQuizBest: {},
           toneDrillStats: {},
           masteredRadicalIds: [],
+          masteredConfusableIds: [],
+          studyActivityHistory: {},
           hskkHistory: [],
           completedRolePlayIds: [],
           practicalDrillStats: {},
@@ -2835,6 +2935,7 @@ export default function App() {
         state.mode === 'roleplay' ||
         state.mode === 'practical_drills' ||
         state.mode === 'hsk3_readiness' ||
+        state.mode === 'analytics_backup' ||
         state.mode === 'dictation' ||
         state.mode === 'traps' ||
         state.mode === 'writing' ||
@@ -3257,6 +3358,43 @@ export default function App() {
     [state.dailyActivityLog]
   );
 
+  const activeStudyDaysCount = useMemo(() => {
+    const days = new Set<string>();
+    const addDateFromTs = (ts?: number) => {
+      if (typeof ts !== 'number' || ts <= 0) return;
+      const d = new Date(ts);
+      days.add(
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+          d.getDate()
+        ).padStart(2, '0')}`
+      );
+    };
+    for (const [k, v] of Object.entries(state.studyActivityHistory || {})) {
+      if (v > 0) days.add(k);
+    }
+    const logSum =
+      todayActivityLog.lessonsDone +
+      todayActivityLog.listeningDone +
+      todayActivityLog.dictationDone +
+      todayActivityLog.trapsDone +
+      todayActivityLog.writingDone +
+      todayActivityLog.flashDone +
+      todayActivityLog.errorsDone;
+    if (logSum > 0) days.add(todayActivityLog.date);
+    for (const ev of state.diagnosticEvents || []) addDateFromTs(ev.ts);
+    for (const attempts of Object.values(state.examHistory || {})) {
+      for (const a of attempts || []) addDateFromTs(a.ts);
+    }
+    for (const card of Object.values(state.srsCards || {})) addDateFromTs(card.lastReviewedAt);
+    return days.size;
+  }, [
+    state.studyActivityHistory,
+    todayActivityLog,
+    state.diagnosticEvents,
+    state.examHistory,
+    state.srsCards,
+  ]);
+
   const hubTrackSummaries = useMemo(
     () =>
       dashboardStats.perTrack.map((tr) => ({
@@ -3522,6 +3660,8 @@ export default function App() {
             completedLessonIds={state.completedLessonIds}
             completedStoryIds={state.completedStoryIds || []}
             masteredRadicalIds={state.masteredRadicalIds || []}
+            masteredConfusableIds={state.masteredConfusableIds || []}
+            activeStudyDaysCount={activeStudyDaysCount}
             completedRolePlayIds={state.completedRolePlayIds || []}
             favoriteVocabCount={(state.favoriteVocabIds || []).length}
             vocabNotesCount={Object.keys(state.vocabNotes || {}).length}
@@ -3547,6 +3687,7 @@ export default function App() {
             onOpenRolePlay={() => launchActivity('roleplay')}
             onOpenPracticalDrills={() => launchActivity('practical_drills')}
             onOpenHsk3Readiness={() => launchActivity('hsk3_readiness')}
+            onOpenAnalyticsBackup={() => launchActivity('analytics_backup')}
             onOpenExamReport={(track) => {
               if (track) {
                 setState((prev) => ({ ...prev, examTrack: track }));
@@ -3562,7 +3703,14 @@ export default function App() {
             onLaunchNextLesson={(lessonId) => openLessonsSection('lesson', lessonId)}
             onOpenLessonsHub={() => openLessonsSection('map')}
             onOpenStories={() => launchActivity('stories')}
-            onOpenRadicals={() => launchActivity('radicals')}
+            onOpenRadicals={() => {
+              setRadicalsInitialTab('atlas');
+              launchActivity('radicals');
+            }}
+            onOpenConfusables={() => {
+              setRadicalsInitialTab('confusables');
+              launchActivity('radicals');
+            }}
             onOpenToneTrainer={() => launchActivity('tone_trainer')}
             onOpenHskk={() => launchActivity('hskk')}
             onOpenListeningGym={() => launchActivity('listening_gym')}
@@ -3590,17 +3738,25 @@ export default function App() {
             srsCards={state.srsCards}
             completedStoryIds={state.completedStoryIds || []}
             storyQuizBest={state.storyQuizBest || {}}
+            favoriteVocabIds={state.favoriteVocabIds || []}
+            vocabNotes={state.vocabNotes || {}}
             onBack={openDashboard}
             onAddVocabToSrs={handleAddVocabToSrs}
+            onToggleFavoriteVocab={handleToggleFavoriteVocab}
+            onSaveVocabNote={handleSaveVocabNote}
             onOpenWritingModal={(target) => setFlashWritingTarget(target)}
             onStoryCompleted={handleStoryCompleted}
+            onRecordReadingGymStep={handleRecordReadingGymStep}
           />
         ) : state.mode === 'radicals' ? (
           <RadicalsView
             lang={lang}
             toneColors={state.toneColors}
             masteredRadicalIds={state.masteredRadicalIds || []}
+            masteredConfusableIds={state.masteredConfusableIds || []}
+            initialTab={radicalsInitialTab}
             onMarkRadicalMastered={handleMarkRadicalMastered}
+            onMarkConfusableMastered={handleMarkConfusableMastered}
             onOpenWritingModal={(target) => setFlashWritingTarget(target)}
             onBack={openDashboard}
           />
@@ -3680,6 +3836,20 @@ export default function App() {
             onOpenHskk={() => launchActivity('hskk')}
             onOpenRolePlay={() => launchActivity('roleplay')}
             onBack={openDashboard}
+          />
+        ) : state.mode === 'analytics_backup' ? (
+          <StudyAnalyticsBackupView
+            level={state.level}
+            lang={lang}
+            state={state}
+            allLevelVocab={activeVocab}
+            diagnosticReport={dashboardDiagnosticReport}
+            onBack={openDashboard}
+            onPracticeCategory={(cat) => launchActivity('quiz', { category: cat })}
+            onLaunchFocusedReview={() => launchFocusedReview()}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
+            onGetBackupJsonString={buildBackupJsonString}
           />
         ) : state.mode === 'lessons' ? (
           <LessonsView

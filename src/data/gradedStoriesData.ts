@@ -1,4 +1,5 @@
 import type { GradedStory, HskLevel, StoryToken } from '../types';
+import { GRADED_STORIES_EXT } from './gradedStoriesExt';
 
 const p = (zh: string): StoryToken => ({ zh, isPunct: true });
 const w = (zh: string, py: string, it: string, en: string): StoryToken => ({
@@ -8,7 +9,7 @@ const w = (zh: string, py: string, it: string, en: string): StoryToken => ({
   en,
 });
 
-export const GRADED_STORIES: GradedStory[] = [
+const BASE_GRADED_STORIES: GradedStory[] = [
   // =========================================================================
   // HSK 1 — 6 ORIGINAL GRADED STORIES
   // =========================================================================
@@ -1816,6 +1817,11 @@ export const GRADED_STORIES: GradedStory[] = [
       },
     ],
   },
+];
+
+export const GRADED_STORIES: GradedStory[] = [
+  ...BASE_GRADED_STORIES,
+  ...GRADED_STORIES_EXT,
 ];
 
 export function getStoriesByLevel(level: HskLevel): GradedStory[] {

@@ -25,7 +25,8 @@ export type TrainingMode =
   | 'pronunciation'
   | 'challenge'
   | 'focused_review'
-  | 'errors';
+  | 'errors'
+  | 'analytics_backup';
 export type DailyPlanMinutes = 5 | 10 | 20;
 export type ScreenView = 'dashboard' | 'training';
 export type VocabCategoryKey =
@@ -826,6 +827,7 @@ export interface AppState {
   storyQuizBest?: Record<string, number>;
   toneDrillStats?: Partial<Record<ToneDrillCategory, ToneDrillStat>>;
   masteredRadicalIds?: string[];
+  masteredConfusableIds?: string[];
   hskkHistory?: HskkAttemptEntry[];
   completedRolePlayIds?: string[];
   practicalDrillStats?: Partial<Record<PracticalDrillCategory, PracticalDrillStat>>;
@@ -836,6 +838,7 @@ export interface AppState {
   dailyPlanMinutes?: DailyPlanMinutes;
   practicedChars?: string[];
   dailyActivityLog?: DailyActivityLog;
+  studyActivityHistory?: Record<string, number>;
   diagnosticEvents?: DiagnosticEvent[];
   subscription: SubscriptionState;
   language: AppLanguage;

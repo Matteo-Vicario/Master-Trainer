@@ -39,6 +39,7 @@ import type {
   HskkAttemptEntry,
 } from '../types';
 import { EXAM_TRACKS, getLevelExamSpec } from '../data/examBank';
+import { CONFUSABLE_CHAR_GROUPS } from '../data/confusableCharsData';
 import { getStoriesByLevel } from '../data/gradedStoriesData';
 import { getLessonModulesByLevel, getLessonsByLevel } from '../data/hsk2LessonsBank';
 import { RADICALS_DATA } from '../data/radicalsData';
@@ -79,6 +80,8 @@ interface EditorialHubProps {
   completedLessonIds: string[];
   completedStoryIds?: string[];
   masteredRadicalIds?: string[];
+  masteredConfusableIds?: string[];
+  activeStudyDaysCount?: number;
   completedRolePlayIds?: string[];
   favoriteVocabCount?: number;
   vocabNotesCount?: number;
@@ -101,12 +104,14 @@ interface EditorialHubProps {
   onOpenRolePlay: () => void;
   onOpenPracticalDrills: () => void;
   onOpenHsk3Readiness: () => void;
+  onOpenAnalyticsBackup: () => void;
   onOpenExamReport: (track?: ExamTrackKey) => void;
   onStartExam: (track: ExamTrackKey, section: ExamSectionKey) => void;
   onLaunchNextLesson: (lessonId: string) => void;
   onOpenLessonsHub: () => void;
   onOpenStories: () => void;
   onOpenRadicals: () => void;
+  onOpenConfusables: () => void;
   onOpenToneTrainer: () => void;
   onOpenHskk: () => void;
   onOpenListeningGym: () => void;
@@ -143,6 +148,8 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   completedLessonIds,
   completedStoryIds = [],
   masteredRadicalIds = [],
+  masteredConfusableIds = [],
+  activeStudyDaysCount = 0,
   completedRolePlayIds = [],
   favoriteVocabCount = 0,
   vocabNotesCount = 0,
@@ -163,12 +170,14 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
   onOpenRolePlay,
   onOpenPracticalDrills,
   onOpenHsk3Readiness,
+  onOpenAnalyticsBackup,
   onOpenExamReport,
   onStartExam,
   onLaunchNextLesson,
   onOpenLessonsHub,
   onOpenStories,
   onOpenRadicals,
+  onOpenConfusables,
   onOpenToneTrainer,
   onOpenHskk,
   onOpenListeningGym,
@@ -493,6 +502,30 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                   strokeWidth={1.6}
                 />
               </button>
+
+              <button
+                type="button"
+                onClick={onOpenAnalyticsBackup}
+                className="group w-full py-4 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <BarChart3 {...iconProps} />
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-semibold text-[var(--ink)]">
+                      {isEn ? 'Heatmap, stats & backup' : 'Heatmap, statistiche e backup'}
+                    </div>
+                    <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                      {isEn
+                        ? `${activeStudyDaysCount} active days · Category stats · JSON backup`
+                        : `${activeStudyDaysCount} giorni attivi · Categorie · Backup JSON locale`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight
+                  className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0"
+                  strokeWidth={1.6}
+                />
+              </button>
             </div>
           </aside>
         </div>
@@ -529,10 +562,10 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                 {
                   id: 'home_stories',
                   icon: <BookText {...iconProps} />,
-                  title: isEn ? 'Graded stories' : 'Storie graduate',
+                  title: isEn ? 'Graded stories & reading gym' : 'Storie graduate e Palestra Lettura',
                   desc: isEn
-                    ? `${doneStories}/${levelStories.length} read · Tap words for translation & SRS`
-                    : `${doneStories}/${levelStories.length} lette · Traduzione al tocco e SRS`,
+                    ? `${doneStories}/${levelStories.length} read · Reading sprint · Tap words for SRS & notes`
+                    : `${doneStories}/${levelStories.length} lette · Palestra lettura · Tocco parola e note`,
                   onClick: onOpenStories,
                 },
                 {
@@ -547,10 +580,10 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                 {
                   id: 'home_radicals',
                   icon: <Shapes {...iconProps} />,
-                  title: isEn ? 'Radicals & Hanzi guide' : 'Guida radicali Hanzi',
+                  title: isEn ? 'Radicals & confusable Hanzi' : 'Radicali e Caratteri Confusabili',
                   desc: isEn
-                    ? `${masteredRadicalIds.length}/${RADICALS_DATA.length} mastered · Character breakdown & quiz`
-                    : `${masteredRadicalIds.length}/${RADICALS_DATA.length} verificati · Struttura caratteri e quiz`,
+                    ? `${masteredRadicalIds.length}/${RADICALS_DATA.length} radicals · ${masteredConfusableIds.length}/${CONFUSABLE_CHAR_GROUPS.length} confusables`
+                    : `${masteredRadicalIds.length}/${RADICALS_DATA.length} radicali · ${masteredConfusableIds.length}/${CONFUSABLE_CHAR_GROUPS.length} gruppi confusabili`,
                   onClick: onOpenRadicals,
                 },
                 {
@@ -754,7 +787,7 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                 <BookText {...iconProps} />
                 <div className="min-w-0">
                   <div className="text-[15px] font-semibold text-[var(--ink)]">
-                    {isEn ? 'Graded stories' : 'Storie graduate'}
+                    {isEn ? 'Graded stories & reading gym' : 'Storie graduate e Palestra Lettura'}
                   </div>
                   <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
                     {(() => {
@@ -763,8 +796,8 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                         completedStoryIds.includes(s.id)
                       ).length;
                       return isEn
-                        ? `${doneStories}/${levelStories.length} read · Tap any word for translation & SRS`
-                        : `${doneStories}/${levelStories.length} lette · Traduzione al tocco e salvataggio SRS`;
+                        ? `${doneStories}/${levelStories.length} read · Timed reading gym · Tap words for SRS & notes`
+                        : `${doneStories}/${levelStories.length} lette · Palestra di lettura · Tocco parola, SRS e note`;
                     })()}
                   </div>
                 </div>
@@ -829,6 +862,27 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                     {isEn
                       ? `${masteredRadicalIds.length}/${RADICALS_DATA.length} mastered · Character breakdown & quiz`
                       : `${masteredRadicalIds.length}/${RADICALS_DATA.length} verificati · Scomposizione caratteri e quiz`}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-[var(--muted)] group-hover:text-[var(--ink)] shrink-0" strokeWidth={1.6} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenConfusables}
+              className="group w-full py-3.5 px-1 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-sand)]/40 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Scale {...iconProps} />
+                <div className="min-w-0">
+                  <div className="text-[15px] font-semibold text-[var(--ink)]">
+                    {isEn ? 'Confusable Hanzi trainer' : 'Trainer Caratteri Confusabili'}
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
+                    {isEn
+                      ? `${masteredConfusableIds.length}/${CONFUSABLE_CHAR_GROUPS.length} groups · 大/太/天, 买/卖, 请/晴/情 + rapid quiz`
+                      : `${masteredConfusableIds.length}/${CONFUSABLE_CHAR_GROUPS.length} gruppi · 大/太/天, 买/卖, 请/晴/情 + quiz lampo`}
                   </div>
                 </div>
               </div>
@@ -975,6 +1029,15 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
           ? `${vocabTotal} words · ${level === 'hsk2' ? 8 : 9} categories`
           : `${vocabTotal} parole · ${level === 'hsk2' ? 8 : 9} categorie`,
         onClick: onOpenVocabQuiz,
+      },
+      {
+        id: 'confusables',
+        icon: <Shapes {...iconProps} />,
+        title: isEn ? 'Confusable Hanzi quiz' : 'Caratteri Confusabili — Quiz visivo',
+        desc: isEn
+          ? `${masteredConfusableIds.length}/${CONFUSABLE_CHAR_GROUPS.length} groups · Distinguish 大/太/天, 买/卖, 请/晴/情`
+          : `${masteredConfusableIds.length}/${CONFUSABLE_CHAR_GROUPS.length} gruppi · Distingui 大/太/天, 买/卖, 请/晴/情`,
+        onClick: onOpenConfusables,
       },
       {
         id: 'sentences',
