@@ -91,7 +91,9 @@ import {
   previewSrsIntervals,
   reviewSrsCard,
   sortVocabBySrsPriority,
+  sortVocabSmartRandom,
 } from './utils/srsEngine';
+import { buildVocabRecognitionTip } from './utils/vocabRecognitionTips';
 import {
   type ChallengeItem,
   buildAdaptiveFiveMinuteChallenge,
@@ -161,6 +163,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Shuffle,
   Smartphone,
   Star,
   StickyNote,
@@ -435,6 +438,12 @@ interface FeedbackState {
   py: string;
   it: string;
   note?: string;
+  wrongChoice?: {
+    hanzi: string;
+    pinyin: string;
+    meaning: string;
+  };
+  quickTip?: string;
 }
 
 export default function App() {
@@ -459,6 +468,9 @@ export default function App() {
 
   const [quizOpts, setQuizOpts] = useState<VocabItem[]>([]);
   const [selectedQuizId, setSelectedQuizId] = useState<string | null>(null);
+  const [vocabOrderMode, setVocabOrderMode] = useState<'smart_random' | 'standard'>('smart_random');
+  const [vocabShuffleSeed, setVocabShuffleSeed] = useState<number>(() => Date.now());
+  const [listeningShuffleSeed, setListeningShuffleSeed] = useState<number>(() => Date.now());
 
   const [sbBankTiles, setSbBankTiles] = useState<SbTile[]>([]);
   const [sbAnswerTiles, setSbAnswerTiles] = useState<SbAnswerTile[]>([]);
@@ -881,7 +893,7 @@ export default function App() {
       stateRef.current.listeningGymAnswers
     );
     setListeningSessionIds(nextIds);
-  }, [activeListeningFilteredPool, listeningSessionSize]);
+  }, [activeListeningFilteredPool, listeningSessionSize, listeningShuffleSeed]);
 
   const startFreshListeningSession = useCallback(
     (nextSize: ListeningSessionSize = listeningSessionSize, excludeCurrent = true) => {
@@ -910,6 +922,31 @@ export default function App() {
       ? activeListeningFilteredPool
       : activeListeningFilteredPool.slice(0, listeningSessionSize);
   }, [activeListeningFilteredPool, listeningSessionIds, listeningSessionSize]);
+
+  const orderedVocabPool = useMemo(() => {
+    const baseList =
+      state.category === 'all'
+        ? activeVocab
+        : activeVocab.filter((v) => v.category === state.category);
+    if (vocabOrderMode === 'standard') {
+      return state.mode === 'flash' && state.flashSrsSort
+        ? sortVocabBySrsPriority(baseList, stateRef.current.srsCards)
+        : baseList;
+    }
+    return sortVocabSmartRandom(baseList, {
+      srsCards: stateRef.current.srsCards,
+      errorIds: stateRef.current.errorIds,
+      masteredIds: stateRef.current.masteredIds,
+      srsFirst: state.mode === 'flash' && state.flashSrsSort,
+    });
+  }, [
+    activeVocab,
+    state.category,
+    state.mode,
+    state.flashSrsSort,
+    vocabOrderMode,
+    vocabShuffleSeed,
+  ]);
 
   // Build active pool
   const currentPool: PoolItem[] = useMemo(() => {
@@ -972,14 +1009,6 @@ export default function App() {
       return [...errExamItems, ...errListeningGymItems, ...errVocabItems];
     }
 
-    const baseList =
-      state.category === 'all'
-        ? activeVocab
-        : activeVocab.filter((v) => v.category === state.category);
-    const list =
-      state.mode === 'flash' && state.flashSrsSort
-        ? sortVocabBySrsPriority(baseList, state.srsCards)
-        : baseList;
     const kind: 'quiz' | 'sentence' | 'flash' | 'pronunciation' =
       state.mode === 'sentence'
         ? 'sentence'
@@ -988,23 +1017,20 @@ export default function App() {
         : state.mode === 'pronunciation'
         ? 'pronunciation'
         : 'quiz';
-    return list.map((v) => ({ ...v, _kind: kind }));
+    return orderedVocabPool.map((v) => ({ ...v, _kind: kind }));
   }, [
     activeExamBank,
     activeListeningGym,
+    activeListeningSessionQuestions,
     activeVocab,
+    orderedVocabPool,
     state.mode,
     state.examTrack,
     state.examSection,
     state.examSubPart,
-    state.listeningDifficulty,
-    state.listeningSubPart,
     state.errorTrackFilter,
     state.errorIds,
     state.errorKinds,
-    state.category,
-    state.flashSrsSort,
-    state.srsCards,
   ]);
 
   const safeIndex = currentPool.length > 0 ? Math.min(currentIndex, currentPool.length - 1) : 0;
@@ -1122,7 +1148,7 @@ export default function App() {
 
       if (currentItem.section === 'listen' && autoAudioRef.current && currentItem.segments) {
         const segs = currentItem.segments;
-        const qNum = currentItem.num;
+        const qNum = stateRef.current.mode === 'exam' ? currentItem.num : undefined;
         const qSubPart = currentItem.subPart;
         const timerId = window.setTimeout(() => {
           playExamListening2x(segs, 0.92 * audioSpeedRef.current, 2, setIsSpeaking2x, {
@@ -1512,6 +1538,12 @@ export default function App() {
       if (mode === 'challenge') {
         startAdaptiveChallenge();
       }
+      if (mode === 'quiz' || mode === 'sentence' || mode === 'flash' || mode === 'pronunciation') {
+        setVocabShuffleSeed((s) => s + 1);
+      }
+      if (mode === 'listening_gym') {
+        setListeningShuffleSeed((s) => s + 1);
+      }
       if (mode === 'exam') {
         const nextSec = opts?.examSection ?? state.examSection;
         setTimerRunning(false);
@@ -1624,7 +1656,7 @@ export default function App() {
                 2,
                 setIsSpeaking2x,
                 {
-                  questionNum: currentItem.num,
+                  questionNum: prev.mode === 'exam' ? currentItem.num : undefined,
                   subPart: currentItem.subPart,
                   onPhaseChange: setListeningPhase,
                 }
@@ -2076,14 +2108,30 @@ export default function App() {
         })
       );
 
+      const currentLang = state.language;
+      const quickTip = buildVocabRecognitionTip(currentItem, currentLang, ok ? undefined : selected);
+
       setFeedback({
         isOk: ok,
-        title: ok ? 'Risposta corretta!' : `Risposta esatta: ${currentItem.meaning}`,
+        title: ok
+          ? currentLang === 'en'
+            ? 'Correct answer!'
+            : 'Risposta corretta!'
+          : currentLang === 'en'
+          ? `Correct answer: ${currentItem.meaning}`
+          : `Risposta esatta: ${currentItem.meaning}`,
         subtitle: `${currentItem.pinyin}${showHanzi ? ` · ${currentItem.hanzi}` : ''} = ${currentItem.meaning}`,
         zh: currentItem.exampleHanzi,
         py: currentItem.examplePinyin,
         it: currentItem.exampleIt,
-        note: currentItem.trapNote,
+        quickTip,
+        wrongChoice: ok
+          ? undefined
+          : {
+              hanzi: selected.hanzi,
+              pinyin: selected.pinyin,
+              meaning: selected.meaning,
+            },
       });
 
       if (state.autoAudio) {
@@ -2093,6 +2141,7 @@ export default function App() {
     [
       isResolved,
       currentItem,
+      state.language,
       showHanzi,
       state.autoAudio,
       state.audioSpeed,
@@ -4740,6 +4789,52 @@ export default function App() {
                             </button>
                           </div>
                         )}
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCurrentIndex(0);
+                              setVocabOrderMode((m) =>
+                                m === 'smart_random' ? 'standard' : 'smart_random'
+                              );
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
+                              vocabOrderMode === 'smart_random'
+                                ? 'border-[var(--ink)] bg-[var(--ink)] text-[#FAF7F1]'
+                                : 'border-[var(--border)] bg-[var(--card-white)] text-[var(--muted)] hover:text-[var(--ink)]'
+                            }`}
+                            title={
+                              lang === 'en'
+                                ? 'Smart random prioritizes unseen and missed words'
+                                : 'Smart Random: mescola dando priorità a parole nuove e sbagliate'
+                            }
+                          >
+                            <Shuffle size={13} strokeWidth={1.7} />
+                            <span>
+                              {vocabOrderMode === 'smart_random'
+                                ? lang === 'en'
+                                  ? 'Smart Random'
+                                  : 'Smart Random'
+                                : lang === 'en'
+                                ? 'A–Z Order'
+                                : 'Ordine A–Z'}
+                            </span>
+                          </button>
+                          {vocabOrderMode === 'smart_random' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCurrentIndex(0);
+                                setVocabShuffleSeed((s) => s + 1);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ink)] hover:bg-[var(--bg-sand)]/70 transition-colors cursor-pointer"
+                              title={lang === 'en' ? 'Reshuffle now' : 'Mescola di nuovo'}
+                            >
+                              <RotateCcw size={12} strokeWidth={1.7} />
+                              <span>{lang === 'en' ? 'Reshuffle' : 'Mescola'}</span>
+                            </button>
+                          )}
+                        </div>
                         <button type="button" onClick={handleResetClick} className="reset-link">
                           {resetConfirm ? ui.confirmResetText : ui.resetProgress}
                         </button>
@@ -5128,7 +5223,8 @@ export default function App() {
                                     2,
                                     setIsSpeaking2x,
                                     {
-                                      questionNum: currentItem.num,
+                                      questionNum:
+                                        state.mode === 'exam' ? currentItem.num : undefined,
                                       subPart: currentItem.subPart,
                                       onPhaseChange: setListeningPhase,
                                     }
@@ -5858,7 +5954,15 @@ export default function App() {
                             className={`mc-option ${cls}`}
                           >
                             <span className="mc-num">{badge}</span>
-                            <span>{opt.meaning}</span>
+                            <span className="flex flex-col items-start text-left">
+                              <span>{opt.meaning}</span>
+                              {isResolved && (
+                                <span className="mt-0.5 text-[12px] font-medium opacity-80">
+                                  {opt.pinyin}
+                                  {showHanzi ? ` (${opt.hanzi})` : ''}
+                                </span>
+                              )}
+                            </span>
                           </button>
                         );
                       })}
@@ -6152,6 +6256,42 @@ export default function App() {
                         </div>
                       </div>
 
+                      {!feedback.isOk && feedback.wrongChoice && (
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[5px] border border-[#E6B8B3] bg-[#FDF6F5] px-3.5 py-2.5 text-[13px] text-[var(--ink)]">
+                          <div className="min-w-0">
+                            <span className="font-bold text-[var(--hsk-red)]">
+                              {lang === 'en' ? 'You picked: ' : 'Hai scelto: '}
+                            </span>
+                            <span className="font-semibold">
+                              <PinyinText
+                                text={feedback.wrongChoice.pinyin}
+                                toneColors={state.toneColors}
+                              />
+                            </span>
+                            {showHanzi && (
+                              <span className="hanzi-text ml-1 text-[12px] text-[var(--muted)]">
+                                ({feedback.wrongChoice.hanzi})
+                              </span>
+                            )}
+                            <span className="mx-1.5 text-[var(--muted)]">→</span>
+                            <span>{feedback.wrongChoice.meaning}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speakSingleText(
+                                feedback.wrongChoice!.hanzi,
+                                0.92 * state.audioSpeed
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--card-white)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer shrink-0"
+                          >
+                            <Volume2 size={12} strokeWidth={1.6} />
+                            <span>{lang === 'en' ? 'Hear' : 'Ascolta'}</span>
+                          </button>
+                        </div>
+                      )}
+
                       <div className="example-card">
                         <div className="example-label">Trascrizione e Traduzione</div>
                         <div className="example-py-main">
@@ -6166,11 +6306,19 @@ export default function App() {
                         <div className="example-it">{feedback.it}</div>
                       </div>
 
-                      {feedback.note && (
+                      {(feedback.quickTip || feedback.note) && (
                         <div className="trap-note">
-                          Nota didattica:{' '}
+                          <strong>
+                            {feedback.quickTip
+                              ? lang === 'en'
+                                ? 'Quick recognition tip: '
+                                : 'Tip rapida di riconoscimento: '
+                              : lang === 'en'
+                              ? 'Study note: '
+                              : 'Nota didattica: '}
+                          </strong>
                           <PinyinProse
-                            text={feedback.note}
+                            text={feedback.quickTip || feedback.note || ''}
                             toneColors={state.toneColors}
                             showHanzi={showHanzi}
                           />

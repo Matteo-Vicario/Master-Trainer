@@ -55,11 +55,22 @@ export function getListeningGymPool(
   return getListeningGymByLevel(level).filter((q) => q.difficulty === difficulty);
 }
 
+function shuffleItems<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
 /**
- * Selects a balanced listening session of 10, 20, or all items from `pool`.
+ * Selects a balanced, interleaved smart-random listening session of 10, 20, or all items from `pool`.
  * Prioritizes unanswered exercises first, then previously missed ones, then completed ones,
- * while distributing selections evenly across available L1–L4 formats and avoiding `excludeIds`
- * whenever fresh items remain.
+ * shuffles randomly within each priority tier so daily sessions never repeat the same flow,
+ * balances across available L1–L4 formats, and interleaves formats for stronger auditory discrimination.
  */
 export function pickListeningSessionIds(
   pool: ListeningGymQuestion[],
@@ -67,10 +78,6 @@ export function pickListeningSessionIds(
   answers: Record<string, ExamAnswerRecord>,
   excludeIds: ReadonlySet<string> = new Set()
 ): string[] {
-  if (size === 'all' || pool.length <= size) {
-    return pool.map((q) => q.id);
-  }
-
   const priorityScore = (q: ListeningGymQuestion): number => {
     const ans = answers[q.id];
     const recentlyShownPenalty = excludeIds.has(q.id) ? 10 : 0;
@@ -78,6 +85,25 @@ export function pickListeningSessionIds(
     if (!ans.isCorrect) return 1 + recentlyShownPenalty;
     return 2 + recentlyShownPenalty;
   };
+
+  if (size === 'all' || pool.length <= size) {
+    // Group by priority tier and shuffle each tier randomly so even full-pool practice stays fresh
+    const tiers = new Map<number, ListeningGymQuestion[]>();
+    for (const q of pool) {
+      const p = priorityScore(q);
+      const list = tiers.get(p) || [];
+      list.push(q);
+      tiers.set(p, list);
+    }
+    const sortedKeys = Array.from(tiers.keys()).sort((a, b) => a - b);
+    const out: string[] = [];
+    for (const k of sortedKeys) {
+      for (const item of shuffleItems(tiers.get(k) || [])) {
+        out.push(item.id);
+      }
+    }
+    return out;
+  }
 
   // Group by subPart so sessions stay balanced across L1, L2, L3, L4 when all formats are active
   const buckets: Record<'L1' | 'L2' | 'L3' | 'L4', ListeningGymQuestion[]> = {
@@ -93,12 +119,17 @@ export function pickListeningSessionIds(
     }
   }
 
-  const orderedSubParts = (['L1', 'L2', 'L3', 'L4'] as const).filter(
-    (sp) => buckets[sp].length > 0
+  const orderedSubParts = shuffleItems(
+    (['L1', 'L2', 'L3', 'L4'] as const).filter((sp) => buckets[sp].length > 0)
   );
 
+  // Shuffle within each priority tier inside every subPart bucket
   for (const sp of orderedSubParts) {
-    buckets[sp].sort((a, b) => priorityScore(a) - priorityScore(b) || a.num - b.num);
+    const shuffled = shuffleItems(buckets[sp]);
+    const tieOrder = new Map<string, number>(shuffled.map((q, idx) => [q.id, idx]));
+    buckets[sp] = shuffled.sort(
+      (a, b) => priorityScore(a) - priorityScore(b) || (tieOrder.get(a.id) ?? 0) - (tieOrder.get(b.id) ?? 0)
+    );
   }
 
   const picked: ListeningGymQuestion[] = [];
@@ -118,10 +149,8 @@ export function pickListeningSessionIds(
     if (!addedInRound) break;
   }
 
-  // Keep natural format progression L1 -> L2 -> L3 -> L4 inside the session
-  const spOrder: Record<string, number> = { L1: 0, L2: 1, L3: 2, L4: 3 };
-  picked.sort((a, b) => (spOrder[a.subPart] ?? 9) - (spOrder[b.subPart] ?? 9) || a.num - b.num);
-  return picked.map((q) => q.id);
+  // Interleave formats randomly across the session for optimal auditory discrimination
+  return shuffleItems(picked).map((q) => q.id);
 }
 
 export interface ListeningDifficultyMeta {

@@ -139,6 +139,17 @@ export function countSrsDueToday(
   };
 }
 
+function shuffleList<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
 /**
  * Sorts flashcards for optimal retention:
  * 1. Reviewed cards currently overdue (oldest due first)
@@ -166,4 +177,53 @@ export function sortVocabBySrsPriority(
     }
     return 0;
   });
+}
+
+/**
+ * Smart-random ordering for vocabulary drills (Quiz, Sentence Builder, Pronunciation, Flashcards):
+ * - Overdue/missed words appear first in random order
+ * - Unseen / not-yet-mastered words appear next in random order
+ * - Already mastered / future-scheduled words appear last in random order
+ */
+export function sortVocabSmartRandom(
+  vocabList: VocabItem[],
+  options: {
+    srsCards: Record<string, SrsCardState>;
+    errorIds: string[];
+    masteredIds: string[];
+    srsFirst?: boolean;
+    now?: number;
+  }
+): VocabItem[] {
+  const { srsCards, errorIds, masteredIds, srsFirst = false, now = Date.now() } = options;
+  const errSet = new Set(errorIds);
+  const masteredSet = new Set(masteredIds);
+
+  const tier0: VocabItem[] = [];
+  const tier1: VocabItem[] = [];
+  const tier2: VocabItem[] = [];
+
+  for (const item of vocabList) {
+    const card = srsCards[item.id];
+    const isOverdue = Boolean(card && card.lastReviewedAt > 0 && card.dueAt <= now);
+    const isScheduledFuture = Boolean(card && card.lastReviewedAt > 0 && card.dueAt > now);
+
+    if (srsFirst) {
+      if (isOverdue || errSet.has(item.id)) {
+        tier0.push(item);
+      } else if (!isScheduledFuture) {
+        tier1.push(item);
+      } else {
+        tier2.push(item);
+      }
+    } else if (errSet.has(item.id) || isOverdue) {
+      tier0.push(item);
+    } else if (!masteredSet.has(item.id)) {
+      tier1.push(item);
+    } else {
+      tier2.push(item);
+    }
+  }
+
+  return [...shuffleList(tier0), ...shuffleList(tier1), ...shuffleList(tier2)];
 }
