@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import { GRAMMAR_RULES } from '../data/grammarRules';
 import { HSK2_GRAMMAR_RULES_EN, HSK2_GRAMMAR_RULES_IT } from '../data/hsk2GrammarRules';
+import { HSK3_GRAMMAR_RULES_EN, HSK3_GRAMMAR_RULES_IT } from '../data/hsk3GrammarRules';
 
 export const GRAMMAR_RULES_EN: GrammarRuleCard[] = [
   {
@@ -182,6 +183,9 @@ export const GRAMMAR_RULES_EN: GrammarRuleCard[] = [
 ];
 
 export function getGrammarRules(lang: AppLanguage, level: HskLevel = 'hsk1'): GrammarRuleCard[] {
+  if (level === 'hsk3') {
+    return lang === 'en' ? HSK3_GRAMMAR_RULES_EN : HSK3_GRAMMAR_RULES_IT;
+  }
   if (level === 'hsk2') {
     return lang === 'en' ? HSK2_GRAMMAR_RULES_EN : HSK2_GRAMMAR_RULES_IT;
   }
@@ -213,11 +217,11 @@ export function getSectionLabel(
   key: ExamSectionKey,
   level: HskLevel = 'hsk1'
 ): string {
-  const isH2 = level === 'hsk2';
-  const lRange = isH2 ? 'Q1–25' : 'Q1–20';
-  const rRange = isH2 ? 'Q26–50' : 'Q21–40';
+  const is60Q = level === 'hsk2' || level === 'hsk3';
+  const lRange = is60Q ? 'Q1–25' : 'Q1–20';
+  const rRange = is60Q ? 'Q26–50' : 'Q21–40';
   const wRange = 'Q51–60';
-  const aRange = isH2 ? 'Q1–60' : 'Q1–40';
+  const aRange = is60Q ? 'Q1–60' : 'Q1–40';
   if (lang === 'en') {
     if (key === 'listen') return `Listening (${lRange})`;
     if (key === 'read') return `Reading (${rRange})`;
@@ -236,7 +240,7 @@ export function getSubPartLabel(
   key: ExamSubPartKey,
   level: HskLevel = 'hsk1'
 ): string {
-  const isH2 = level === 'hsk2';
+  const isH2 = level === 'hsk2' || level === 'hsk3';
   if (lang === 'en') {
     if (key === 'all') {
       if (section === 'listen') return isH2 ? 'All Listening (Q1–25)' : 'All Listening (Q1–20)';
@@ -310,7 +314,7 @@ export function getSubPartDesc(
   key: Exclude<ExamSubPartKey, 'all'>,
   level: HskLevel = 'hsk1'
 ): string {
-  const isH2 = level === 'hsk2';
+  const isH2 = level === 'hsk2' || level === 'hsk3';
   if (lang === 'en') {
     const map: Record<Exclude<ExamSubPartKey, 'all'>, string> = isH2
       ? {
@@ -523,7 +527,7 @@ export const UI_STRINGS = {
     indexDrawerTitle: 'Indice domande',
     show: 'Mostra',
     hide: 'Nascondi',
-    footerLine: 'HSK Master Trainer · Preparazione esame HSK 3.0 (HSK 1 e HSK 2)',
+    footerLine: 'HSK Master Trainer · Preparazione esame HSK 3.0 (HSK 1, HSK 2 e HSK 3)',
     footerDisclaimer:
       'App didattica indipendente per la preparazione HSK 3.0. Non affiliata né approvata da CTI, CLEC o Hanban.',
     privacyPolicy: 'Privacy',
@@ -650,7 +654,7 @@ export const UI_STRINGS = {
     indexDrawerTitle: 'Question index',
     show: 'Show',
     hide: 'Hide',
-    footerLine: 'HSK Master Trainer · HSK 3.0 Exam Preparation (HSK 1 & HSK 2)',
+    footerLine: 'HSK Master Trainer · HSK 3.0 Exam Preparation (HSK 1, HSK 2 & HSK 3)',
     footerDisclaimer:
       'Independent HSK 3.0 study app. Not affiliated with or endorsed by CTI, CLEC, or Hanban.',
     privacyPolicy: 'Privacy',

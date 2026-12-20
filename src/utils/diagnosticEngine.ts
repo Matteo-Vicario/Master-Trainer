@@ -90,7 +90,7 @@ export function pruneDiagnosticEvents(
       e &&
       typeof e.ts === 'number' &&
       e.ts >= cutoff &&
-      (e.level === 'hsk1' || e.level === 'hsk2') &&
+      (e.level === 'hsk1' || e.level === 'hsk2' || e.level === 'hsk3') &&
       typeof e.isCorrect === 'boolean'
   );
   if (fresh.length <= MAX_STORED_EVENTS) return fresh;

@@ -36,7 +36,7 @@ export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
   if (!open) return null;
 
   const isEn = lang === 'en';
-  const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
+  const levelLabel = level === 'hsk3' ? 'HSK 3' : level === 'hsk2' ? 'HSK 2' : 'HSK 1';
   const rules = getGrammarRules(lang, level);
   const showHanzi = displayMode === 'both';
 
@@ -65,8 +65,8 @@ export const GrammarGuideModal: React.FC<GrammarGuideModalProps> = ({
               </h2>
               <p className="text-xs text-[var(--muted)]">
                 {isEn
-                  ? `8 core ${levelLabel} structures with Pinyin front and center. Click any example to hear pronunciation.`
-                  : `8 strutture essenziali ${levelLabel} con Pinyin in primo piano. Clicca sugli esempi per ascoltare la pronuncia.`}
+                  ? `${rules.length} core ${levelLabel} structures with Pinyin front and center. Click any example to hear pronunciation.`
+                  : `${rules.length} strutture essenziali ${levelLabel} con Pinyin in primo piano. Clicca sugli esempi per ascoltare la pronuncia.`}
               </p>
             </div>
           </div>

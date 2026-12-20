@@ -1,4 +1,5 @@
 import type { HskLevel, TrapPairItem } from '../types';
+import { HSK3_TRAP_PAIRS } from './hsk3TrapPairsData';
 
 export const TRAP_PAIRS_DATA: TrapPairItem[] = [
   // ================= HSK 1 (12 PAIRS) =================
@@ -1300,6 +1301,7 @@ export const TRAP_PAIRS_DATA: TrapPairItem[] = [
       },
     ],
   },
+  ...HSK3_TRAP_PAIRS,
 ];
 
 export function getTrapPairsByLevel(level: HskLevel): TrapPairItem[] {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { RAW_VOCAB } from '../data/vocabData';
 import { HSK2_VOCAB } from '../data/hsk2VocabData';
+import { HSK3_EXTRA_TOKEN_PINYIN, HSK3_VOCAB } from '../data/hsk3VocabData';
 import { PinyinText } from './toneColor';
 
 /**
@@ -314,12 +315,18 @@ function getPhraseMap(): { map: Map<string, string>; maxLen: number } {
   for (const [zh, py] of Object.entries(EXTRA_PHRASES)) {
     insert(zh, py);
   }
-  // HSK 1 + HSK 2 official vocabulary (500 words)
+  // HSK 1 + HSK 2 + HSK 3 official vocabulary (1,000 words)
   for (const item of RAW_VOCAB) {
     insert(item.hanzi, item.pinyin);
   }
   for (const item of HSK2_VOCAB) {
     insert(item.hanzi, item.pinyin);
+  }
+  for (const item of HSK3_VOCAB) {
+    insert(item.hanzi, item.pinyin);
+  }
+  for (const [zh, py] of Object.entries(HSK3_EXTRA_TOKEN_PINYIN)) {
+    insert(zh, py);
   }
   // Single-character fallback
   for (const [ch, py] of Object.entries(SINGLE_CHAR_PINYIN)) {

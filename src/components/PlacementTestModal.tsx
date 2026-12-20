@@ -145,6 +145,38 @@ const PLACEMENT_QUESTIONS: PlacementQuestion[] = [
     ],
     correctIndex: 1,
   },
+  {
+    id: 'pl_9',
+    level: 'hsk3',
+    kind: 'grammar',
+    promptIt: 'Quale frase usa correttamente la struttura 把 (bǎ)?',
+    promptEn: 'Which sentence uses the 把 (bǎ) structure correctly?',
+    zh: '请 ___ 护照放进包里。',
+    py: 'Qǐng ___ hùzhào fàng jìn bāo lǐ.',
+    optionsIt: ['请被护照放进包里。', '请把护照放进包里。', '请把放进包里护照。'],
+    optionsEn: ['请被护照放进包里。', '请把护照放进包里。', '请把放进包里护照。'],
+    correctIndex: 1,
+  },
+  {
+    id: 'pl_10',
+    level: 'hsk3',
+    kind: 'read',
+    promptIt: 'Cosa indica la coppia 只有…才 (zhǐyǒu…cái) in questa frase?',
+    promptEn: 'What does 只有…才 (zhǐyǒu…cái) express in this sentence?',
+    zh: '只有坚持练习，汉语水平才能提高。',
+    py: 'Zhǐyǒu jiānchí liànxí, Hànyǔ shuǐpíng cái néng tígāo.',
+    optionsIt: [
+      'Solo esercitandosi con costanza il livello di cinese può migliorare',
+      'Anche senza esercitarsi il cinese migliora subito',
+      'Ha già smesso di studiare cinese da un mese',
+    ],
+    optionsEn: [
+      'Only by practicing consistently can your Chinese level improve',
+      'Even without practicing, Chinese improves immediately',
+      'They already stopped studying Chinese a month ago',
+    ],
+    correctIndex: 0,
+  },
 ];
 
 interface PlacementTestModalProps {
@@ -209,8 +241,16 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
   const hsk2Ok = PLACEMENT_QUESTIONS.filter(
     (q) => q.level === 'hsk2' && answers[q.id] === q.correctIndex
   ).length;
-  const totalOk = hsk1Ok + hsk2Ok;
-  const recommendedLevel: HskLevel = hsk1Ok >= 3 && totalOk >= 5 ? 'hsk2' : 'hsk1';
+  const hsk3Ok = PLACEMENT_QUESTIONS.filter(
+    (q) => q.level === 'hsk3' && answers[q.id] === q.correctIndex
+  ).length;
+  const totalOk = hsk1Ok + hsk2Ok + hsk3Ok;
+  const recommendedLevel: HskLevel =
+    hsk1Ok >= 3 && hsk2Ok >= 3 && hsk3Ok >= 2
+      ? 'hsk3'
+      : hsk1Ok >= 3 && totalOk >= 5
+      ? 'hsk2'
+      : 'hsk1';
 
   return (
     <div
@@ -230,8 +270,8 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
               </h2>
               <p className="text-xs text-[#5A606B]">
                 {isEn
-                  ? '8 mixed HSK 1 & HSK 2 items to find your starting level'
-                  : '8 domande miste HSK 1 e HSK 2 per trovare il livello giusto'}
+                  ? '10 mixed HSK 1, HSK 2 & HSK 3 items to find your starting level'
+                  : '10 domande miste HSK 1, HSK 2 e HSK 3 per trovare il livello giusto'}
               </p>
             </div>
           </div>
@@ -254,10 +294,12 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
             <div>
               <div className="mb-4 flex items-center justify-between text-xs font-bold text-[#5A606B]">
                 <span className="tabular-nums">
-                  {isEn ? `Question ${step + 1} of 8` : `Domanda ${step + 1} di 8`}
+                  {isEn
+                    ? `Question ${step + 1} of ${PLACEMENT_QUESTIONS.length}`
+                    : `Domanda ${step + 1} di ${PLACEMENT_QUESTIONS.length}`}
                 </span>
                 <span>
-                  {currentQ.level === 'hsk1' ? 'HSK 1' : 'HSK 2'} ·{' '}
+                  {currentQ.level === 'hsk1' ? 'HSK 1' : currentQ.level === 'hsk2' ? 'HSK 2' : 'HSK 3'} ·{' '}
                   {currentQ.kind === 'listen'
                     ? isEn
                       ? 'Listening'
@@ -332,7 +374,11 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                 {isEn ? 'Recommended Starting Level' : 'Livello consigliato per te'}
               </div>
               <h3 className="mt-1 text-2xl font-extrabold text-[#1A1D21]">
-                {recommendedLevel === 'hsk2'
+                {recommendedLevel === 'hsk3'
+                  ? isEn
+                    ? 'Ready for HSK 3'
+                    : 'Pronto per HSK 3'
+                  : recommendedLevel === 'hsk2'
                   ? isEn
                     ? 'Ready for HSK 2'
                     : 'Pronto per HSK 2'
@@ -342,7 +388,11 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
               </h3>
 
               <p className="mx-auto mt-2 max-w-md text-sm text-[#5A606B]">
-                {recommendedLevel === 'hsk2'
+                {recommendedLevel === 'hsk3'
+                  ? isEn
+                    ? 'Strong HSK 1–2 command! Jump directly into HSK 3 (500 new words, 15 guided lessons, and 60-question simulations).'
+                    : 'Ottima padronanza di HSK 1–2! Passa subito a HSK 3 (500 nuovi vocaboli, 15 lezioni guidate e simulazioni da 60 domande).'
+                  : recommendedLevel === 'hsk2'
                   ? isEn
                     ? 'Your HSK 1 foundations are solid! Jump straight into HSK 2 simulations (60 questions), grammar rules, and vocabulary.'
                     : 'Le tue basi HSK 1 sono solide! Puoi passare direttamente alle simulazioni HSK 2 (60 domande), alle Regole d’Oro e al vocabolario di livello 2.'
@@ -351,14 +401,16 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                   : 'Consolidare prima il lessico base, i toni e le simulazioni da 40 domande di HSK 1 ti darà fondamenta solidissime prima di passare a HSK 2.'}
               </p>
 
-              <div className="mt-5 flex items-center justify-center gap-6 border-y border-[#E2DACD] py-3 text-xs font-bold text-[#1A1D21] tabular-nums">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-4 border-y border-[#E2DACD] py-3 text-xs font-bold text-[#1A1D21] tabular-nums">
                 <span>
-                  {isEn ? 'Total:' : 'Totale:'} {totalOk}/8
+                  {isEn ? 'Total:' : 'Totale:'} {totalOk}/{PLACEMENT_QUESTIONS.length}
                 </span>
                 <span className="text-[#E2DACD]">·</span>
                 <span>HSK 1: {hsk1Ok}/4</span>
                 <span className="text-[#E2DACD]">·</span>
                 <span>HSK 2: {hsk2Ok}/4</span>
+                <span className="text-[#E2DACD]">·</span>
+                <span>HSK 3: {hsk3Ok}/2</span>
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -371,7 +423,11 @@ export const PlacementTestModal: React.FC<PlacementTestModalProps> = ({
                   className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#A82424] px-5 py-2.5 text-sm font-extrabold text-white hover:bg-[#861B1B]"
                 >
                   <span>
-                    {recommendedLevel === 'hsk2'
+                    {recommendedLevel === 'hsk3'
+                      ? isEn
+                        ? 'Switch to HSK 3'
+                        : 'Passa a HSK 3'
+                      : recommendedLevel === 'hsk2'
                       ? isEn
                         ? 'Switch to HSK 2'
                         : 'Passa a HSK 2'

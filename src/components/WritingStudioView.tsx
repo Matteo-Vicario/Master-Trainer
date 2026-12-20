@@ -9,7 +9,9 @@ import type {
 } from '../types';
 import { CATEGORIES, RAW_VOCAB } from '../data/vocabData';
 import { HSK2_VOCAB } from '../data/hsk2VocabData';
+import { HSK3_VOCAB } from '../data/hsk3VocabData';
 import { HSK_HANDWRITING_100, type OfficialHandwritingChar } from '../data/hskHandwriting100';
+import { HSK3_HANDWRITING_150 } from '../data/hsk3Handwriting150';
 import { getCategoryLabelLocalized } from '../utils/i18n';
 import { TianzigeWritingCanvas, extractCjkChars } from './TianzigeWritingCanvas';
 import { UpdatesSignupBox } from './UpdatesSignupBox';
@@ -31,7 +33,7 @@ type WritingPoolMode = 'official100' | 'level_vocab';
 type OfficialGroupFilter = 'all' | OfficialHandwritingChar['group'];
 
 const OFFICIAL_GROUP_LABELS: Record<OfficialGroupFilter, { it: string; en: string }> = {
-  all: { it: 'Tutti (100)', en: 'All (100)' },
+  all: { it: 'Tutti', en: 'All' },
   numbers_time: { it: 'Numeri e tempo', en: 'Numbers & time' },
   people_pronouns: { it: 'Persone', en: 'People' },
   actions: { it: 'Azioni', en: 'Actions' },
@@ -60,15 +62,22 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
 
   const practicedSet = useMemo(() => new Set(practicedChars), [practicedChars]);
 
-  const officialPracticedCount = useMemo(
-    () => HSK_HANDWRITING_100.filter((item) => practicedSet.has(item.char)).length,
-    [practicedSet]
+  const activeOfficialList: OfficialHandwritingChar[] = useMemo(
+    () => (level === 'hsk3' ? HSK3_HANDWRITING_150 : HSK_HANDWRITING_100),
+    [level]
   );
 
-  const officialPct = Math.round((officialPracticedCount / HSK_HANDWRITING_100.length) * 100);
+  const officialPracticedCount = useMemo(
+    () => activeOfficialList.filter((item) => practicedSet.has(item.char)).length,
+    [activeOfficialList, practicedSet]
+  );
+
+  const officialPct = Math.round(
+    (officialPracticedCount / Math.max(1, activeOfficialList.length)) * 100
+  );
 
   const vocabPool: VocabItem[] = useMemo(
-    () => (level === 'hsk2' ? HSK2_VOCAB : RAW_VOCAB),
+    () => (level === 'hsk3' ? HSK3_VOCAB : level === 'hsk2' ? HSK2_VOCAB : RAW_VOCAB),
     [level]
   );
 
@@ -101,8 +110,8 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
     if (poolMode === 'official100') {
       const list =
         officialGroup === 'all'
-          ? HSK_HANDWRITING_100
-          : HSK_HANDWRITING_100.filter((c) => c.group === officialGroup);
+          ? activeOfficialList
+          : activeOfficialList.filter((c) => c.group === officialGroup);
       return list.map((c) => ({
         id: `off_${c.char}`,
         zh: c.char,
@@ -120,7 +129,7 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
         py: w.pinyin.split('/')[0].trim(),
         meaning: w.meaning,
       }));
-  }, [poolMode, officialGroup, category, vocabPool, isEn]);
+  }, [poolMode, officialGroup, activeOfficialList, category, vocabPool, isEn]);
 
   const activeIndex = useMemo(() => {
     const found = filteredEntries.findIndex((e) => e.id === selectedId);
@@ -187,16 +196,20 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
           </div>
         </div>
 
-        {/* 100 Official Handwriting Characters Progress (HSK 3.0 shared syllabus) */}
+        {/* Official Handwriting Characters Progress (100 for HSK 1–2, 150 new for HSK 3 = 250 cumulative) */}
         <div className="mt-4 pt-3.5 border-t border-[var(--border)]">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-[var(--ink)]">
-              {isEn
+              {level === 'hsk3'
+                ? isEn
+                  ? 'Official HSK 3 Handwriting Target (150 new 书写字 · 250 cumulative)'
+                  : 'Obiettivo ufficiale scrittura HSK 3 (150 nuovi 书写字 · 250 totali)'
+                : isEn
                 ? 'Official HSK 1–2 Handwriting Target (100 书写字)'
                 : 'Obiettivo ufficiale scrittura HSK 1–2 (100 书写字)'}
             </span>
             <span className="tabular-nums font-semibold text-[var(--muted)]">
-              {officialPracticedCount}/100 ({officialPct}%)
+              {officialPracticedCount}/{activeOfficialList.length} ({officialPct}%)
             </span>
           </div>
           <div className="mt-1.5 h-1.5 w-full rounded-[2px] bg-[var(--border)] overflow-hidden">
@@ -209,7 +222,7 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
           </div>
         </div>
 
-        {/* Mode Switcher: 100 Official vs Level Vocabulary */}
+        {/* Mode Switcher: Official 书写字 vs Level Vocabulary */}
         <div className="mt-3.5 flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -223,7 +236,10 @@ export const WritingStudioView: React.FC<WritingStudioViewProps> = ({
                 : 'border border-[var(--border)] bg-[var(--bg-cream)] text-[var(--ink)] hover:border-[var(--ink)]'
             }`}
           >
-            {isEn ? '100 Official 书写字' : '100 Ufficiali 书写字'} ({officialPracticedCount}/100)
+            {isEn
+              ? `${activeOfficialList.length} Official 书写字`
+              : `${activeOfficialList.length} Ufficiali 书写字`}{' '}
+            ({officialPracticedCount}/{activeOfficialList.length})
           </button>
           <button
             type="button"

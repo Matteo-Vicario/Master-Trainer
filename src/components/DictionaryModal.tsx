@@ -36,7 +36,7 @@ interface DictionaryModalProps {
   srsCards: Record<string, SrsCardState>;
   favoriteVocabIds: string[];
   vocabNotes: Record<string, string>;
-  initialFilter?: 'all' | 'hsk1' | 'hsk2' | 'favorites' | 'notes';
+  initialFilter?: 'all' | 'hsk1' | 'hsk2' | 'hsk3' | 'favorites' | 'notes';
   onClose: () => void;
   onToggleFavorite: (vocabId: string) => void;
   onSaveNote: (vocabId: string, note: string) => void;
@@ -71,7 +71,7 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
 }) => {
   const isEn = lang === 'en';
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'hsk1' | 'hsk2' | 'favorites' | 'notes'>(
+  const [filter, setFilter] = useState<'all' | 'hsk1' | 'hsk2' | 'hsk3' | 'favorites' | 'notes'>(
     initialFilter
   );
   const [selectedId, setSelectedId] = useState<string>('');
@@ -121,6 +121,7 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
         const lvl: HskLevel = item.level || 'hsk1';
         if (filter === 'hsk1' && lvl !== 'hsk1') return false;
         if (filter === 'hsk2' && lvl !== 'hsk2') return false;
+        if (filter === 'hsk3' && lvl !== 'hsk3') return false;
         if (filter === 'favorites' && !favoriteSet.has(item.id)) return false;
         if (filter === 'notes' && !(vocabNotes[item.id] || '').trim()) return false;
         if (!qRaw) return true;
@@ -150,7 +151,11 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
   const appearances = useMemo(() => {
     if (!activeWord) return { lessons: [] as string[], stories: [] as string[] };
     const cleanZh = activeWord.hanzi.split('/')[0].trim();
-    const allLessons = [...getLessonsByLevel('hsk1'), ...getLessonsByLevel('hsk2')];
+    const allLessons = [
+      ...getLessonsByLevel('hsk1'),
+      ...getLessonsByLevel('hsk2'),
+      ...getLessonsByLevel('hsk3'),
+    ];
     const matchedLessons = allLessons
       .filter(
         (l) =>
@@ -158,7 +163,7 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
           l.keyPhrase.zh.includes(cleanZh)
       )
       .slice(0, 3)
-      .map((l) => `${l.id.startsWith('hsk2') ? 'HSK 2' : 'HSK 1'} L${l.number}`);
+      .map((l) => `${l.id.startsWith('hsk3') ? 'HSK 3' : l.id.startsWith('hsk2') ? 'HSK 2' : 'HSK 1'} L${l.number}`);
 
     const matchedStories = GRADED_STORIES.filter((s) =>
       s.sentences.some((sent) => sent.tokens.some((t) => t.zh === cleanZh))
@@ -195,13 +200,15 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
-                {isEn ? '100% Offline Glossary · 500 Words' : 'Glossario 100% Offline · 500 Vocaboli'}
+                {isEn
+                  ? `100% Offline Glossary · ${allVocab.length} Words`
+                  : `Glossario 100% Offline · ${allVocab.length} Vocaboli`}
               </div>
               <h2
                 id="offline-dict-title"
                 className="font-editorial text-xl font-semibold text-[var(--ink)]"
               >
-                {isEn ? 'HSK 1–2 Instant Dictionary' : 'Dizionario Rapido HSK 1–2'}
+                {isEn ? 'HSK 1–3 Instant Dictionary' : 'Dizionario Rapido HSK 1–3'}
               </h2>
             </div>
             <button
@@ -240,6 +247,7 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
                   { id: 'all', it: `Tutti (${allVocab.length})`, en: `All (${allVocab.length})` },
                   { id: 'hsk1', it: 'HSK 1', en: 'HSK 1' },
                   { id: 'hsk2', it: 'HSK 2', en: 'HSK 2' },
+                  { id: 'hsk3', it: 'HSK 3', en: 'HSK 3' },
                   {
                     id: 'favorites',
                     it: `Preferiti (${favoriteVocabIds.length})`,

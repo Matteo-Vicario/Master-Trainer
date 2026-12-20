@@ -114,7 +114,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   const [quizSelections, setQuizSelections] = useState<Record<string, number>>({});
   const [writingTarget, setWritingTarget] = useState<WritingTargetItem | null>(null);
 
-  const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
+  const levelLabel = level === 'hsk3' ? 'HSK 3' : level === 'hsk2' ? 'HSK 2' : 'HSK 1';
   const levelLessons = useMemo(() => getLessonsByLevel(level), [level]);
   const levelModules = useMemo(() => getLessonModulesByLevel(level), [level]);
 
@@ -257,7 +257,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
               {onSwitchLevel && (
                 <div className="inline-flex items-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-cream)] p-1 gap-1">
-                  {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
+                  {(['hsk1', 'hsk2', 'hsk3'] as HskLevel[]).map((lvl) => (
                     <button
                       key={lvl}
                       type="button"

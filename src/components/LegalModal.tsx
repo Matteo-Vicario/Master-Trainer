@@ -62,8 +62,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
               </h2>
               <p className="text-xs text-[var(--muted)]">
                 {isEn
-                  ? 'HSK Master — Independent HSK 3.0 Study App (HSK 1 & HSK 2)'
-                  : 'HSK Master — App indipendente di preparazione HSK 3.0 (HSK 1 e HSK 2)'}
+                  ? 'HSK Master — Independent HSK 3.0 Study App (HSK 1, HSK 2 & HSK 3)'
+                  : 'HSK Master — App indipendente di preparazione HSK 3.0 (HSK 1, HSK 2 e HSK 3)'}
               </p>
             </div>
           </div>

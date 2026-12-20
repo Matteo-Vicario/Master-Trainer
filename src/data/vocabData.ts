@@ -1,6 +1,8 @@
 import type { VocabCategoryKey, VocabItem } from '../types';
 import { HSK1_VOCAB_PART_1, type Hsk1Tuple } from './hsk1VocabPart1';
 import { HSK1_VOCAB_PART_2 } from './hsk1VocabPart2';
+import { HSK2_VOCAB } from './hsk2VocabData';
+import { HSK3_VOCAB, HSK3_EXTRA_TOKEN_PINYIN } from './hsk3VocabData';
 
 export const CATEGORIES: { key: VocabCategoryKey; label: string }[] = [
   { key: 'all', label: 'Tutte le categorie' },
@@ -146,13 +148,39 @@ const EXTRA_TOKEN_PINYIN: Record<string, string> = {
 };
 
 export const TOKEN_PINYIN_MAP: Record<string, string> = (() => {
-  const map: Record<string, string> = { ...EXTRA_TOKEN_PINYIN };
+  const map: Record<string, string> = { ...EXTRA_TOKEN_PINYIN, ...HSK3_EXTRA_TOKEN_PINYIN };
   for (const item of RAW_VOCAB) {
+    if (!map[item.hanzi]) map[item.hanzi] = item.pinyin;
+  }
+  for (const item of HSK2_VOCAB) {
+    if (!map[item.hanzi]) map[item.hanzi] = item.pinyin;
+  }
+  for (const item of HSK3_VOCAB) {
     if (!map[item.hanzi]) map[item.hanzi] = item.pinyin;
   }
   return map;
 })();
 
 export function getTokenPinyin(tok: string): string {
-  return TOKEN_PINYIN_MAP[tok] || '';
+  if (!tok) return '';
+  if (tok in TOKEN_PINYIN_MAP) return TOKEN_PINYIN_MAP[tok];
+  // Greedy longest-match fallback for multi-character tokens made of known HSK 1-3 parts
+  const parts: string[] = [];
+  let i = 0;
+  while (i < tok.length) {
+    let matched = '';
+    for (let len = Math.min(4, tok.length - i); len >= 1; len--) {
+      const sub = tok.slice(i, i + len);
+      if (TOKEN_PINYIN_MAP[sub]) {
+        matched = TOKEN_PINYIN_MAP[sub];
+        i += len;
+        break;
+      }
+    }
+    if (!matched) {
+      return '';
+    }
+    parts.push(matched);
+  }
+  return parts.join(' ');
 }

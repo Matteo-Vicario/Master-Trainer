@@ -41,7 +41,7 @@ export type VocabCategoryKey =
   | 'grammar'
   | 'proper';
 
-export type HskLevel = 'hsk1' | 'hsk2';
+export type HskLevel = 'hsk1' | 'hsk2' | 'hsk3';
 export type AudioSpeed = 0.8 | 1 | 1.15;
 export type AppLanguage = 'it' | 'en';
 export type PlanTier = 'free' | 'pro';
@@ -801,6 +801,7 @@ export interface AppState {
   errorTrackFilter: ExamTrackKey | 'all';
   category: VocabCategoryKey;
   hsk2IncludeHsk1?: boolean;
+  hsk3IncludePrev?: boolean;
   autoAudio: boolean;
   audioSpeed: AudioSpeed;
   preferredVoiceUri?: string;

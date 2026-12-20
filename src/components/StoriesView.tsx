@@ -243,7 +243,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
       }
     }
     // Deterministic-per-seed Fisher-Yates shuffle
-    let s = gymSeed * 9301 + (filterLevel === 'hsk2' ? 49297 : 1237);
+    let s = gymSeed * 9301 + (filterLevel === 'hsk3' ? 79193 : filterLevel === 'hsk2' ? 49297 : 1237);
     const nextRand = () => {
       s = (s * 16807) % 2147483647;
       return (s - 1) / 2147483646;
@@ -328,7 +328,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
             role="tablist"
             aria-label={isEn ? 'Story level' : 'Livello storie'}
           >
-            {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
+            {(['hsk1', 'hsk2', 'hsk3'] as HskLevel[]).map((lvl) => (
               <button
                 key={lvl}
                 type="button"
@@ -341,7 +341,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
                     : 'text-[var(--muted)] hover:text-[var(--ink)]'
                 }`}
               >
-                {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
+                {lvl === 'hsk1' ? 'HSK 1' : lvl === 'hsk2' ? 'HSK 2' : 'HSK 3'}
               </button>
             ))}
           </div>
@@ -350,7 +350,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
         <header className="space-y-3">
           <div className="space-y-1.5">
             <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
-              {filterLevel === 'hsk1' ? 'HSK 1' : 'HSK 2'} ·{' '}
+              {filterLevel === 'hsk1' ? 'HSK 1' : filterLevel === 'hsk2' ? 'HSK 2' : 'HSK 3'} ·{' '}
               {isEn ? 'Graded Reading' : 'Letture graduate'} ·{' '}
               <span className="tabular-nums">
                 {doneCount}/{storiesForLevel.length}
@@ -872,7 +872,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
       {/* Story Title Header (Pinyin-first) */}
       <header className="space-y-1">
         <div className="text-[11px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">
-          {activeStory.level === 'hsk1' ? 'HSK 1' : 'HSK 2'} ·{' '}
+          {activeStory.level === 'hsk1' ? 'HSK 1' : activeStory.level === 'hsk2' ? 'HSK 2' : 'HSK 3'} ·{' '}
           {isEn ? `Story ${activeStory.order}` : `Storia ${activeStory.order}`} ·{' '}
           {isEn ? activeStory.themeEn : activeStory.themeIt}
         </div>

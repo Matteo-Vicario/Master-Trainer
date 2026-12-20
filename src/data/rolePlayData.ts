@@ -1,4 +1,5 @@
 import type { RolePlayScenario } from '../types';
+import { HSK3_ROLEPLAY_SCENARIOS } from './hsk3RolePlayData';
 
 export const ROLEPLAY_SCENARIOS: RolePlayScenario[] = [
   {
@@ -814,4 +815,5 @@ export const ROLEPLAY_SCENARIOS: RolePlayScenario[] = [
       },
     },
   },
+  ...HSK3_ROLEPLAY_SCENARIOS,
 ];

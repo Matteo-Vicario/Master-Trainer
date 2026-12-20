@@ -2,6 +2,7 @@ import type { HskLevel, LessonModule, LessonUnit } from '../types';
 import { HSK1_LESSONS, HSK1_LESSON_MODULES } from './hsk1LessonsBank';
 import { HSK2_LESSONS_PART1 } from './hsk2LessonsPart1';
 import { HSK2_LESSONS_PART2 } from './hsk2LessonsPart2';
+import { HSK3_LESSONS, HSK3_LESSON_MODULES } from './hsk3LessonsBank';
 
 export const HSK2_LESSONS: LessonUnit[] = [
   ...HSK2_LESSONS_PART1,
@@ -57,21 +58,28 @@ export const HSK2_LESSON_MODULES: LessonModule[] = [
 ];
 
 export function getLessonsByLevel(level: HskLevel): LessonUnit[] {
-  return level === 'hsk2' ? HSK2_LESSONS : HSK1_LESSONS;
+  if (level === 'hsk3') return HSK3_LESSONS;
+  if (level === 'hsk2') return HSK2_LESSONS;
+  return HSK1_LESSONS;
 }
 
 export function getLessonModulesByLevel(level: HskLevel): LessonModule[] {
-  return level === 'hsk2' ? HSK2_LESSON_MODULES : HSK1_LESSON_MODULES;
+  if (level === 'hsk3') return HSK3_LESSON_MODULES;
+  if (level === 'hsk2') return HSK2_LESSON_MODULES;
+  return HSK1_LESSON_MODULES;
 }
 
 export function getLessonByIdAnyLevel(id: string): LessonUnit {
   return (
     HSK1_LESSONS.find((l) => l.id === id) ||
     HSK2_LESSONS.find((l) => l.id === id) ||
+    HSK3_LESSONS.find((l) => l.id === id) ||
     HSK1_LESSONS[0]
   );
 }
 
 export function getLevelForLessonId(id: string): HskLevel {
-  return id.startsWith('hsk2_') ? 'hsk2' : 'hsk1';
+  if (id.startsWith('hsk3_')) return 'hsk3';
+  if (id.startsWith('hsk2_')) return 'hsk2';
+  return 'hsk1';
 }

@@ -1,4 +1,5 @@
 import type { DictationItem, HskLevel } from '../types';
+import { HSK3_DICTATION_ITEMS } from './hsk3DictationData';
 
 export const DICTATION_ITEMS: DictationItem[] = [
   // ================= HSK 1 (20 ITEMS) =================
@@ -764,6 +765,7 @@ export const DICTATION_ITEMS: DictationItem[] = [
     tipIt: 'La struttura 把 sposta l’oggetto prima del verbo + destinazione (放在桌子上).',
     tipEn: '把 moves the object ahead of the verb + destination (放在桌子上).',
   },
+  ...HSK3_DICTATION_ITEMS,
 ];
 
 export function getDictationByLevel(level: HskLevel): DictationItem[] {

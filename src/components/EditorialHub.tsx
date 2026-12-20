@@ -194,7 +194,7 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
 }) => {
   const isEn = lang === 'en';
   const spec = getLevelExamSpec(level);
-  const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
+  const levelLabel = level === 'hsk3' ? 'HSK 3' : level === 'hsk2' ? 'HSK 2' : 'HSK 1';
 
   const levelLessons = useMemo(() => getLessonsByLevel(level), [level]);
   const levelModules = useMemo(() => getLessonModulesByLevel(level), [level]);
@@ -217,9 +217,13 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
       ? isEn
         ? '40 questions · 40 min (20 listening + 20 reading) · 300 words'
         : '40 quesiti · 40 min (20 ascolto + 20 lettura) · 300 vocaboli'
+      : level === 'hsk2'
+      ? isEn
+        ? '60 questions · 55 min (25 listening · 25 reading · 10 writing) · 200 words'
+        : '60 quesiti · 55 min (25 ascolto · 25 lettura · 10 scrittura) · 200 vocaboli'
       : isEn
-      ? '60 questions · 55 min (25 listening · 25 reading · 10 writing) · 200 words'
-      : '60 quesiti · 55 min (25 ascolto · 25 lettura · 10 scrittura) · 200 vocaboli';
+      ? '60 questions · 65 min (25 listening · 25 reading · 10 writing) · 500 new words (1,000 cumulative)'
+      : '60 quesiti · 65 min (25 ascolto · 25 lettura · 10 scrittura) · 500 nuovi vocaboli (1.000 cumulativi)';
 
   const iconProps = { className: 'h-[18px] w-[18px] text-[var(--muted)] shrink-0', strokeWidth: 1.6 };
 
@@ -241,9 +245,13 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                   ? isEn
                     ? 'Level 1 — Foundation'
                     : 'Livello 1 — Base'
+                  : level === 'hsk2'
+                  ? isEn
+                    ? 'Level 2 — Elementary'
+                    : 'Livello 2 — Elementare'
                   : isEn
-                  ? 'Level 2 — Elementary'
-                  : 'Livello 2 — Elementare'}
+                  ? 'Level 3 — Intermediate'
+                  : 'Livello 3 — Intermedio'}
               </h1>
               <p className="text-[14px] text-[var(--muted)] leading-relaxed">
                 {levelSubtitle}
@@ -465,8 +473,8 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                     </div>
                     <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
                       {isEn
-                        ? `${favoriteVocabCount} starred · ${vocabNotesCount} notes · 500-word dictionary`
-                        : `${favoriteVocabCount} preferiti · ${vocabNotesCount} note · Dizionario 500 parole`}
+                        ? `${favoriteVocabCount} starred · ${vocabNotesCount} notes · 1,000-word dictionary`
+                        : `${favoriteVocabCount} preferiti · ${vocabNotesCount} note · Dizionario 1.000 parole`}
                     </div>
                   </div>
                 </div>
@@ -835,7 +843,7 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                 <Search {...iconProps} />
                 <div className="min-w-0">
                   <div className="text-[15px] font-semibold text-[var(--ink)]">
-                    {isEn ? 'Offline HSK 1–2 dictionary' : 'Dizionario offline HSK 1–2 (500 parole)'}
+                    {isEn ? 'Offline HSK 1–3 dictionary' : 'Dizionario offline HSK 1–3 (1.000 parole)'}
                   </div>
                   <div className="text-[13px] text-[var(--muted)] mt-0.5 tabular-nums">
                     {isEn
@@ -987,9 +995,14 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
         id: 'listening',
         icon: <Headphones {...iconProps} />,
         title: isEn ? 'Listening gym' : 'Palestra di ascolto',
-        desc: isEn
-          ? '265 exercises total · Original dialogues & Parts 1–4'
-          : '265 esercizi in totale · Dialoghi originali e Parti 1–4',
+        desc:
+          level === 'hsk3'
+            ? isEn
+              ? '60 original HSK 3 dialogues · Easy, Medium & Hard'
+              : '60 dialoghi originali HSK 3 · Facile, Medio e Difficile'
+            : isEn
+            ? '265 exercises total · Original dialogues & Parts 1–4'
+            : '265 esercizi in totale · Dialoghi originali e Parti 1–4',
         onClick: onOpenListeningGym,
       },
       {
@@ -1172,13 +1185,21 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
                 ? isEn
                   ? `40 questions · 40 min (20 listening + 20 reading) · Pass ${passScore}/${maxScore}`
                   : `40 quesiti · 40 min (20 ascolto + 20 lettura) · Soglia ${passScore}/${maxScore}`
+                : level === 'hsk2'
+                ? isEn
+                  ? `60 questions · 55 min (25 listening 17m · 25 reading 25m · 10 writing 10m) · Pass ${passScore}/${maxScore}`
+                  : `60 quesiti · 55 min (25 ascolto 17 min · 25 lettura 25 min · 10 scrittura 10 min) · Soglia ${passScore}/${maxScore}`
                 : isEn
-                ? `60 questions · 55 min (25 listening 17m · 25 reading 25m · 10 writing 10m) · Pass ${passScore}/${maxScore}`
-                : `60 quesiti · 55 min (25 ascolto 17 min · 25 lettura 25 min · 10 scrittura 10 min) · Soglia ${passScore}/${maxScore}`}
+                ? `60 questions · 65 min (25 listening 22m · 25 reading 30m · 10 writing 13m) · Pass ${passScore}/${maxScore}`
+                : `60 quesiti · 65 min (25 ascolto 22 min · 25 lettura 30 min · 10 scrittura 13 min) · Soglia ${passScore}/${maxScore}`}
             </p>
-            {level === 'hsk2' && (
+            {(level === 'hsk2' || level === 'hsk3') && (
               <p className="text-[13px] text-[var(--muted)]">
-                {isEn
+                {level === 'hsk3'
+                  ? isEn
+                    ? 'Full HSK 3.0 Level 3 format covering 500 new words (1,000 cumulative) and 150 new handwriting characters.'
+                    : 'Formato completo HSK 3.0 Livello 3 su 500 nuovi vocaboli (1.000 cumulativi) e 150 nuovi caratteri di scrittura.'
+                  : isEn
                   ? 'Total sitting is ~60 min including 5 min candidate data; 3 min transfer included in listening.'
                   : 'Circa 60 min inclusi 5 min per i dati anagrafici; 3 min per ricopiare le risposte sono compresi.'}
               </p>

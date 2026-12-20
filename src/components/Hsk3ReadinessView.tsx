@@ -85,12 +85,14 @@ export const Hsk3ReadinessView: React.FC<Hsk3ReadinessViewProps> = ({
   const isEn = lang === 'en';
 
   const analysis = useMemo(() => {
-    const masteredSet = new Set(state.masteredIds || []);
+    const hsk12Vocab = allVocab.filter((v) => (v.level || 'hsk1') !== 'hsk3');
+    const hsk12Ids = new Set(hsk12Vocab.map((v) => v.id));
+    const masteredSet = new Set((state.masteredIds || []).filter((id) => hsk12Ids.has(id)));
     const srsLearned = Object.entries(state.srsCards || {}).filter(
-      ([, c]) => c.repetitions >= 1
+      ([id, c]) => hsk12Ids.has(id) && c.repetitions >= 1
     ).length;
     const vocabKnown = Math.max(masteredSet.size, srsLearned);
-    const vocabTotal = Math.max(1, allVocab.length);
+    const vocabTotal = Math.max(1, hsk12Vocab.length);
     const vocabPct = Math.min(100, Math.round((vocabKnown / vocabTotal) * 100));
 
     const allLessons = [...getLessonsByLevel('hsk1'), ...getLessonsByLevel('hsk2')];

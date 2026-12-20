@@ -18,6 +18,7 @@ import { HSK2_PROVA_4 } from './hsk2Prova4';
 import { HSK2_PROVA_5 } from './hsk2Prova5';
 import { HSK1_OPTION_PINYIN } from './hsk1OptionPinyin';
 import { HSK2_OPTION_PINYIN } from './hsk2OptionPinyin';
+import { HSK3_EXAM_BANK } from './hsk3ExamPart2';
 import { EXAM_VISUAL_PROMPTS } from './examVisualPrompts';
 
 function enrichExamBank(
@@ -61,7 +62,7 @@ export const EXAM_SECTIONS: { key: ExamSectionKey; label: string }[] = [
 ];
 
 export function getExamSectionsForLevel(level: HskLevel): { key: ExamSectionKey; label: string }[] {
-  if (level === 'hsk2') {
+  if (level === 'hsk2' || level === 'hsk3') {
     return [
       { key: 'listen', label: 'Ascolto' },
       { key: 'read', label: 'Lettura' },
@@ -99,7 +100,7 @@ export function getExamSubPartsForLevel(
   level: HskLevel,
   section: ExamSectionKey
 ): { key: ExamSubPartKey; label: string }[] {
-  if (level === 'hsk2') {
+  if (level === 'hsk2' || level === 'hsk3') {
     if (section === 'listen') {
       return [
         { key: 'all', label: 'Tutto Ascolto (Q1–25)' },
@@ -154,13 +155,21 @@ export const HSK2_EXAM_BANK: ExamQuestion[] = enrichExamBank(
   'hsk2'
 );
 
+export { HSK3_EXAM_BANK };
+
 /** Default export preserved for backwards compatibility (HSK 1 bank) */
 export const EXAM_BANK: ExamQuestion[] = HSK1_EXAM_BANK;
 
-export const ALL_EXAM_QUESTIONS: ExamQuestion[] = [...HSK1_EXAM_BANK, ...HSK2_EXAM_BANK];
+export const ALL_EXAM_QUESTIONS: ExamQuestion[] = [
+  ...HSK1_EXAM_BANK,
+  ...HSK2_EXAM_BANK,
+  ...HSK3_EXAM_BANK,
+];
 
 export function getExamBankByLevel(level: HskLevel): ExamQuestion[] {
-  return level === 'hsk2' ? HSK2_EXAM_BANK : HSK1_EXAM_BANK;
+  if (level === 'hsk3') return HSK3_EXAM_BANK;
+  if (level === 'hsk2') return HSK2_EXAM_BANK;
+  return HSK1_EXAM_BANK;
 }
 
 export interface LevelExamSpec {
@@ -179,6 +188,22 @@ export interface LevelExamSpec {
 }
 
 export function getLevelExamSpec(level: HskLevel): LevelExamSpec {
+  if (level === 'hsk3') {
+    return {
+      level: 'hsk3',
+      label: 'HSK 3',
+      totalQuestions: 60,
+      listenCount: 25,
+      readCount: 25,
+      writeCount: 10,
+      fullMinutes: 65,
+      listenMinutes: 20,
+      readMinutes: 30,
+      writeMinutes: 15,
+      passScore: 180,
+      maxScore: 300,
+    };
+  }
   if (level === 'hsk2') {
     return {
       level: 'hsk2',

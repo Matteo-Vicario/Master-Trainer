@@ -128,7 +128,7 @@ export const StudyAnalyticsBackupView: React.FC<StudyAnalyticsBackupViewProps> =
   onGetBackupJsonString,
 }) => {
   const isEn = lang === 'en';
-  const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
+  const levelLabel = level === 'hsk3' ? 'HSK 3' : level === 'hsk2' ? 'HSK 2' : 'HSK 1';
 
   const today = useMemo(() => {
     const now = new Date();

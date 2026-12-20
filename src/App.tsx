@@ -46,6 +46,7 @@ import {
 } from './data/listeningGymBank';
 import { CATEGORIES, RAW_VOCAB, getTokenPinyin } from './data/vocabData';
 import { HSK2_VOCAB } from './data/hsk2VocabData';
+import { HSK3_VOCAB } from './data/hsk3VocabData';
 import {
   type ListeningPhase,
   playExamListening2x,
@@ -267,6 +268,7 @@ const DEFAULT_STATE: AppState = {
   },
   language: 'it',
   hsk2IncludeHsk1: false,
+  hsk3IncludePrev: false,
   preferredVoiceUri: '',
   examHistory: {},
   completedStoryIds: [],
@@ -292,7 +294,8 @@ function loadInitialState(): AppState {
       };
       const hasWaitlist = Boolean(localStorage.getItem(WAITLIST_LOCAL_KEY));
       const safeLang: AppLanguage = parsed.language === 'en' ? 'en' : 'it';
-      const safeLevel: HskLevel = parsed.level === 'hsk2' ? 'hsk2' : 'hsk1';
+      const safeLevel: HskLevel =
+        parsed.level === 'hsk3' ? 'hsk3' : parsed.level === 'hsk2' ? 'hsk2' : 'hsk1';
       const safeTrack: ExamTrackKey =
         parsed.examTrack &&
         canAccessTrack(mergedSub.plan, parsed.examTrack, hasWaitlist, safeLevel)
@@ -327,8 +330,12 @@ function loadInitialState(): AppState {
           : [],
         activeLessonId:
           typeof parsed.activeLessonId === 'string' &&
-          (parsed.activeLessonId.startsWith('hsk1_l') || parsed.activeLessonId.startsWith('hsk2_l'))
+          (parsed.activeLessonId.startsWith('hsk1_l') ||
+            parsed.activeLessonId.startsWith('hsk2_l') ||
+            parsed.activeLessonId.startsWith('hsk3_l'))
             ? parsed.activeLessonId
+            : safeLevel === 'hsk3'
+            ? 'hsk3_l01'
             : safeLevel === 'hsk2'
             ? 'hsk2_l01'
             : 'hsk1_l01',
@@ -365,6 +372,7 @@ function loadInitialState(): AppState {
         subscription: mergedSub,
         language: safeLang,
         hsk2IncludeHsk1: Boolean(parsed.hsk2IncludeHsk1),
+        hsk3IncludePrev: Boolean(parsed.hsk3IncludePrev),
         preferredVoiceUri:
           typeof parsed.preferredVoiceUri === 'string' ? parsed.preferredVoiceUri : '',
         examHistory:
@@ -536,7 +544,7 @@ export default function App() {
   const [grammarModalOpen, setGrammarModalOpen] = useState(false);
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   const [dictionaryInitialFilter, setDictionaryInitialFilter] = useState<
-    'all' | 'hsk1' | 'hsk2' | 'favorites' | 'notes'
+    'all' | 'hsk1' | 'hsk2' | 'hsk3' | 'favorites' | 'notes'
   >('all');
   const [vocabNoteEditingId, setVocabNoteEditingId] = useState<string | null>(null);
   const [vocabNoteDraft, setVocabNoteDraft] = useState('');
@@ -875,23 +883,27 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [timerRunning]);
 
-  // Level-scoped data banks & specifications (HSK 1 vs HSK 2)
+  // Level-scoped data banks & specifications (HSK 1 vs HSK 2 vs HSK 3)
   const activeExamBank = useMemo(() => getExamBankByLevel(state.level), [state.level]);
   const activeListeningGym = useMemo(() => getListeningGymByLevel(state.level), [state.level]);
   const activeVocab = useMemo(
     () =>
-      state.level === 'hsk2'
+      state.level === 'hsk3'
+        ? state.hsk3IncludePrev
+          ? [...HSK3_VOCAB, ...HSK2_VOCAB, ...RAW_VOCAB]
+          : HSK3_VOCAB
+        : state.level === 'hsk2'
         ? state.hsk2IncludeHsk1
           ? [...HSK2_VOCAB, ...RAW_VOCAB]
           : HSK2_VOCAB
         : RAW_VOCAB,
-    [state.level, state.hsk2IncludeHsk1]
+    [state.level, state.hsk2IncludeHsk1, state.hsk3IncludePrev]
   );
   const levelSpec = useMemo(() => getLevelExamSpec(state.level), [state.level]);
 
   const vocabPinyinMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const v of [...RAW_VOCAB, ...HSK2_VOCAB]) {
+    for (const v of [...RAW_VOCAB, ...HSK2_VOCAB, ...HSK3_VOCAB]) {
       const cleanKey = v.hanzi.split('/')[0].trim();
       if (cleanKey && !map.has(cleanKey)) {
         map.set(cleanKey, v.pinyin.split('/')[0].trim());
@@ -916,7 +928,7 @@ export default function App() {
   const activeListeningFilteredPool = useMemo(() => {
     let list = activeListeningGym.filter((q) => q.difficulty === state.listeningDifficulty);
     const effectiveSubPart =
-      state.level === 'hsk2' && state.listeningSubPart === 'L4'
+      (state.level === 'hsk2' || state.level === 'hsk3') && state.listeningSubPart === 'L4'
         ? 'all'
         : state.listeningSubPart;
     if (effectiveSubPart !== 'all') {
@@ -2812,7 +2824,7 @@ export default function App() {
   }, []);
 
   const openDictionary = useCallback(
-    (initialFilter: 'all' | 'hsk1' | 'hsk2' | 'favorites' | 'notes' = 'all') => {
+    (initialFilter: 'all' | 'hsk1' | 'hsk2' | 'hsk3' | 'favorites' | 'notes' = 'all') => {
       setDictionaryInitialFilter(initialFilter);
       setDictionaryOpen(true);
     },
@@ -3123,7 +3135,7 @@ export default function App() {
     state.examAnswers,
   ]);
 
-  const allVocab = useMemo(() => [...RAW_VOCAB, ...HSK2_VOCAB], []);
+  const allVocab = useMemo(() => [...RAW_VOCAB, ...HSK2_VOCAB, ...HSK3_VOCAB], []);
 
   const crossLevelBestScores = useMemo(() => {
     const computeBestForLevel = (lvl: HskLevel): number => {
@@ -3465,18 +3477,18 @@ export default function App() {
                 aria-label="HSK Level"
                 className="inline-flex items-center rounded border border-[var(--border)] bg-[var(--paper-card)] p-0.5"
               >
-                {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
+                {(['hsk1', 'hsk2', 'hsk3'] as HskLevel[]).map((lvl) => (
                   <button
                     key={lvl}
                     type="button"
                     onClick={() => switchLevel(lvl)}
-                    className={`px-2 py-1 rounded-[3px] text-[12px] font-semibold transition cursor-pointer ${
+                    className={`px-2 py-1 rounded-[3px] text-[12px] font-semibold transition cursor-pointer whitespace-nowrap ${
                       state.level === lvl
                         ? 'bg-[var(--ink)] text-[var(--paper)]'
                         : 'text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
+                    {lvl === 'hsk1' ? 'HSK 1' : lvl === 'hsk2' ? 'HSK 2' : 'HSK 3'}
                   </button>
                 ))}
               </div>
@@ -3498,8 +3510,8 @@ export default function App() {
                 type="button"
                 onClick={() => openDictionary('all')}
                 className="inline-flex items-center justify-center w-8 h-8 rounded border border-[var(--border)] bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                title={lang === 'en' ? 'Offline dictionary' : 'Dizionario offline HSK 1–2'}
-                aria-label={lang === 'en' ? 'Offline dictionary' : 'Dizionario offline HSK 1–2'}
+                title={lang === 'en' ? 'Offline dictionary' : 'Dizionario offline HSK 1–3'}
+                aria-label={lang === 'en' ? 'Offline dictionary' : 'Dizionario offline HSK 1–3'}
               >
                 <Search size={15} strokeWidth={1.6} />
               </button>
@@ -3535,18 +3547,18 @@ export default function App() {
                 aria-label="HSK Level"
                 className="inline-flex items-center rounded border border-[var(--border)] bg-[var(--paper-card)] p-0.5"
               >
-                {(['hsk1', 'hsk2'] as HskLevel[]).map((lvl) => (
+                {(['hsk1', 'hsk2', 'hsk3'] as HskLevel[]).map((lvl) => (
                   <button
                     key={lvl}
                     type="button"
                     onClick={() => switchLevel(lvl)}
-                    className={`px-2.5 py-1 rounded-[3px] text-[13px] font-semibold transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-[3px] text-[13px] font-semibold transition cursor-pointer whitespace-nowrap ${
                       state.level === lvl
                         ? 'bg-[var(--ink)] text-[var(--paper)]'
                         : 'text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    {lvl === 'hsk1' ? 'HSK 1' : 'HSK 2'}
+                    {lvl === 'hsk1' ? 'HSK 1' : lvl === 'hsk2' ? 'HSK 2' : 'HSK 3'}
                   </button>
                 ))}
               </div>
@@ -4280,7 +4292,7 @@ export default function App() {
                       }}
                     >
                       <span>
-                        {state.level === 'hsk2'
+                        {state.level === 'hsk2' || state.level === 'hsk3'
                           ? lang === 'en'
                             ? 'Session Length & Exam Format (Parts 1–3)'
                             : 'Lunghezza sessione e formato esame (Parti 1–3)'
@@ -4338,7 +4350,7 @@ export default function App() {
                     </div>
 
                     <div className="pill-row mb-2">
-                      {(state.level === 'hsk2'
+                      {(state.level === 'hsk2' || state.level === 'hsk3'
                         ? [
                             {
                               key: 'all' as ListeningSubPartKey,
@@ -4959,6 +4971,44 @@ export default function App() {
                             </button>
                           </div>
                         )}
+                        {state.level === 'hsk3' && (
+                          <div
+                            className="inline-flex rounded-[4px] border border-[var(--border)] bg-[var(--card-white)] p-0.5 text-[12px]"
+                            role="group"
+                            aria-label={
+                              lang === 'en' ? 'HSK 3 vocabulary scope' : 'Ambito lessico HSK 3'
+                            }
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCurrentIndex(0);
+                                setState((prev) => ({ ...prev, hsk3IncludePrev: false }));
+                              }}
+                              className={`rounded-[3px] px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                                !state.hsk3IncludePrev
+                                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              {lang === 'en' ? '500 new HSK 3' : 'Solo 500 nuove'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCurrentIndex(0);
+                                setState((prev) => ({ ...prev, hsk3IncludePrev: true }));
+                              }}
+                              className={`rounded-[3px] px-2.5 py-1 font-semibold transition-colors cursor-pointer ${
+                                state.hsk3IncludePrev
+                                  ? 'bg-[var(--ink)] text-[#FAF7F1]'
+                                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                              }`}
+                            >
+                              {lang === 'en' ? 'All 1,000 (HSK 1–3)' : 'Tutte 1.000 (HSK 1–3)'}
+                            </button>
+                          </div>
+                        )}
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
@@ -5185,8 +5235,8 @@ export default function App() {
                       </h2>
                       <p className="mt-1 text-xs sm:text-sm text-[var(--muted)]">
                         {lang === 'en'
-                          ? `Session results across Parts 1–${state.level === 'hsk2' ? '3' : '4'} · Overall progress in this tier: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} completed (${listeningGymStats.accuracyInSet}%).`
-                          : `Risultati di questa sessione sulle Parti 1–${state.level === 'hsk2' ? '3' : '4'} · Progresso totale nella fascia: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} svolti (${listeningGymStats.accuracyInSet}%).`}
+                          ? `Session results across Parts 1–${state.level === 'hsk1' ? '4' : '3'} · Overall progress in this tier: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} completed (${listeningGymStats.accuracyInSet}%).`
+                          : `Risultati di questa sessione sulle Parti 1–${state.level === 'hsk1' ? '4' : '3'} · Progresso totale nella fascia: ${listeningGymStats.answeredInSet}/${listeningGymStats.activeSetQuestions.length} svolti (${listeningGymStats.accuracyInSet}%).`}
                       </p>
                     </div>
 
@@ -6780,8 +6830,8 @@ export default function App() {
       <footer className="app-footer">
         <div>
           {lang === 'en'
-            ? 'HSK Master · HSK 3.0 Exam Preparation (HSK 1 & HSK 2)'
-            : 'HSK Master · Preparazione Esame HSK 3.0 (HSK 1 e HSK 2)'}
+            ? 'HSK Master · HSK 3.0 Exam Preparation (HSK 1, HSK 2 & HSK 3)'
+            : 'HSK Master · Preparazione Esame HSK 3.0 (HSK 1, HSK 2 e HSK 3)'}
         </div>
         <div className="disclaimer">{ui.footerDisclaimer}</div>
         <div className="mt-2 flex items-center justify-center gap-3 text-[12px] font-medium">

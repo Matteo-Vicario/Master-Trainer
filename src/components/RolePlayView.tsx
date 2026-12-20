@@ -266,7 +266,7 @@ export const RolePlayView: React.FC<RolePlayViewProps> = ({
           </button>
 
           <div className="inline-flex rounded-[5px] border border-[var(--border)] bg-[var(--card-white)] p-0.5">
-            {(['all', 'hsk1', 'hsk2'] as const).map((lvl) => (
+            {(['all', 'hsk1', 'hsk2', 'hsk3'] as const).map((lvl) => (
               <button
                 key={lvl}
                 type="button"

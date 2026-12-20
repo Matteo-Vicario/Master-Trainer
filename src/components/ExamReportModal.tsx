@@ -107,9 +107,9 @@ export const ExamReportModal: React.FC<ExamReportModalProps> = ({
 
   const isEn = lang === 'en';
   const levelSpec = getLevelExamSpec(level);
-  const levelLabel = level === 'hsk2' ? 'HSK 2' : 'HSK 1';
+  const levelLabel = level === 'hsk3' ? 'HSK 3' : level === 'hsk2' ? 'HSK 2' : 'HSK 1';
   const trackMeta = getTrackInfo(lang, trackKey);
-  const subPartOrder = level === 'hsk2' ? HSK2_SUBPART_ORDER : HSK1_SUBPART_ORDER;
+  const subPartOrder = level === 'hsk1' ? HSK1_SUBPART_ORDER : HSK2_SUBPART_ORDER;
 
   const trackQuestions = useMemo(
     () =>
