@@ -934,8 +934,8 @@ export const EditorialHub: React.FC<EditorialHubProps> = ({
         icon: <Headphones {...iconProps} />,
         title: isEn ? 'Listening gym' : 'Palestra di ascolto',
         desc: isEn
-          ? '165 exercises total · Parts 1–4'
-          : '165 esercizi in totale · Parti 1–4',
+          ? '265 exercises total · Original dialogues & Parts 1–4'
+          : '265 esercizi in totale · Dialoghi originali e Parti 1–4',
         onClick: onOpenListeningGym,
       },
       {
