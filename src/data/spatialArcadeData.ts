@@ -1,10 +1,18 @@
+import { shuffleCopy } from './arcadeData';
+
 export type SpatialSceneId =
   | 'cat_table'
   | 'dog_chair'
   | 'book_bag'
   | 'tea_tray'
   | 'street_map'
-  | 'room_window';
+  | 'room_window'
+  | 'metro_station'
+  | 'restaurant_table'
+  | 'office_desk'
+  | 'street_crossing'
+  | 'bedroom_scene'
+  | 'people_queue';
 
 export interface SpatialSceneMeta {
   id: SpatialSceneId;
@@ -21,8 +29,8 @@ export const SPATIAL_SCENES: Record<SpatialSceneId, SpatialSceneMeta> = {
   cat_table: {
     id: 'cat_table',
     imageUrl: '/assets/spatial/spatial_cat_on_table_1797807505347.jpg',
-    altIt: 'Illustrazione di un gatto rosso sopra un tavolo di legno, con un libro, una tazza e delle ciabatte blu sotto il tavolo',
-    altEn: 'Illustration of a ginger cat on a wooden table, with a book, teacup beside it, and blue slippers underneath',
+    altIt: 'Gatto rosso sopra un tavolo di legno, con libro, tazza accanto e ciabatte blu sotto',
+    altEn: 'Ginger cat on a wooden table, with a book, teacup beside it, and blue slippers underneath',
     captionIt: 'Stanza · Tavolo (zhuōzi)',
     captionEn: 'Room · Table (zhuōzi)',
     landmarkPy: 'zhuōzi',
@@ -31,8 +39,8 @@ export const SPATIAL_SCENES: Record<SpatialSceneId, SpatialSceneMeta> = {
   dog_chair: {
     id: 'dog_chair',
     imageUrl: '/assets/spatial/spatial_dog_under_chair_1797807504619.jpg',
-    altIt: 'Illustrazione di un cagnolino sotto una sedia di legno, una mela rossa sulla sedia e una pianta verde dietro la sedia',
-    altEn: 'Illustration of a puppy under a wooden chair, a red apple on the chair, and a green plant behind the chair',
+    altIt: 'Cagnolino sotto una sedia di legno, mela rossa sulla sedia e pianta verde dietro',
+    altEn: 'Puppy under a wooden chair, red apple on the chair, and green plant behind',
     captionIt: 'Stanza · Sedia (yǐzi)',
     captionEn: 'Room · Chair (yǐzi)',
     landmarkPy: 'yǐzi',
@@ -41,8 +49,8 @@ export const SPATIAL_SCENES: Record<SpatialSceneId, SpatialSceneMeta> = {
   book_bag: {
     id: 'book_bag',
     imageUrl: '/assets/spatial/spatial_book_in_bag_1797807505914.jpg',
-    altIt: 'Illustrazione di libri dentro uno zaino blu aperto, una matita gialla davanti allo zaino e una borraccia verde a destra',
-    altEn: 'Illustration of books inside an open navy backpack, a yellow pencil in front of it, and a green bottle to the right',
+    altIt: 'Libri dentro uno zaino blu aperto, matita gialla davanti e borraccia verde a destra',
+    altEn: 'Books inside an open navy backpack, yellow pencil in front, and green bottle to the right',
     captionIt: 'Studio · Zaino (shūbāo)',
     captionEn: 'Study · Backpack (shūbāo)',
     landmarkPy: 'shūbāo',
@@ -51,8 +59,8 @@ export const SPATIAL_SCENES: Record<SpatialSceneId, SpatialSceneMeta> = {
   tea_tray: {
     id: 'tea_tray',
     imageUrl: '/assets/spatial/spatial_cup_between_bowls_1797807508808.jpg',
-    altIt: 'Illustrazione di un vassoio con ciotola bianca a sinistra, tazzina di giada al centro e teiera rossa a destra',
-    altEn: 'Illustration of a tea tray with a white bowl on the left, a jade teacup in the middle, and a red teapot on the right',
+    altIt: 'Vassoio con ciotola bianca a sinistra, tazzina di giada al centro e teiera rossa a destra',
+    altEn: 'Tea tray with white bowl on the left, jade teacup in the middle, and red teapot on the right',
     captionIt: 'Tavola · Vassoio da tè (chápán)',
     captionEn: 'Tabletop · Tea Tray (chápán)',
     landmarkPy: 'bēizi',
@@ -61,8 +69,8 @@ export const SPATIAL_SCENES: Record<SpatialSceneId, SpatialSceneMeta> = {
   street_map: {
     id: 'street_map',
     imageUrl: '/assets/spatial/spatial_cafe_street_map_1797807509136.jpg',
-    altIt: 'Mappa illustrata di quartiere con scuola al centro, sala da tè a sinistra, libreria a destra, parco dietro e taxi giallo davanti',
-    altEn: 'Illustrated neighborhood map with a school in the center, tea shop on the left, bookstore on the right, park behind, and yellow taxi in front',
+    altIt: 'Mappa di quartiere con scuola al centro, casa da tè a sinistra, libreria a destra, parco dietro e taxi davanti',
+    altEn: 'Neighborhood map with school in center, tea shop on left, bookstore on right, park behind, and taxi in front',
     captionIt: 'Quartiere · Scuola (xuéxiào)',
     captionEn: 'Neighborhood · School (xuéxiào)',
     landmarkPy: 'xuéxiào',
@@ -71,14 +79,78 @@ export const SPATIAL_SCENES: Record<SpatialSceneId, SpatialSceneMeta> = {
   room_window: {
     id: 'room_window',
     imageUrl: '/assets/spatial/spatial_window_inside_outside_1797807511513.jpg',
-    altIt: 'Spaccato di stanza con studente che legge dentro alla scrivania e bicicletta rossa fuori sotto un albero fiorito',
-    altEn: 'Room cutaway showing a person reading inside at a desk and a red bicycle outside under a blossoming tree',
+    altIt: 'Spaccato di stanza con studente che legge dentro e bicicletta rossa fuori sotto un albero fiorito',
+    altEn: 'Room cutaway showing student reading inside at desk and red bicycle outside under a blossoming tree',
     captionIt: 'Casa · Dentro e Fuori (fángjiān)',
     captionEn: 'Home · Inside & Outside (fángjiān)',
     landmarkPy: 'fángjiān',
     landmarkZh: '房间',
   },
+  metro_station: {
+    id: 'metro_station',
+    imageUrl: '/assets/spatial/spatial_metro_station_1797869775522.jpg',
+    altIt: 'Stazione metro con biglietteria di legno a sinistra, orologio rotondo sopra il pilastro, treno e uscita verde a destra',
+    altEn: 'Subway station with wooden ticket booth on the left, round clock above the pillar, train, and green exit on the right',
+    captionIt: 'Trasporti · Metro (dìtiězhàn)',
+    captionEn: 'Transit · Subway (dìtiězhàn)',
+    landmarkPy: 'dìtiězhàn',
+    landmarkZh: '地铁站',
+  },
+  restaurant_table: {
+    id: 'restaurant_table',
+    imageUrl: '/assets/spatial/spatial_restaurant_table_1797869778613.jpg',
+    altIt: 'Tavolo del ristorante con ciotola di zuppa fumante al centro, bacchette a sinistra, tazza di tè a destra e menu rosso davanti',
+    altEn: 'Restaurant table with steaming soup bowl in the middle, chopsticks on the left, teacup on the right, and red menu in front',
+    captionIt: 'Ristorante · Tavola (fànguǎn)',
+    captionEn: 'Restaurant · Table (fànguǎn)',
+    landmarkPy: 'tāngwǎn',
+    landmarkZh: '汤碗',
+  },
+  office_desk: {
+    id: 'office_desk',
+    imageUrl: '/assets/spatial/spatial_office_desk_1797869778993.jpg',
+    altIt: 'Scrivania con computer portatile al centro, quaderno rosso a sinistra, cellulare a destra e sedia davanti',
+    altEn: 'Study desk with laptop in the center, red notebook on the left, smartphone on the right, and chair in front',
+    captionIt: 'Ufficio · Scrivania (diànnǎo)',
+    captionEn: 'Office · Desk (diànnǎo)',
+    landmarkPy: 'diànnǎo',
+    landmarkZh: '电脑',
+  },
+  street_crossing: {
+    id: 'street_crossing',
+    imageUrl: '/assets/spatial/spatial_street_crossing_1797869780241.jpg',
+    altIt: 'Incrocio cittadino con ospedale con croce rossa di fronte, panetteria gialla a sinistra e banca dal tetto verde-acqua a destra',
+    altEn: 'City crossroads with red-cross hospital straight across, yellow bakery on the left, and teal-roofed bank on the right',
+    captionIt: 'Città · Incrocio (lùkǒu)',
+    captionEn: 'City · Crossroads (lùkǒu)',
+    landmarkPy: 'lùkǒu',
+    landmarkZh: '路口',
+  },
+  bedroom_scene: {
+    id: 'bedroom_scene',
+    imageUrl: '/assets/spatial/spatial_bedroom_scene_1797869780147.jpg',
+    altIt: 'Camera da letto con vestiti dentro l’armadio aperto, scarpe rosse sotto il letto e lampada accesa sul comodino accanto al letto',
+    altEn: 'Bedroom with clothes inside an open wardrobe, red sneakers under the bed, and a glowing lamp beside the bed',
+    captionIt: 'Casa · Camera da letto (wòshì)',
+    captionEn: 'Home · Bedroom (wòshì)',
+    landmarkPy: 'chuáng',
+    landmarkZh: '床',
+  },
+  people_queue: {
+    id: 'people_queue',
+    imageUrl: '/assets/spatial/spatial_people_queue_1797869781034.jpg',
+    altIt: 'Tre persone in fila davanti a un bancone: anziano con maglione verde davanti, bambina in giacca rossa in mezzo e uomo in cappotto blu dietro',
+    altEn: 'Three people standing in line: older man in green sweater at the front, girl in red jacket in the middle, tall man in blue coat behind',
+    captionIt: 'Persone · In fila (páiduì)',
+    captionEn: 'People · In Line (páiduì)',
+    landmarkPy: 'nǚhái',
+    landmarkZh: '女孩',
+  },
 };
+
+export const ALL_SPATIAL_SCENE_IDS: SpatialSceneId[] = Object.keys(
+  SPATIAL_SCENES
+) as SpatialSceneId[];
 
 export interface SpatialOption {
   py: string;
@@ -132,10 +204,91 @@ export interface SpatialBoardChallenge {
   ruleEn: string;
 }
 
-export type SpatialArcadeItem = SpatialPictureChallenge | SpatialBoardChallenge;
+export interface SpatialAudioMatchSeed {
+  id: string;
+  sceneId: SpatialSceneId;
+  promptPy: string;
+  promptZh: string;
+  meaningIt: string;
+  meaningEn: string;
+  ruleIt: string;
+  ruleEn: string;
+}
 
+export interface SpatialAudioMatchRound {
+  id: string;
+  kind: 'audio_match';
+  targetSceneId: SpatialSceneId;
+  sceneChoices: [SpatialSceneId, SpatialSceneId, SpatialSceneId, SpatialSceneId];
+  correctIndex: number;
+  promptPy: string;
+  promptZh: string;
+  meaningIt: string;
+  meaningEn: string;
+  ruleIt: string;
+  ruleEn: string;
+}
+
+export type SpatialArcadeItem =
+  | SpatialPictureChallenge
+  | SpatialBoardChallenge
+  | SpatialAudioMatchRound;
+
+/**
+ * Returns a fresh copy of a picture challenge with its 4 options shuffled
+ * dynamically so the correct position is never fixed across runs.
+ */
+export function shufflePictureChallenge(
+  item: SpatialPictureChallenge
+): SpatialPictureChallenge {
+  const correctOpt = item.options[item.correctIndex];
+  const shuffled = shuffleCopy(item.options) as [
+    SpatialOption,
+    SpatialOption,
+    SpatialOption,
+    SpatialOption
+  ];
+  return {
+    ...item,
+    options: shuffled,
+    correctIndex: shuffled.findIndex((o) => o.py === correctOpt.py && o.zh === correctOpt.zh),
+  };
+}
+
+/**
+ * Dynamically builds a 4-image "Listen & Pick the Scene" round with 1 target
+ * illustration and 3 distinct random distractors from the other 11 scenes.
+ */
+export function buildAudioSceneMatchRound(
+  seed: SpatialAudioMatchSeed
+): SpatialAudioMatchRound {
+  const distractors = shuffleCopy(
+    ALL_SPATIAL_SCENE_IDS.filter((id) => id !== seed.sceneId)
+  ).slice(0, 3);
+  const choices = shuffleCopy([seed.sceneId, ...distractors]) as [
+    SpatialSceneId,
+    SpatialSceneId,
+    SpatialSceneId,
+    SpatialSceneId
+  ];
+  return {
+    id: `${seed.id}_${Math.random().toString(36).slice(2, 6)}`,
+    kind: 'audio_match',
+    targetSceneId: seed.sceneId,
+    sceneChoices: choices,
+    correctIndex: choices.indexOf(seed.sceneId),
+    promptPy: seed.promptPy,
+    promptZh: seed.promptZh,
+    meaningIt: seed.meaningIt,
+    meaningEn: seed.meaningEn,
+    ruleIt: seed.ruleIt,
+    ruleEn: seed.ruleEn,
+  };
+}
+
+// 36 Picture Challenges (3 per scene across all 12 scenes)
 export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
-  // SCENE 1: CAT & TABLE
+  // 1. CAT & TABLE
   {
     id: 'sp_cat_on',
     kind: 'picture',
@@ -209,7 +362,7 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     ruleEn: 'pángbiān (旁边) means “next to / beside”, often linked with de.',
   },
 
-  // SCENE 2: DOG & CHAIR
+  // 2. DOG & CHAIR
   {
     id: 'sp_dog_under',
     kind: 'picture',
@@ -262,7 +415,7 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     id: 'sp_plant_behind',
     kind: 'picture',
     sceneId: 'dog_chair',
-    focusIt: 'La pianta (huā / zhíwù)',
+    focusIt: 'La pianta (huā)',
     focusEn: 'The green plant (huā)',
     questionIt: 'Dov’è la pianta in vaso rispetto alla sedia?',
     questionEn: 'Where is the potted plant relative to the chair?',
@@ -283,7 +436,7 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     ruleEn: 'hòumiàn (后面) means “behind”, opposite of qiánmiàn (前面).',
   },
 
-  // SCENE 3: BOOKS & BACKPACK
+  // 3. BOOKS & BACKPACK
   {
     id: 'sp_books_in',
     kind: 'picture',
@@ -357,7 +510,7 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     ruleEn: 'yòubiān (右边, 4th tone) = right. zuǒbiān (左边, 3rd tone) = left.',
   },
 
-  // SCENE 4: TEA TRAY (LEFT / MIDDLE / RIGHT)
+  // 4. TEA TRAY
   {
     id: 'sp_cup_middle',
     kind: 'picture',
@@ -431,7 +584,7 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     ruleEn: 'yòubiān (右边) = right. Pronounced with a crisp 4th falling tone on yòu.',
   },
 
-  // SCENE 5: NEIGHBORHOOD STREET MAP
+  // 5. NEIGHBORHOOD STREET MAP
   {
     id: 'sp_taxi_front',
     kind: 'picture',
@@ -481,30 +634,6 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     ruleEn: 'For city directions: Place A + zài + Place B + hòumiàn/qiánmiàn.',
   },
   {
-    id: 'sp_teashop_left',
-    kind: 'picture',
-    sceneId: 'street_map',
-    focusIt: 'La casa da tè (cháguǎn)',
-    focusEn: 'The wooden tea shop (cháguǎn)',
-    questionIt: 'Da quale lato è la casa da tè rispetto alla scuola?',
-    questionEn: 'Which side is the tea shop on relative to the school?',
-    beforePy: 'Cháguǎn zài xuéxiào',
-    afterPy: '.',
-    options: [
-      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
-      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
-      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'above' },
-      { py: 'zhōngjiān', zh: '中间', labelIt: 'in mezzo', labelEn: 'in the middle' },
-    ],
-    correctIndex: 1,
-    fullPy: 'Cháguǎn zài xuéxiào zuǒbiān.',
-    fullZh: '茶馆在学校左边。',
-    meaningIt: 'La casa da tè è a sinistra della scuola.',
-    meaningEn: 'The tea shop is to the left of the school.',
-    ruleIt: 'xuéxiào zuǒbiān = a sinistra della scuola.',
-    ruleEn: 'xuéxiào zuǒbiān = to the left of the school.',
-  },
-  {
     id: 'sp_bookstore_right',
     kind: 'picture',
     sceneId: 'street_map',
@@ -529,7 +658,7 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     ruleEn: 'shūdiàn (书店) = bookstore; yòubiān (右边) = right side.',
   },
 
-  // SCENE 6: ROOM INSIDE & OUTSIDE
+  // 6. ROOM INSIDE & OUTSIDE
   {
     id: 'sp_student_inside',
     kind: 'picture',
@@ -577,6 +706,598 @@ export const SPATIAL_PICTURE_BANK: SpatialPictureChallenge[] = [
     meaningEn: 'The bicycle is outside the room.',
     ruleIt: 'wàimiàn (外面) significa “fuori / all’esterno”, opposto di lǐmiàn (里面).',
     ruleEn: 'wàimiàn (外面) means “outside”, opposite of lǐmiàn (里面).',
+  },
+  {
+    id: 'sp_tree_outside',
+    kind: 'picture',
+    sceneId: 'room_window',
+    focusIt: 'L’albero fiorito (shù)',
+    focusEn: 'The blossoming tree (shù)',
+    questionIt: 'Dov’è l’albero rispetto alla casa?',
+    questionEn: 'Where is the tree relative to the room?',
+    beforePy: 'Shù zài fángjiān',
+    afterPy: '.',
+    options: [
+      { py: 'wàimiàn', zh: '外面', labelIt: 'fuori', labelEn: 'outside' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'zhōngjiān', zh: '中间', labelIt: 'al centro', labelEn: 'in the middle' },
+    ],
+    correctIndex: 0,
+    fullPy: 'Shù zài fángjiān wàimiàn.',
+    fullZh: '树在房间外面。',
+    meaningIt: 'L’albero è fuori dalla stanza.',
+    meaningEn: 'The tree is outside the room.',
+    ruleIt: 'wàimiàn (外面) si usa per tutto ciò che si trova all’esterno.',
+    ruleEn: 'wàimiàn (外面) is used for anything located outdoors/outside.',
+  },
+
+  // 7. METRO STATION
+  {
+    id: 'sp_metro_ticket_left',
+    kind: 'picture',
+    sceneId: 'metro_station',
+    focusIt: 'La biglietteria in legno (shòupiàochù)',
+    focusEn: 'The wooden ticket booth (shòupiàochù)',
+    questionIt: 'Da quale lato della stazione è la biglietteria?',
+    questionEn: 'Which side of the station is the ticket booth on?',
+    beforePy: 'Shòupiàochù zài',
+    afterPy: '.',
+    options: [
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'above' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+    ],
+    correctIndex: 0,
+    fullPy: 'Shòupiàochù zài zuǒbiān.',
+    fullZh: '售票处在左边。',
+    meaningIt: 'La biglietteria è a sinistra.',
+    meaningEn: 'The ticket booth is on the left.',
+    ruleIt: 'zài zuǒbiān (在左边) = sul lato sinistro.',
+    ruleEn: 'zài zuǒbiān (在左边) = on the left side.',
+  },
+  {
+    id: 'sp_metro_exit_right',
+    kind: 'picture',
+    sceneId: 'metro_station',
+    focusIt: 'L’uscita verde (chūkǒu)',
+    focusEn: 'The green exit doorway (chūkǒu)',
+    questionIt: 'Da quale lato della banchina si trova l’uscita verde?',
+    questionEn: 'Which side of the platform is the green exit on?',
+    beforePy: 'Chūkǒu zài',
+    afterPy: '.',
+    options: [
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'below' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+    ],
+    correctIndex: 1,
+    fullPy: 'Chūkǒu zài yòubiān.',
+    fullZh: '出口在右边。',
+    meaningIt: 'L’uscita è a destra.',
+    meaningEn: 'The exit is on the right.',
+    ruleIt: 'chūkǒu (出口) = uscita in stazione/metro; yòubiān (右边) = destra.',
+    ruleEn: 'chūkǒu (出口) = subway exit; yòubiān (右边) = right.',
+  },
+  {
+    id: 'sp_metro_clock_above',
+    kind: 'picture',
+    sceneId: 'metro_station',
+    focusIt: 'L’orologio rotondo (shízhōng)',
+    focusEn: 'The round station clock (shízhōng)',
+    questionIt: 'Dov’è appeso l’orologio rispetto al treno?',
+    questionEn: 'Where is the station clock hanging relative to the train?',
+    beforePy: 'Shízhōng zài dìtiě',
+    afterPy: '.',
+    options: [
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra / in alto', labelEn: 'above' },
+      { py: 'wàimiàn', zh: '外面', labelIt: 'fuori', labelEn: 'outside' },
+    ],
+    correctIndex: 2,
+    fullPy: 'Shízhōng zài dìtiě shàngmiàn.',
+    fullZh: '时钟在地铁上面。',
+    meaningIt: 'L’orologio è sopra la metropolitana.',
+    meaningEn: 'The clock is above the subway train.',
+    ruleIt: 'shàngmiàn (上面) si usa sia per “sopra a contatto” sia per “in alto sopra”.',
+    ruleEn: 'shàngmiàn (上面) covers both “on top of” and “above”.',
+  },
+
+  // 8. RESTAURANT TABLE
+  {
+    id: 'sp_rest_soup_middle',
+    kind: 'picture',
+    sceneId: 'restaurant_table',
+    focusIt: 'La ciotola di zuppa (tāngwǎn)',
+    focusEn: 'The steaming soup bowl (tāngwǎn)',
+    questionIt: 'Dov’è la ciotola di zuppa sul tavolo?',
+    questionEn: 'Where is the soup bowl on the table?',
+    beforePy: 'Tāngwǎn zài zhuōzi',
+    afterPy: '.',
+    options: [
+      { py: 'zhōngjiān', zh: '中间', labelIt: 'al centro / in mezzo', labelEn: 'in the middle' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'wàimiàn', zh: '外面', labelIt: 'fuori', labelEn: 'outside' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+    ],
+    correctIndex: 0,
+    fullPy: 'Tāngwǎn zài zhuōzi zhōngjiān.',
+    fullZh: '汤碗在桌子中间。',
+    meaningIt: 'La ciotola di zuppa è al centro del tavolo.',
+    meaningEn: 'The soup bowl is in the middle of the table.',
+    ruleIt: 'zhuōzi zhōngjiān (桌子中间) = nel mezzo del tavolo.',
+    ruleEn: 'zhuōzi zhōngjiān (桌子中间) = in the middle of the table.',
+  },
+  {
+    id: 'sp_rest_chopsticks_left',
+    kind: 'picture',
+    sceneId: 'restaurant_table',
+    focusIt: 'Le bacchette (kuàizi)',
+    focusEn: 'The bamboo chopsticks (kuàizi)',
+    questionIt: 'Dove sono le bacchette rispetto alla zuppa?',
+    questionEn: 'Where are the chopsticks relative to the soup bowl?',
+    beforePy: 'Kuàizi zài tāngwǎn',
+    afterPy: '.',
+    options: [
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'on top' },
+    ],
+    correctIndex: 1,
+    fullPy: 'Kuàizi zài tāngwǎn zuǒbiān.',
+    fullZh: '筷子在汤碗左边。',
+    meaningIt: 'Le bacchette sono a sinistra della zuppa.',
+    meaningEn: 'The chopsticks are to the left of the soup bowl.',
+    ruleIt: 'kuàizi (筷子) = bacchette; zuǒbiān (左边) = a sinistra.',
+    ruleEn: 'kuàizi (筷子) = chopsticks; zuǒbiān (左边) = on the left.',
+  },
+  {
+    id: 'sp_rest_tea_right',
+    kind: 'picture',
+    sceneId: 'restaurant_table',
+    focusIt: 'La tazza verde di tè (chábēi)',
+    focusEn: 'The green teacup (chábēi)',
+    questionIt: 'Dov’è la tazza di tè rispetto alla zuppa?',
+    questionEn: 'Where is the teacup relative to the soup bowl?',
+    beforePy: 'Chábēi zài tāngwǎn',
+    afterPy: '.',
+    options: [
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+    ],
+    correctIndex: 2,
+    fullPy: 'Chábēi zài tāngwǎn yòubiān.',
+    fullZh: '茶杯在汤碗右边。',
+    meaningIt: 'La tazza di tè è a destra della zuppa.',
+    meaningEn: 'The teacup is to the right of the soup bowl.',
+    ruleIt: 'yòubiān (右边) = sul lato destro.',
+    ruleEn: 'yòubiān (右边) = on the right side.',
+  },
+
+  // 9. OFFICE DESK
+  {
+    id: 'sp_desk_notebook_left',
+    kind: 'picture',
+    sceneId: 'office_desk',
+    focusIt: 'Il quaderno rosso (běnzi)',
+    focusEn: 'The red notebook (běnzi)',
+    questionIt: 'Dov’è il quaderno rosso rispetto al computer?',
+    questionEn: 'Where is the red notebook relative to the laptop?',
+    beforePy: 'Běnzi zài diànnǎo',
+    afterPy: '.',
+    options: [
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+    ],
+    correctIndex: 0,
+    fullPy: 'Běnzi zài diànnǎo zuǒbiān.',
+    fullZh: '本子在电脑左边。',
+    meaningIt: 'Il quaderno è a sinistra del computer.',
+    meaningEn: 'The notebook is to the left of the laptop.',
+    ruleIt: 'diànnǎo zuǒbiān (电脑左边) = a sinistra del computer.',
+    ruleEn: 'diànnǎo zuǒbiān (电脑左边) = to the left of the computer.',
+  },
+  {
+    id: 'sp_desk_phone_right',
+    kind: 'picture',
+    sceneId: 'office_desk',
+    focusIt: 'Il cellulare (shǒujī)',
+    focusEn: 'The smartphone (shǒujī)',
+    questionIt: 'Dov’è il cellulare rispetto al computer?',
+    questionEn: 'Where is the smartphone relative to the laptop?',
+    beforePy: 'Shǒujī zài diànnǎo',
+    afterPy: '.',
+    options: [
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+    ],
+    correctIndex: 2,
+    fullPy: 'Shǒujī zài diànnǎo yòubiān.',
+    fullZh: '手机在电脑右边。',
+    meaningIt: 'Il cellulare è a destra del computer.',
+    meaningEn: 'The smartphone is to the right of the laptop.',
+    ruleIt: 'shǒujī (手机) = telefono cellulare; yòubiān (右边) = destra.',
+    ruleEn: 'shǒujī (手机) = smartphone; yòubiān (右边) = right.',
+  },
+  {
+    id: 'sp_desk_chair_front',
+    kind: 'picture',
+    sceneId: 'office_desk',
+    focusIt: 'La sedia di legno (yǐzi)',
+    focusEn: 'The wooden chair (yǐzi)',
+    questionIt: 'Dov’è la sedia rispetto alla scrivania?',
+    questionEn: 'Where is the chair relative to the desk?',
+    beforePy: 'Yǐzi zài zhuōzi',
+    afterPy: '.',
+    options: [
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+      { py: 'qiánmiàn', zh: '前面', labelIt: 'davanti', labelEn: 'in front of' },
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'on top' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+    ],
+    correctIndex: 1,
+    fullPy: 'Yǐzi zài zhuōzi qiánmiàn.',
+    fullZh: '椅子在桌子前面。',
+    meaningIt: 'La sedia è davanti alla scrivania.',
+    meaningEn: 'The chair is in front of the desk.',
+    ruleIt: 'zhuōzi qiánmiàn (桌子前面) = davanti al tavolo/scrivania.',
+    ruleEn: 'zhuōzi qiánmiàn (桌子前面) = in front of the desk.',
+  },
+
+  // 10. STREET CROSSING
+  {
+    id: 'sp_cross_hospital_opposite',
+    kind: 'picture',
+    sceneId: 'street_crossing',
+    focusIt: 'L’ospedale con croce rossa (yīyuàn)',
+    focusEn: 'The red-cross hospital (yīyuàn)',
+    questionIt: 'Dov’è l’ospedale rispetto alla persona sulle strisce?',
+    questionEn: 'Where is the hospital relative to the pedestrian?',
+    beforePy: 'Yīyuàn zài tā',
+    afterPy: '.',
+    options: [
+      { py: 'duìmiàn', zh: '对面', labelIt: 'di fronte / dall’altra parte', labelEn: 'across / opposite' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+    ],
+    correctIndex: 0,
+    fullPy: 'Yīyuàn zài tā duìmiàn.',
+    fullZh: '医院在她对面。',
+    meaningIt: 'L’ospedale è di fronte a lei (dall’altra parte della strada).',
+    meaningEn: 'The hospital is directly across from her.',
+    ruleIt: 'duìmiàn (对面) significa “di fronte / dall’altro lato della strada”.',
+    ruleEn: 'duìmiàn (对面) means “directly opposite / across the street”.',
+  },
+  {
+    id: 'sp_cross_bakery_left',
+    kind: 'picture',
+    sceneId: 'street_crossing',
+    focusIt: 'La panetteria gialla (miànbāodiàn)',
+    focusEn: 'The yellow bakery (miànbāodiàn)',
+    questionIt: 'Da quale lato dell’incrocio è la panetteria?',
+    questionEn: 'Which side of the crossroads is the bakery on?',
+    beforePy: 'Miànbāodiàn zài lùkǒu',
+    afterPy: '.',
+    options: [
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'above' },
+    ],
+    correctIndex: 1,
+    fullPy: 'Miànbāodiàn zài lùkǒu zuǒbiān.',
+    fullZh: '面包店在路口左边。',
+    meaningIt: 'La panetteria è a sinistra dell’incrocio.',
+    meaningEn: 'The bakery is on the left side of the intersection.',
+    ruleIt: 'lùkǒu (路口) = incrocio stradale; zuǒbiān = lato sinistro.',
+    ruleEn: 'lùkǒu (路口) = street intersection; zuǒbiān = left side.',
+  },
+  {
+    id: 'sp_cross_bank_right',
+    kind: 'picture',
+    sceneId: 'street_crossing',
+    focusIt: 'La banca (yínháng)',
+    focusEn: 'The teal-roofed bank (yínháng)',
+    questionIt: 'Da quale lato dell’incrocio si trova la banca?',
+    questionEn: 'Which side of the crossroads is the bank on?',
+    beforePy: 'Yínháng zài lùkǒu',
+    afterPy: '.',
+    options: [
+      { py: 'zuǒbiān', zh: '左边', labelIt: 'a sinistra', labelEn: 'on the left' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+      { py: 'yòubiān', zh: '右边', labelIt: 'a destra', labelEn: 'on the right' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'below' },
+    ],
+    correctIndex: 2,
+    fullPy: 'Yínháng zài lùkǒu yòubiān.',
+    fullZh: '银行在路口右边。',
+    meaningIt: 'La banca è a destra dell’incrocio.',
+    meaningEn: 'The bank is on the right side of the intersection.',
+    ruleIt: 'yínháng (银行) = banca; yòubiān (右边) = destra.',
+    ruleEn: 'yínháng (银行) = bank; yòubiān (右边) = right.',
+  },
+
+  // 11. BEDROOM SCENE
+  {
+    id: 'sp_bed_clothes_inside',
+    kind: 'picture',
+    sceneId: 'bedroom_scene',
+    focusIt: 'I vestiti colorati (yīfu)',
+    focusEn: 'The colorful clothes (yīfu)',
+    questionIt: 'Dove sono appesi i vestiti rispetto all’armadio?',
+    questionEn: 'Where are the clothes hanging relative to the wardrobe?',
+    beforePy: 'Yīfu zài yīguì',
+    afterPy: '.',
+    options: [
+      { py: 'wàimiàn', zh: '外面', labelIt: 'fuori', labelEn: 'outside' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+    ],
+    correctIndex: 1,
+    fullPy: 'Yīfu zài yīguì lǐmiàn.',
+    fullZh: '衣服在衣柜里面。',
+    meaningIt: 'I vestiti sono dentro l’armadio.',
+    meaningEn: 'The clothes are inside the wardrobe.',
+    ruleIt: 'lǐmiàn (里面) indica qualcosa contenuto all’interno (armadio, zaino, stanza).',
+    ruleEn: 'lǐmiàn (里面) marks something inside a container or room.',
+  },
+  {
+    id: 'sp_bed_shoes_under',
+    kind: 'picture',
+    sceneId: 'bedroom_scene',
+    focusIt: 'Le scarpe rosse (xiézi)',
+    focusEn: 'The red sneakers (xiézi)',
+    questionIt: 'Dove sono le scarpe rosse rispetto al letto?',
+    questionEn: 'Where are the red sneakers relative to the bed?',
+    beforePy: 'Xiézi zài chuáng',
+    afterPy: '.',
+    options: [
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'on top' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'wàimiàn', zh: '外面', labelIt: 'fuori', labelEn: 'outside' },
+    ],
+    correctIndex: 1,
+    fullPy: 'Xiézi zài chuáng xiàmiàn.',
+    fullZh: '鞋子在床下面。',
+    meaningIt: 'Le scarpe sono sotto il letto.',
+    meaningEn: 'The sneakers are under the bed.',
+    ruleIt: 'chuáng xiàmiàn (床下面) = sotto il letto.',
+    ruleEn: 'chuáng xiàmiàn (床下面) = under the bed.',
+  },
+  {
+    id: 'sp_bed_lamp_beside',
+    kind: 'picture',
+    sceneId: 'bedroom_scene',
+    focusIt: 'La lampada accesa (táidēng)',
+    focusEn: 'The glowing lamp (táidēng)',
+    questionIt: 'Dov’è il comodino con la lampada rispetto al letto?',
+    questionEn: 'Where is the bedside lamp relative to the bed?',
+    beforePy: 'Táidēng zài chuáng',
+    afterPy: '.',
+    options: [
+      { py: 'pángbiān', zh: '旁边', labelIt: 'accanto', labelEn: 'beside' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+    ],
+    correctIndex: 0,
+    fullPy: 'Táidēng zài chuáng pángbiān.',
+    fullZh: '台灯在床旁边。',
+    meaningIt: 'La lampada è accanto al letto.',
+    meaningEn: 'The lamp is beside the bed.',
+    ruleIt: 'pángbiān (旁边) = accanto / di fianco a.',
+    ruleEn: 'pángbiān (旁边) = next to / beside.',
+  },
+
+  // 12. PEOPLE IN QUEUE
+  {
+    id: 'sp_queue_girl_middle',
+    kind: 'picture',
+    sceneId: 'people_queue',
+    focusIt: 'La bambina in giacca rossa (nǚhái)',
+    focusEn: 'The girl in the red jacket (nǚhái)',
+    questionIt: 'In che posizione della fila è la bambina con lo zaino giallo?',
+    questionEn: 'Where in the line is the girl with the yellow backpack?',
+    beforePy: 'Nǚhái zài',
+    afterPy: '.',
+    options: [
+      { py: 'zhōngjiān', zh: '中间', labelIt: 'in mezzo', labelEn: 'in the middle' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'above' },
+      { py: 'wàimiàn', zh: '外面', labelIt: 'fuori', labelEn: 'outside' },
+    ],
+    correctIndex: 0,
+    fullPy: 'Nǚhái zài zhōngjiān.',
+    fullZh: '女孩在中间。',
+    meaningIt: 'La bambina è in mezzo alla fila.',
+    meaningEn: 'The girl is in the middle of the line.',
+    ruleIt: 'zhōngjiān (中间) si usa anche tra due persone: “in mezzo”.',
+    ruleEn: 'zhōngjiān (中间) also works between two people (“in the middle”).',
+  },
+  {
+    id: 'sp_queue_elder_front',
+    kind: 'picture',
+    sceneId: 'people_queue',
+    focusIt: 'Il signore col maglione verde (yéye)',
+    focusEn: 'The gentleman in green (yéye)',
+    questionIt: 'Dov’è il signore col maglione verde rispetto alla bambina?',
+    questionEn: 'Where is the gentleman in the green sweater relative to the girl?',
+    beforePy: 'Yéye zài nǚhái',
+    afterPy: '.',
+    options: [
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+      { py: 'qiánmiàn', zh: '前面', labelIt: 'davanti', labelEn: 'in front of' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'xiàmiàn', zh: '下面', labelIt: 'sotto', labelEn: 'under' },
+    ],
+    correctIndex: 1,
+    fullPy: 'Yéye zài nǚhái qiánmiàn.',
+    fullZh: '爷爷在女孩前面。',
+    meaningIt: 'Il nonno è davanti alla bambina.',
+    meaningEn: 'Grandpa is in front of the girl.',
+    ruleIt: 'In una fila rivolta al bancone, chi è più vicino al bancone è qiánmiàn (davanti).',
+    ruleEn: 'In a queue facing a counter, the person closer to it is qiánmiàn (in front).',
+  },
+  {
+    id: 'sp_queue_man_behind',
+    kind: 'picture',
+    sceneId: 'people_queue',
+    focusIt: 'L’uomo col cappotto blu (xiānsheng)',
+    focusEn: 'The man in the blue coat (xiānsheng)',
+    questionIt: 'Dov’è l’uomo con l’ombrello rispetto alla bambina?',
+    questionEn: 'Where is the man with the umbrella relative to the girl?',
+    beforePy: 'Xiānsheng zài nǚhái',
+    afterPy: '.',
+    options: [
+      { py: 'qiánmiàn', zh: '前面', labelIt: 'davanti', labelEn: 'in front' },
+      { py: 'lǐmiàn', zh: '里面', labelIt: 'dentro', labelEn: 'inside' },
+      { py: 'hòumiàn', zh: '后面', labelIt: 'dietro', labelEn: 'behind' },
+      { py: 'shàngmiàn', zh: '上面', labelIt: 'sopra', labelEn: 'above' },
+    ],
+    correctIndex: 2,
+    fullPy: 'Xiānsheng zài nǚhái hòumiàn.',
+    fullZh: '先生在女孩后面。',
+    meaningIt: 'Il signore è dietro la bambina.',
+    meaningEn: 'The gentleman is behind the girl.',
+    ruleIt: 'hòumiàn (后面) = dietro nella fila.',
+    ruleEn: 'hòumiàn (后面) = behind in line.',
+  },
+];
+
+// 12 Distinct Audio-to-Scene Matching Seeds (1 unique signature sentence per scene)
+export const SPATIAL_AUDIO_MATCH_SEEDS: SpatialAudioMatchSeed[] = [
+  {
+    id: 'sam_01',
+    sceneId: 'cat_table',
+    promptPy: 'Māo zài zhuōzi shàng.',
+    promptZh: '猫在桌子上。',
+    meaningIt: 'Il gatto è sopra il tavolo.',
+    meaningEn: 'The cat is on the table.',
+    ruleIt: 'zhuōzi shàng = sopra il tavolo.',
+    ruleEn: 'zhuōzi shàng = on the table.',
+  },
+  {
+    id: 'sam_02',
+    sceneId: 'dog_chair',
+    promptPy: 'Xiǎo gǒu zài yǐzi xiàmiàn.',
+    promptZh: '小狗在椅子下面。',
+    meaningIt: 'Il cagnolino è sotto la sedia.',
+    meaningEn: 'The puppy is under the chair.',
+    ruleIt: 'yǐzi xiàmiàn = sotto la sedia.',
+    ruleEn: 'yǐzi xiàmiàn = under the chair.',
+  },
+  {
+    id: 'sam_03',
+    sceneId: 'book_bag',
+    promptPy: 'Shū zài shūbāo lǐmiàn.',
+    promptZh: '书在书包里面。',
+    meaningIt: 'I libri sono dentro lo zaino.',
+    meaningEn: 'The books are inside the backpack.',
+    ruleIt: 'shūbāo lǐmiàn = dentro lo zaino.',
+    ruleEn: 'shūbāo lǐmiàn = inside the backpack.',
+  },
+  {
+    id: 'sam_04',
+    sceneId: 'tea_tray',
+    promptPy: 'Chábēi zài wǎn hé cháhú zhōngjiān.',
+    promptZh: '茶杯在碗和茶壶中间。',
+    meaningIt: 'La tazzina da tè è in mezzo tra la ciotola e la teiera.',
+    meaningEn: 'The teacup is in the middle between the bowl and teapot.',
+    ruleIt: 'A hé B zhōngjiān = in mezzo tra A e B.',
+    ruleEn: 'A hé B zhōngjiān = in the middle between A and B.',
+  },
+  {
+    id: 'sam_05',
+    sceneId: 'street_map',
+    promptPy: 'Chūzūchē zài xuéxiào qiánmiàn.',
+    promptZh: '出租车在学校前面。',
+    meaningIt: 'Il taxi giallo è davanti alla scuola.',
+    meaningEn: 'The yellow taxi is in front of the school.',
+    ruleIt: 'xuéxiào qiánmiàn = davanti alla scuola.',
+    ruleEn: 'xuéxiào qiánmiàn = in front of the school.',
+  },
+  {
+    id: 'sam_06',
+    sceneId: 'room_window',
+    promptPy: 'Zìxíngchē zài fángjiān wàimiàn.',
+    promptZh: '自行车在房间外面。',
+    meaningIt: 'La bicicletta è fuori dalla stanza.',
+    meaningEn: 'The bicycle is outside the room.',
+    ruleIt: 'fángjiān wàimiàn = fuori dalla stanza.',
+    ruleEn: 'fángjiān wàimiàn = outside the room.',
+  },
+  {
+    id: 'sam_07',
+    sceneId: 'metro_station',
+    promptPy: 'Chūkǒu zài dìtiězhàn yòubiān.',
+    promptZh: '出口在地铁站右边。',
+    meaningIt: 'L’uscita verde è a destra nella stazione metro.',
+    meaningEn: 'The green exit is on the right in the subway station.',
+    ruleIt: 'dìtiězhàn yòubiān = a destra nella stazione metro.',
+    ruleEn: 'dìtiězhàn yòubiān = on the right in the subway station.',
+  },
+  {
+    id: 'sam_08',
+    sceneId: 'restaurant_table',
+    promptPy: 'Kuàizi zài tāngwǎn zuǒbiān.',
+    promptZh: '筷子在汤碗左边。',
+    meaningIt: 'Le bacchette sono a sinistra della ciotola di zuppa.',
+    meaningEn: 'The chopsticks are to the left of the soup bowl.',
+    ruleIt: 'tāngwǎn zuǒbiān = a sinistra della ciotola di zuppa.',
+    ruleEn: 'tāngwǎn zuǒbiān = to the left of the soup bowl.',
+  },
+  {
+    id: 'sam_09',
+    sceneId: 'office_desk',
+    promptPy: 'Shǒujī zài diànnǎo yòubiān.',
+    promptZh: '手机在电脑右边。',
+    meaningIt: 'Il cellulare è a destra del computer sulla scrivania.',
+    meaningEn: 'The smartphone is to the right of the laptop on the desk.',
+    ruleIt: 'diànnǎo yòubiān = a destra del computer.',
+    ruleEn: 'diànnǎo yòubiān = to the right of the computer.',
+  },
+  {
+    id: 'sam_10',
+    sceneId: 'street_crossing',
+    promptPy: 'Yīyuàn zài lùkǒu duìmiàn.',
+    promptZh: '医院在路口对面。',
+    meaningIt: 'L’ospedale è di fronte, dall’altra parte dell’incrocio.',
+    meaningEn: 'The hospital is directly across the intersection.',
+    ruleIt: 'duìmiàn (对面) = di fronte / dall’altra parte della strada.',
+    ruleEn: 'duìmiàn (对面) = directly opposite / across the street.',
+  },
+  {
+    id: 'sam_11',
+    sceneId: 'bedroom_scene',
+    promptPy: 'Xiézi zài chuáng xiàmiàn.',
+    promptZh: '鞋子在床下面。',
+    meaningIt: 'Le scarpe rosse sono sotto il letto.',
+    meaningEn: 'The red sneakers are under the bed.',
+    ruleIt: 'chuáng xiàmiàn = sotto il letto.',
+    ruleEn: 'chuáng xiàmiàn = under the bed.',
+  },
+  {
+    id: 'sam_12',
+    sceneId: 'people_queue',
+    promptPy: 'Nǚhái zài liǎng gè rén zhōngjiān.',
+    promptZh: '女孩在两个人中间。',
+    meaningIt: 'La bambina in fila è in mezzo tra le due persone.',
+    meaningEn: 'The girl in line is in the middle between the two people.',
+    ruleIt: 'zhōngjiān = in mezzo.',
+    ruleEn: 'zhōngjiān = in the middle.',
   },
 ];
 

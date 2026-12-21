@@ -86,11 +86,11 @@ const ARCADE_GAMES: ArcadeGameCardMeta[] = [
     shortTitleIt: 'Match Blitz',
     shortTitleEn: 'Match Blitz',
     descIt:
-      'Abbina 6 coppie Pinyin ↔ significato oppure attiva Solo Audio (testo nascosto). Scegli 45s, 60s o senza timer.',
+      'Abbina 6 coppie Pinyin ↔ significato, attiva Solo Audio oppure sfida i Contrari HSK 1 (dà ↔ xiǎo), con aiuto rapido e timer 45s/60s/∞.',
     descEn:
-      'Match 6 Pinyin ↔ meaning pairs or switch to Audio-Only mode (hidden text). Pick 45s, 60s, or untimed play.',
-    mechanicIt: 'Solo Audio · 45s / 60s / ∞ · Errori SRS',
-    mechanicEn: 'Audio-Only · 45s / 60s / ∞ · SRS Errors',
+      'Match 6 Pinyin ↔ meaning pairs, switch to Audio-Only, or play HSK 1 Opposites (dà ↔ xiǎo) with quick Hint and 45s/60s/∞ play.',
+    mechanicIt: 'Solo Audio · Contrari · Aiuto · Errori SRS',
+    mechanicEn: 'Audio-Only · Opposites · Hint · SRS Errors',
     dailyTarget: 2,
     icon: <Grid2x2 className="h-5 w-5 text-[var(--hsk-red)]" strokeWidth={1.7} />,
   },
@@ -105,11 +105,11 @@ const ARCADE_GAMES: ArcadeGameCardMeta[] = [
     shortTitleIt: 'Tone Drop',
     shortTitleEn: 'Tone Drop',
     descIt:
-      'Le sillabe HSK 1 cadono senza accento con doppio ascolto automatico (2×): scegli la curva del tono 1–2–3–4 con vite da 1 a ∞.',
+      'Sillabe singole o parole da 2 sillabe cadono con doppio ascolto (2×): cattura il tono 1–4 e scopri il report di precisione per ogni tono.',
     descEn:
-      'Unmarked HSK 1 syllables drop with automatic 2× audio: pick tone curve 1–4 before impact, with lives from 1 to ∞.',
-    mechanicIt: 'Audio 2× · Vite 1–∞ · Errori SRS',
-    mechanicEn: '2× Audio · 1–∞ Lives · SRS Errors',
+      'Single syllables or 2-syllable words drop with automatic 2× audio: catch tone 1–4 and see your per-tone accuracy report.',
+    mechanicIt: 'Audio 2× · Parole 2 Sillabe · Report 4 Toni',
+    mechanicEn: '2× Audio · 2-Syllable Words · 4-Tone Report',
     dailyTarget: 6,
     icon: <AudioLines className="h-5 w-5 text-[var(--slate-teal)]" strokeWidth={1.7} />,
   },
@@ -119,16 +119,16 @@ const ARCADE_GAMES: ArcadeGameCardMeta[] = [
     accentColor: 'var(--ink)',
     categoryIt: 'Ascolto Lampo',
     categoryEn: 'Rapid Listening',
-    titleIt: 'Audio Sniper — Caccia alla Parola',
-    titleEn: 'Audio Sniper — Word Target Hunt',
+    titleIt: 'Audio Sniper — Parole & Frasi Lampo',
+    titleEn: 'Audio Sniper — Words & Flash Phrases',
     shortTitleIt: 'Audio Sniper',
     shortTitleEn: 'Audio Sniper',
     descIt:
-      'Ascolti ogni parola HSK 1 due volte in automatico e colpisci il bersaglio Pinyin tra 4 suoni ingannevoli, con vite da 1 a ∞.',
+      'Ascolti parole o 24 Frasi Lampo HSK 1 due volte in automatico e colpisci il bersaglio Pinyin esatto con timer 7,5s, 10s o Zen ∞.',
     descEn:
-      'Hear each HSK 1 word played twice automatically and hit the matching Pinyin target among 4 close decoys, with 1–∞ lives.',
-    mechanicIt: 'Audio 2× · Vite 1–∞ · Errori SRS',
-    mechanicEn: '2× Audio · 1–∞ Lives · SRS Errors',
+      'Hear HSK 1 words or 24 Flash Phrases twice automatically and hit the matching Pinyin target with 7.5s, 10s, or Zen ∞ timer.',
+    mechanicIt: 'Audio 2× · Frasi Lampo · 7,5s/10s/Zen ∞',
+    mechanicEn: '2× Audio · Flash Phrases · 7.5s/10s/Zen ∞',
     dailyTarget: 6,
     icon: <Radar className="h-5 w-5 text-[var(--ink)]" strokeWidth={1.7} />,
   },
@@ -143,11 +143,11 @@ const ARCADE_GAMES: ArcadeGameCardMeta[] = [
     shortTitleIt: 'Treno Sintassi',
     shortTitleEn: 'Syntax Train',
     descIt:
-      'Aggancia il vagone grammaticale mancante (shì, yǒu, zài, bù/méi, ma, le) o componi i vagoni Pinyin. Include Zen senza timer e Pausa.',
+      'Aggancia particelle, componi convogli Pinyin (con audio opzionale) o correggi i classici errori italiani in «Trova l’errore». 66 sfide.',
     descEn:
-      'Snap missing grammar particles or couple Pinyin carriages into exact Chinese order. Includes Zen no-timer mode & Pause.',
-    mechanicIt: '48 sfide · Zen ∞ & Pausa · Errori SRS',
-    mechanicEn: '48 challenges · Zen ∞ & Pause · SRS Errors',
+      'Snap particles, couple Pinyin carriages (with optional audio), or fix classic grammar traps in Spot-the-Error. 66 HSK 1 challenges.',
+    mechanicIt: '66 sfide · Trova l’errore · Zen ∞ & Pausa',
+    mechanicEn: '66 challenges · Spot-the-Error · Zen ∞',
     dailyTarget: 5,
     icon: <TrainFront className="h-5 w-5 text-[var(--forest-green)]" strokeWidth={1.7} />,
   },
@@ -162,11 +162,11 @@ const ARCADE_GAMES: ArcadeGameCardMeta[] = [
     shortTitleIt: 'Cassa & Classif.',
     shortTitleEn: 'Market Sprint',
     descIt:
-      'Digita prezzi e numeri sul tastierino, abbina orologi analogici live e cattura i classificatori HSK 1. Include Zen senza timer e Pausa.',
+      'Scontrini RMB in cassa (anche Solo Audio), orologi analogici nitidi, classificatori con icone di forma e tranello èr vs liǎng.',
     descEn:
-      'Punch RMB prices & numbers on a register keypad, match live SVG analog clocks, and catch HSK 1 classifiers. Includes Zen & Pause.',
-    mechanicIt: 'Tastierino ¥ · Orologi SVG · Zen ∞ & Pausa',
-    mechanicEn: '¥ Keypad · SVG Clocks · Zen ∞ & Pause',
+      'Market receipt RMB register (with Audio-Only), crisp analog clocks, visual-shape classifiers, and dedicated èr vs liǎng trap.',
+    mechanicIt: 'Scontrino ¥ · Solo Audio · èr vs liǎng',
+    mechanicEn: '¥ Receipt · Audio-Only · èr vs liǎng',
     dailyTarget: 5,
     icon: <Calculator className="h-5 w-5 text-[var(--gold)]" strokeWidth={1.7} />,
   },
@@ -181,11 +181,11 @@ const ARCADE_GAMES: ArcadeGameCardMeta[] = [
     shortTitleIt: 'Bussola & Posizioni',
     shortTitleEn: 'Compass & Positions',
     descIt:
-      'Esplora 6 illustrazioni originali e una bussola interattiva per imparare sopra, sotto, dentro, fuori, davanti, dietro, sinistra e destra.',
+      '12 illustrazioni originali, sfida «Ascolta & Scegli Scena» 2×2 e bussola interattiva per padroneggiare posizioni e direzioni HSK 1.',
     descEn:
-      'Explore 6 bespoke illustrations and an interactive compass pad to master on, under, inside, outside, front, behind, left, and right.',
-    mechanicIt: '6 Scene Illustrate · Bussola Interattiva · Zen ∞',
-    mechanicEn: '6 Illustrated Scenes · Interactive Compass · Zen ∞',
+      '12 bespoke illustrations, 2×2 Listen & Pick Scene challenge, and an interactive compass pad to master HSK 1 spatial Chinese.',
+    mechanicIt: '12 Scene · Ascolta & Scena · Bussola',
+    mechanicEn: '12 Scenes · Listen & Scene · Compass',
     dailyTarget: 5,
     previewImageUrl: '/assets/spatial/spatial_cafe_street_map_1797807509136.jpg',
     icon: <Compass className="h-5 w-5 text-[var(--slate-teal)]" strokeWidth={1.7} />,
@@ -257,11 +257,12 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
         ? Math.round((result.correctCount / result.totalAttempts) * 100)
         : 0;
 
+    const prevExisting = records[result.gameId];
+    const isNewRecord = (!prevExisting || result.score > prevExisting.bestScore) && result.score > 0;
+    setWasNewRecord(isNewRecord);
+
     setRecords((prev) => {
       const existing = prev[result.gameId];
-      const isNew = !existing || result.score > existing.bestScore;
-      setWasNewRecord(isNew && result.score > 0);
-
       const updated: ArcadeRecordsMap = {
         ...prev,
         [result.gameId]: {
@@ -822,6 +823,53 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Tone Drop Per-Tone 1°-4° Accuracy Breakdown */}
+          {lastResult.toneStats &&
+            ([1, 2, 3, 4] as const).some((t) => lastResult.toneStats![t].total > 0) && (
+              <div className="mt-4 rounded-[4px] border border-[var(--border)] bg-[#FAF7F1] p-4">
+                <div className="text-xs font-bold text-[var(--ink)]">
+                  {isEn ? 'Accuracy by Tone (1st – 4th)' : 'Precisione per Tono (1° · 2° · 3° · 4°)'}
+                </div>
+                <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+                  {(
+                    [
+                      { tone: 1 as const, labelIt: '1° ā Piatto', labelEn: '1st ā Flat', color: '#C0392B' },
+                      { tone: 2 as const, labelIt: '2° á Sale', labelEn: '2nd á Rise', color: '#1E7A55' },
+                      { tone: 3 as const, labelIt: '3° ǎ Scende-Sale', labelEn: '3rd ǎ Dip', color: '#1D5B8C' },
+                      { tone: 4 as const, labelIt: '4° à Scende', labelEn: '4th à Fall', color: '#7C3AED' },
+                    ] as const
+                  ).map((meta) => {
+                    const st = lastResult.toneStats![meta.tone];
+                    const pct = st.total > 0 ? Math.round((st.correct / st.total) * 100) : null;
+                    return (
+                      <div key={meta.tone} className="rounded-[4px] border border-[var(--border)] bg-white p-2.5">
+                        <div className="flex items-baseline justify-between gap-1 text-xs">
+                          <span className="font-bold" style={{ color: meta.color }}>
+                            {isEn ? meta.labelEn : meta.labelIt}
+                          </span>
+                          <span className="font-bold text-[var(--ink)]">
+                            {pct !== null ? `${pct}%` : '—'}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--bg-sand)] overflow-hidden">
+                          <div
+                            className="h-full transition-all"
+                            style={{
+                              width: `${pct ?? 0}%`,
+                              backgroundColor: meta.color,
+                            }}
+                          />
+                        </div>
+                        <div className="mt-1 text-[11px] text-[var(--muted)]">
+                          {st.total > 0 ? `${st.correct}/${st.total}` : isEn ? 'No tries' : 'Nessun turno'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
           {/* Missed Items Review List */}
           {lastResult.mistakes.length > 0 ? (

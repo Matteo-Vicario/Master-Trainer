@@ -77,6 +77,75 @@ export interface MatchBlitzPair {
   pinyin: string;
   meaning: string;
   category: VocabCategoryKey;
+  /** Optional opposite-side card data used in Contrari HSK 1 mode */
+  rightPinyin?: string;
+  rightHanzi?: string;
+  rightMeaning?: string;
+}
+
+const OPPOSITES_SEEDS: [string, string, string, string, string, string, string][] = [
+  ['opp_01', 'dà', '大', 'grande', 'xiǎo', '小', 'piccolo'],
+  ['opp_02', 'duō', '多', 'molto / tanti', 'shǎo', '少', 'poco / pochi'],
+  ['opp_03', 'lěng', '冷', 'freddo', 'rè', '热', 'caldo'],
+  ['opp_04', 'qù', '去', 'andare', 'lái', '来', 'venire'],
+  ['opp_05', 'shàng', '上', 'sopra / salire', 'xià', '下', 'sotto / scendere'],
+  ['opp_06', 'qiánmian', '前面', 'davanti', 'hòumian', '后面', 'dietro'],
+  ['opp_07', 'zuǒbian', '左边', 'sinistra', 'yòubian', '右边', 'destra'],
+  ['opp_08', 'lǐmian', '里面', 'dentro', 'wàimian', '外面', 'fuori'],
+  ['opp_09', 'kuài', '快', 'veloce', 'màn', '慢', 'lento'],
+  ['opp_10', 'gāo', '高', 'alto', 'ǎi', '矮', 'basso'],
+  ['opp_11', 'cháng', '长', 'lungo', 'duǎn', '短', 'corto'],
+  ['opp_12', 'xīn', '新', 'nuovo', 'jiù', '旧', 'vecchio (ogg.)'],
+  ['opp_13', 'mǎi', '买', 'comprare', 'mài', '卖', 'vendere'],
+  ['opp_14', 'kāi', '开', 'aprire', 'guān', '关', 'chiudere'],
+  ['opp_15', 'nán', '男', 'uomo / maschio', 'nǚ', '女', 'donna / femmina'],
+  ['opp_16', 'zǎoshang', '早上', 'mattina', 'wǎnshang', '晚上', 'sera'],
+  ['opp_17', 'hǎo', '好', 'buono / bene', 'huài', '坏', 'cattivo / rotto'],
+  ['opp_18', 'duì', '对', 'giusto', 'cuò', '错', 'sbagliato'],
+];
+
+export const OPPOSITES_BANK: MatchBlitzPair[] = OPPOSITES_SEEDS.map(
+  ([id, pinyin, hanzi, meaning, rightPinyin, rightHanzi, rightMeaning]) => ({
+    id,
+    hanzi,
+    pinyin,
+    meaning,
+    category: 'adjectives',
+    rightPinyin,
+    rightHanzi,
+    rightMeaning,
+  })
+);
+
+export function buildOppositesWave(
+  recentlyUsedIds: Set<string>,
+  pairCount = 6,
+  excludeImmediateIds?: Set<string>
+): MatchBlitzPair[] {
+  const isImmediate = (id: string) => Boolean(excludeImmediateIds && excludeImmediateIds.has(id));
+  const unseen = shuffleCopy(
+    OPPOSITES_BANK.filter((p) => !recentlyUsedIds.has(p.id) && !isImmediate(p.id))
+  );
+  const seen = shuffleCopy(
+    OPPOSITES_BANK.filter((p) => recentlyUsedIds.has(p.id) && !isImmediate(p.id))
+  );
+  const immediate = shuffleCopy(OPPOSITES_BANK.filter((p) => isImmediate(p.id)));
+  const combined = [...unseen, ...seen, ...immediate];
+  return combined.slice(0, pairCount).map((p) => {
+    // Randomly swap left/right side on 50% of cards for genuine variety
+    if (Math.random() < 0.5 && p.rightPinyin && p.rightHanzi && p.rightMeaning) {
+      return {
+        ...p,
+        pinyin: p.rightPinyin,
+        hanzi: p.rightHanzi,
+        meaning: p.rightMeaning,
+        rightPinyin: p.pinyin,
+        rightHanzi: p.hanzi,
+        rightMeaning: p.meaning,
+      };
+    }
+    return p;
+  });
 }
 
 /**
@@ -165,6 +234,12 @@ export interface ToneDropItem {
   isTwinPair: boolean;
   twinHintIt?: string;
   twinHintEn?: string;
+  /** Optional context for bisyllabic real-word mode */
+  isBisyllabic?: boolean;
+  wordPrefixPy?: string;
+  wordSuffixPy?: string;
+  wordFullPy?: string;
+  wordFullZh?: string;
 }
 
 const TONE_DROP_SEEDS: [
@@ -260,6 +335,69 @@ export const TONE_DROP_BANK: ToneDropItem[] = TONE_DROP_SEEDS.map(
     isTwinPair,
     twinHintIt,
     twinHintEn,
+  })
+);
+
+const TONE_DROP_BISYLLABIC_SEEDS: [
+  string,
+  string, // prefix
+  string, // unmarked target syllable
+  string, // suffix
+  1 | 2 | 3 | 4,
+  string, // full pinyin
+  string, // full hanzi
+  string, // meaningIt
+  string // meaningEn
+][] = [
+  // 1st tone targets (7)
+  ['tdb_01', 'lǎo', 'shi', '', 1, 'lǎoshī', '老师', 'insegnante', 'teacher'],
+  ['tdb_02', 'míng', 'tian', '', 1, 'míngtiān', '明天', 'domani', 'tomorrow'],
+  ['tdb_03', 'jīn', 'tian', '', 1, 'jīntiān', '今天', 'oggi', 'today'],
+  ['tdb_04', '', 'fei', 'jī', 1, 'fēijī', '飞机', 'aereo', 'airplane'],
+  ['tdb_05', '', 'ka', 'fēi', 1, 'kāfēi', '咖啡', 'caffè', 'coffee'],
+  ['tdb_06', '', 'zhong', 'guó', 1, 'Zhōngguó', '中国', 'Cina', 'China'],
+  ['tdb_07', 'yī', 'sheng', '', 1, 'yīshēng', '医生', 'dottore', 'doctor'],
+  // 2nd tone targets (7)
+  ['tdb_08', 'Zhōng', 'guo', '', 2, 'Zhōngguó', '中国', 'Cina', 'China'],
+  ['tdb_09', 'xué', 'xi', '', 2, 'xuéxí', '学习', 'studiare', 'to study'],
+  ['tdb_10', '', 'ping', 'guǒ', 2, 'píngguǒ', '苹果', 'mela', 'apple'],
+  ['tdb_11', '', 'zuo', 'tiān', 2, 'zuótiān', '昨天', 'ieri', 'yesterday'],
+  ['tdb_12', 'Zhōng', 'wen', '', 2, 'Zhōngwén', '中文', 'lingua cinese', 'Chinese language'],
+  ['tdb_13', '', 'tong', 'xué', 2, 'tóngxué', '同学', 'compagno di classe', 'classmate'],
+  ['tdb_14', '', 'ni', 'hǎo', 2, 'ní hǎo', '你好', 'ciao (sandhi 3°+3°→2°+3°)', 'hello (tone sandhi)'],
+  // 3rd tone targets (7)
+  ['tdb_15', 'diàn', 'nao', '', 3, 'diànnǎo', '电脑', 'computer', 'computer'],
+  ['tdb_16', 'píng', 'guo', '', 3, 'píngguǒ', '苹果', 'mela', 'apple'],
+  ['tdb_17', 'shàng', 'wu', '', 3, 'shàngwǔ', '上午', 'mattina', 'morning'],
+  ['tdb_18', '', 'shui', 'guǒ', 3, 'shuǐguǒ', '水果', 'frutta', 'fruit'],
+  ['tdb_19', 'diàn', 'ying', '', 3, 'diànyǐng', '电影', 'film', 'movie'],
+  ['tdb_20', '', 'lao', 'shī', 3, 'lǎoshī', '老师', 'insegnante', 'teacher'],
+  ['tdb_21', 'fàn', 'guan', '', 3, 'fànguǎn', '饭馆', 'ristorante', 'restaurant'],
+  // 4th tone targets (7)
+  ['tdb_22', 'xiàn', 'zai', '', 4, 'xiànzài', '现在', 'adesso', 'now'],
+  ['tdb_23', 'gāo', 'xing', '', 4, 'gāoxìng', '高兴', 'contento', 'happy'],
+  ['tdb_24', 'yī', 'yuan', '', 4, 'yīyuàn', '医院', 'ospedale', 'hospital'],
+  ['tdb_25', 'diàn', 'hua', '', 4, 'diànhuà', '电话', 'telefono', 'telephone'],
+  ['tdb_26', 'shāng', 'dian', '', 4, 'shāngdiàn', '商店', 'negozio', 'shop'],
+  ['tdb_27', '', 'zai', 'jiàn', 4, 'zàijiàn', '再见', 'arrivederci', 'goodbye'],
+  ['tdb_28', 'tiān', 'qi', '', 4, 'tiānqì', '天气', 'meteo / tempo', 'weather'],
+];
+
+export const TONE_DROP_BISYLLABIC_BANK: ToneDropItem[] = TONE_DROP_BISYLLABIC_SEEDS.map(
+  ([id, wordPrefixPy, baseSyllable, wordSuffixPy, tone, wordFullPy, wordFullZh, meaningIt, meaningEn]) => ({
+    id,
+    baseSyllable,
+    tone,
+    pinyin: wordFullPy,
+    hanzi: wordFullZh,
+    meaningIt,
+    meaningEn,
+    isTwinPair: false,
+    isBisyllabic: true,
+    wordPrefixPy,
+    wordSuffixPy,
+    wordFullPy,
+    wordFullZh,
   })
 );
 
@@ -366,6 +504,78 @@ export const AUDIO_SNIPER_CURATED: AudioSniperRound[] = AUDIO_SNIPER_CURATED_SEE
   }
 );
 
+const AUDIO_SNIPER_PHRASE_SEEDS: [
+  string,
+  [string, string, string],
+  [string, string, string][],
+  string,
+  string
+][] = [
+  ['asp_01', ['Wǒ xiǎng hē rè chá.', '我想喝热茶。', 'Vorrei bere tè caldo.'], [['Wǒ xiǎng hē lěng shuǐ.', '我想喝冷水。', 'Vorrei bere acqua fredda.'], ['Wǒ xǐhuan hē kāfēi.', '我喜欢喝咖啡。', 'Mi piace bere caffè.'], ['Wǒ bù hē rè chá.', '我不喝热茶。', 'Non bevo tè caldo.']], 'Frase lampo · Bere & Volere', 'Flash phrase · Drinks & Want'],
+  ['asp_02', ['Míngtiān wǒ qù Běijīng.', '明天我去北京。', 'Domani vado a Pechino.'], [['Zuótiān wǒ qù Běijīng.', '昨天我去北京。', 'Ieri sono andato a Pechino.'], ['Míngtiān wǒ bú qù Běijīng.', '明天我不去北京。', 'Domani non vado a Pechino.'], ['Jīntiān tā qù Běijīng.', '今天他去北京。', 'Oggi lui va a Pechino.']], 'Frase lampo · Tempo & Moto', 'Flash phrase · Time & Motion'],
+  ['asp_03', ['Zhège bēizi duōshao qián?', '这个杯子多少钱？', 'Quanto costa questa tazza?'], [['Nàge zhuōzi duōshao qián?', '那个桌子多少钱？', 'Quanto costa quel tavolo?'], ['Zhège píngguǒ duōshao qián?', '这个苹果多少钱？', 'Quanto costa questa mela?'], ['Zhège bēizi hěn piàoliang.', '这个杯子很漂亮。', 'Questa tazza è molto bella.']], 'Frase lampo · Prezzi al mercato', 'Flash phrase · Market prices'],
+  ['asp_04', ['Tā shì wǒ de lǎoshī.', '他是我的老师。', 'Lui è il mio insegnante.'], [['Tā shì wǒ de péngyou.', '他是我的朋友。', 'Lui è il mio amico.'], ['Tā bú shì wǒ de lǎoshī.', '他不是我的老师。', 'Lui non è il mio insegnante.'], ['Wǒ shì tā de xuésheng.', '我是他的学生。', 'Io sono il suo studente.']], 'Frase lampo · Presentazioni', 'Flash phrase · Introductions'],
+  ['asp_05', ['Xiànzài bā diǎn bàn.', '现在八点半。', 'Adesso sono le otto e mezza.'], [['Xiànzài qī diǎn bàn.', '现在七点半。', 'Adesso sono le sette e mezza.'], ['Xiànzài bā diǎn yí kè.', '现在八点一刻。', 'Adesso sono le otto e un quarto.'], ['Xiànzài shí diǎn bàn.', '现在十点半。', 'Adesso sono le dieci e mezza.']], 'Frase lampo · Orario', 'Flash phrase · Telling time'],
+  ['asp_06', ['Wǒ méiyǒu xiǎo gǒu.', '我没有小狗。', 'Non ho un cagnolino.'], [['Wǒ yǒu yì zhī xiǎo māo.', '我有一只小猫。', 'Ho un gattino.'], ['Wǒ yǒu liǎng zhī xiǎo gǒu.', '我有两只小狗。', 'Ho due cagnolini.'], ['Tā méiyǒu xiǎo māo.', '他没有小猫。', 'Lui non ha un gattino.']], 'Frase lampo · Avere / Non avere', 'Flash phrase · Having / Not having'],
+  ['asp_07', ['Nǐ huì shuō Hànyǔ ma?', '你会说汉语吗？', 'Sai parlare cinese?'], [['Nǐ xǐhuan xué Hànyǔ ma?', '你喜欢学汉语吗？', 'Ti piace studiare cinese?'], ['Wǒ huì xiě Hànzì.', '我会写汉字。', 'So scrivere caratteri cinesi.'], ['Tā bú huì shuō Hànyǔ.', '他不会说汉语。', 'Lui non sa parlare cinese.']], 'Frase lampo · Abilità huì', 'Flash phrase · Ability huì'],
+  ['asp_08', ['Māo zài zhuōzi xiàmian.', '猫在桌子下面。', 'Il gatto è sotto il tavolo.'], [['Māo zài zhuōzi shàngmian.', '猫在桌子上面。', 'Il gatto è sopra il tavolo.'], ['Gǒu zài yǐzi xiàmian.', '狗在椅子下面。', 'Il cane è sotto la sedia.'], ['Shū zài zhuōzi lǐmian.', '书在桌子里面。', 'Il libro è dentro il tavolo.']], 'Frase lampo · Posizioni', 'Flash phrase · Positions'],
+  ['asp_09', ['Wǒ māma zài yīyuàn gōngzuò.', '我妈妈在医院工作。', 'Mia mamma lavora in ospedale.'], [['Wǒ bàba zài xuéxiào gōngzuò.', '我爸爸在学校工作。', 'Mio papà lavora a scuola.'], ['Wǒ māma qù yīyuàn le.', '我妈妈去医院了。', 'Mia mamma è andata in ospedale.'], ['Tā māma shì yīshēng.', '他妈妈是医生。', 'Sua mamma è dottoressa.']], 'Frase lampo · Luogo + Verbo', 'Flash phrase · Place + Verb'],
+  ['asp_10', ['Jīntiān tiānqì tài rè le!', '今天天气太热了！', 'Oggi fa troppo caldo!'], [['Jīntiān tiānqì tài lěng le!', '今天天气太冷了！', 'Oggi fa troppo freddo!'], ['Míngtiān tiānqì hěn hǎo.', '明天天气很好。', 'Domani il tempo è bello.'], ['Zuótiān xià yǔ le.', '昨天下雨了。', 'Ieri ha piovuto.']], 'Frase lampo · Meteo', 'Flash phrase · Weather'],
+  ['asp_11', ['Wǒ zuótiān mǎi le sān běn shū.', '我昨天买了三本书。', 'Ieri ho comprato tre libri.'], [['Wǒ zuótiān kàn le yì běn shū.', '我昨天看了一本书。', 'Ieri ho letto un libro.'], ['Wǒ míngtiān mǎi liǎng běn shū.', '我明天买两本书。', 'Domani compro due libri.'], ['Tā zuótiān mǎi le xīn yīfu.', '他昨天买了新衣服。', 'Ieri lui ha comprato vestiti nuovi.']], 'Frase lampo · Passato con le', 'Flash phrase · Past with le'],
+  ['asp_12', ['Qǐngwèn, xǐshǒujiān zài nǎr?', '请问，洗手间在哪儿？', 'Scusi, dov’è il bagno?'], [['Qǐngwèn, shāngdiàn zài nǎr?', '请问，商店在哪儿？', 'Scusi, dov’è il negozio?'], ['Qǐngwèn, nǐ jiào shénme míngzi?', '请问，你叫什么名字？', 'Scusi, come ti chiami?'], ['Qǐngwèn, fànguǎn zài qiánmian ma?', '请问，饭馆在前面吗？', 'Scusi, il ristorante è davanti?']], 'Frase lampo · Chiedere indicazioni', 'Flash phrase · Asking directions'],
+  ['asp_13', ['Wǒmen zhōngwǔ qù chīfàn ba!', '我们中午去吃饭吧！', 'A mezzogiorno andiamo a mangiare!'], [['Wǒmen xiàwǔ qù kàn diànyǐng ba!', '我们下午去看电影吧！', 'Nel pomeriggio andiamo al cinema!'], ['Wǒmen wǎnshang zài jiā chīfàn.', '我们晚上在家吃饭。', 'La sera mangiamo a casa.'], ['Tāmen zhōngwǔ bù chīfàn.', '他们中午不吃饭。', 'Loro a mezzogiorno non pranzano.']], 'Frase lampo · Proposte con ba', 'Flash phrase · Suggestions with ba'],
+  ['asp_14', ['Nǐ zěnme qù xuéxiào?', '你怎么去学校？', 'Come vai a scuola?'], [['Nǐ shénme shíhou qù xuéxiào?', '你什么时候去学校？', 'Quando vai a scuola?'], ['Nǐ qù nǎge xuéxiào?', '你去哪个学校？', 'A quale scuola vai?'], ['Wǒ zuò chūzūchē qù xuéxiào.', '我坐出租车去学校。', 'Vado a scuola in taxi.']], 'Frase lampo · Mezzi di trasporto', 'Flash phrase · Transport'],
+  ['asp_15', ['Wǒmen dōu shì Zhōngguó rén.', '我们都是中国人。', 'Siamo tutti cinesi.'], [['Wǒmen dōu shì xuésheng.', '我们都是学生。', 'Siamo tutti studenti.'], ['Tāmen dōu bú shì Zhōngguó rén.', '他们都不是中国人。', 'Loro non sono cinesi.'], ['Wǒmen dōu xǐhuan Zhōngguó cài.', '我们都喜欢中国菜。', 'A tutti noi piace il cibo cinese.']], 'Frase lampo · Avverbio dōu', 'Flash phrase · Adverb dōu'],
+  ['asp_16', ['Tā zài jiā kàn diànshì.', '他在家看电视。', 'Lui guarda la TV a casa.'], [['Tā zài jiā kàn shū.', '他在家看书。', 'Lui legge un libro a casa.'], ['Tā zài xuéxiào xuéxí.', '他在学校学习。', 'Lui studia a scuola.'], ['Wǒ zài jiā zuòfàn.', '我在家做饭。', 'Io cucino a casa.']], 'Frase lampo · Vita quotidiana', 'Flash phrase · Daily life'],
+  ['asp_17', ['Duìbuqǐ, wǒ bú rènshi tā.', '对不起，我不认识他。', 'Mi dispiace, non lo conosco.'], [['Méi guānxi, wǒ rènshi tā.', '没关系，我认识他。', 'Non fa niente, lo conosco.'], ['Duìbuqǐ, wǒ tīng bù dǒng.', '对不起，我听不懂。', 'Mi dispiace, non capisco.'], ['Xièxie, wǒ hěn gāoxìng rènshi nǐ.', '谢谢，我很高兴认识你。', 'Grazie, felice di conoscerti.']], 'Frase lampo · Cortesia', 'Flash phrase · Politeness'],
+  ['asp_18', ['Nǐ jiā yǒu jǐ kǒu rén?', '你家有几口人？', 'Quante persone ha la tua famiglia?'], [['Wǒ jiā yǒu sì kǒu rén.', '我家有四口人。', 'La mia famiglia ha quattro persone.'], ['Nǐ jīnnián duō dà le?', '你今年多大了？', 'Quanti anni hai quest’anno?'], ['Nǐ yǒu jǐ běn Hànyǔ shū?', '你有几本汉语书？', 'Quanti libri di cinese hai?']], 'Frase lampo · Famiglia & jǐ', 'Flash phrase · Family & jǐ'],
+  ['asp_19', ['Wǒ mèimei jīnnián qī suì.', '我妹妹今年七岁。', 'Mia sorella minore ha 7 anni.'], [['Wǒ dìdi jīnnián shí suì.', '我弟弟今年十岁。', 'Mio fratello minore ha 10 anni.'], ['Wǒ mèimei jīnnián bā suì.', '我妹妹今年八岁。', 'Mia sorella minore ha 8 anni.'], ['Wǒ jiějie shì dàxuéshēng.', '我姐姐是大学生。', 'Mia sorella maggiore è universitaria.']], 'Frase lampo · Età con suì', 'Flash phrase · Age with suì'],
+  ['asp_20', ['Zhuōzi shàng yǒu liǎng gè píngguǒ.', '桌子上有两个苹果。', 'Sul tavolo ci sono due mele.'], [['Zhuōzi shàng yǒu yì bēi shuǐ.', '桌子上有一杯水。', 'Sul tavolo c’è un bicchiere d’acqua.'], ['Zhuōzi xià yǒu liǎng běn shū.', '桌子下有两本书。', 'Sotto il tavolo ci sono due libri.'], ['Yǐzi shàng yǒu yì jiàn yīfu.', '椅子上有一件衣服。', 'Sulla sedia c’è un vestito.']], 'Frase lampo · Esistenza yǒu', 'Flash phrase · Existence yǒu'],
+  ['asp_21', ['Bàba zuò fēijī qù Shànghǎi.', '爸爸坐飞机去上海。', 'Papà va a Shanghai in aereo.'], [['Bàba zuò huǒchē qù Běijīng.', '爸爸坐火车去北京。', 'Papà va a Pechino in treno.'], ['Māma kāichē qù shāngdiàn.', '妈妈开车去商店。', 'Mamma va al negozio in auto.'], ['Bàba míngtiān huí Shànghǎi.', '爸爸明天回上海。', 'Papà torna a Shanghai domani.']], 'Frase lampo · Viaggi', 'Flash phrase · Travel'],
+  ['asp_22', ['Nǐ néng gěi wǒ dǎ diànhuà ma?', '你能给我打电话吗？', 'Puoi telefonarmi?'], [['Nǐ néng lái wǒ jiā ma?', '你能来我家吗？', 'Puoi venire a casa mia?'], ['Wǒ xiàwǔ gěi nǐ dǎ diànhuà.', '我下午给你打电话。', 'Ti telefono nel pomeriggio.'], ['Tā zài dǎ diànhuà ne.', '他在打电话呢。', 'Lui sta telefonando ora.']], 'Frase lampo · Telefonate', 'Flash phrase · Phone calls'],
+  ['asp_23', ['Wǒ yào liǎng wǎn mǐfàn.', '我要两碗米饭。', 'Voglio due ciotole di riso.'], [['Wǒ yào yì wǎn miàntiáo.', '我要一碗面条。', 'Voglio una ciotola di noodles.'], ['Wǒ yào liǎng bēi rè chá.', '我要两杯热茶。', 'Voglio due tazze di tè caldo.'], ['Wǒ bù yào mǐfàn, xièxie.', '我不要米饭，谢谢。', 'Non voglio riso, grazie.']], 'Frase lampo · Al ristorante', 'Flash phrase · At the restaurant'],
+  ['asp_24', ['Yīyuàn zài shāngdiàn de yòubian.', '医院在商店的右边。', 'L’ospedale è a destra del negozio.'], [['Yīyuàn zài shāngdiàn de zuǒbian.', '医院在商店的左边。', 'L’ospedale è a sinistra del negozio.'], ['Xuéxiào zài fànguǎn de hòumian.', '学校在饭馆的后面。', 'La scuola è dietro il ristorante.'], ['Shāngdiàn zài yīyuàn de qiánmian.', '商店在医院的前面。', 'Il negozio è davanti all’ospedale.']], 'Frase lampo · Orientamento', 'Flash phrase · Wayfinding'],
+];
+
+export const AUDIO_SNIPER_PHRASES: AudioSniperRound[] = AUDIO_SNIPER_PHRASE_SEEDS.map(
+  ([id, targetSeed, distSeeds, trapLabelIt, trapLabelEn]) => {
+    const target: AudioSniperOption = {
+      pinyin: targetSeed[0],
+      hanzi: targetSeed[1],
+      meaning: targetSeed[2],
+    };
+    const allOpts = shuffleCopy([
+      target,
+      ...distSeeds.map(([pinyin, hanzi, meaning]) => ({ pinyin, hanzi, meaning })),
+    ]) as [AudioSniperOption, AudioSniperOption, AudioSniperOption, AudioSniperOption];
+    return {
+      id,
+      target,
+      options: allOpts,
+      correctIndex: allOpts.findIndex((o) => o.pinyin === target.pinyin && o.hanzi === target.hanzi),
+      trapLabelIt,
+      trapLabelEn,
+    };
+  }
+);
+
+/** Always reshuffles the 4 options fresh on every deal so button positions never repeat predictably. */
+export function shuffleAudioSniperRound(round: AudioSniperRound): AudioSniperRound {
+  const options = shuffleCopy(round.options) as [
+    AudioSniperOption,
+    AudioSniperOption,
+    AudioSniperOption,
+    AudioSniperOption
+  ];
+  return {
+    ...round,
+    options,
+    correctIndex: options.findIndex(
+      (o) => o.pinyin === round.target.pinyin && o.hanzi === round.target.hanzi
+    ),
+  };
+}
+
 /**
  * Generates an Audio Sniper round from ANY of the 300 HSK 1 words by selecting
  * the 3 phonetically closest distractors (same syllable count + lowest toneless
@@ -457,7 +667,24 @@ export interface SyntaxOrderItem {
   patternEn: string;
 }
 
-export type SyntaxTrainItem = SyntaxSlotItem | SyntaxOrderItem;
+export interface SyntaxErrorItem {
+  id: string;
+  kind: 'error';
+  beforePy: string;
+  wrongPy: string;
+  wrongZh: string;
+  afterPy: string;
+  fullZh: string;
+  fullPy: string;
+  meaningIt: string;
+  meaningEn: string;
+  options: { py: string; zh: string }[];
+  correctIndex: number;
+  ruleIt: string;
+  ruleEn: string;
+}
+
+export type SyntaxTrainItem = SyntaxSlotItem | SyntaxOrderItem | SyntaxErrorItem;
 
 const SYNTAX_SLOT_SEEDS: [
   string,
@@ -565,6 +792,80 @@ export const SYNTAX_TRAIN_ORDERS: SyntaxOrderItem[] = SYNTAX_ORDER_SEEDS.map(
   })
 );
 
+const SYNTAX_ERROR_SEEDS: [
+  string,
+  string, // beforePy
+  string, // wrongPy
+  string, // wrongZh
+  string, // afterPy
+  string, // fullZh
+  string, // fullPy
+  string, // meaningIt
+  string, // meaningEn
+  [string, string][], // fix options
+  number, // correctIndex
+  string, // ruleIt
+  string // ruleEn
+][] = [
+  ['st_e01', 'Wǒ', 'shì', '是', 'gāoxìng.', '我很高兴。', 'Wǒ hěn gāoxìng.', 'Sono felice.', 'I am happy.', [['hěn', '很'], ['yǒu', '有'], ['zài', '在'], ['le', '了']], 0, 'Errore classico italiano: davanti a un aggettivo NON si usa shì (è), ma hěn (很)!', 'Classic mistake: never use shì before an adjective — use hěn (很)!'],
+  ['st_e02', 'Wǒ', 'bù', '不', 'yǒu xiǎo gǒu.', '我没有小狗。', 'Wǒ méiyǒu xiǎo gǒu.', 'Non ho un cagnolino.', 'I do not have a puppy.', [['méi', '没'], ['shì', '是'], ['hěn', '很'], ['dōu', '都']], 0, 'Il verbo yǒu (avere) rifiuta bù: si nega SEMPRE con méi (没).', 'yǒu (to have) is ALWAYS negated with méi (没), never bù.'],
+  ['st_e03', 'Wǒ xiǎng mǎi', 'èr', '二', 'běn shū.', '我想买两本书。', 'Wǒ xiǎng mǎi liǎng běn shū.', 'Vorrei comprare due libri.', 'I want to buy two books.', [['liǎng', '两'], ['sān', '三'], ['jǐ', '几'], ['shí', '十']], 0, 'Davanti a un classificatore (běn, gè, bēi) il numero 2 diventa SEMPRE liǎng (两)!', 'Before a classifier (běn, gè, bēi), “two” is ALWAYS liǎng (两)!'],
+  ['st_e04', 'Xiànzài', 'èr', '二', 'diǎn bàn.', '现在两点半。', 'Xiànzài liǎng diǎn bàn.', 'Adesso sono le due e mezza.', 'It is 2:30 now.', [['liǎng', '两'], ['shí', '十'], ['jǐ', '几'], ['bàn', '半']], 0, 'Per le ore 2:00 si dice sempre liǎng diǎn (两点), mai èr diǎn.', '2 o’clock is always liǎng diǎn (两点), never èr diǎn.'],
+  ['st_e05', 'Wǒ', 'qù xuéxiào míngtiān', '去学校明天', '.', '我明天去学校。', 'Wǒ míngtiān qù xuéxiào.', 'Domani vado a scuola.', 'Tomorrow I go to school.', [['míngtiān qù xuéxiào', '明天去学校'], ['qù míngtiān xuéxiào', '去明天学校'], ['xuéxiào míngtiān qù', '学校明天去'], ['zài míngtiān qù', '在明天去']], 0, 'Il Tempo (míngtiān) va SEMPRE prima del verbo, mai alla fine come in italiano!', 'Time words (míngtiān) ALWAYS go before the verb, never at the end!'],
+  ['st_e06', 'Tā', 'chīfàn zài jiā', '吃饭在家', '.', '他在家吃饭。', 'Tā zài jiā chīfàn.', 'Lui mangia a casa.', 'He eats at home.', [['zài jiā chīfàn', '在家吃饭'], ['qù jiā chīfàn', '去家吃饭'], ['jiā zài chīfàn', '家在吃饭'], ['shì jiā chīfàn', '是家吃饭']], 0, 'In cinese il luogo (zài jiā) precede SEMPRE l’azione (chīfàn).', 'Place (zài jiā) ALWAYS precedes the action (chīfàn) in Chinese.'],
+  ['st_e07', '', 'Dōu wǒmen', '都我们', 'shì xuésheng.', '我们都是学生。', 'Wǒmen dōu shì xuésheng.', 'Siamo tutti studenti.', 'We are all students.', [['Wǒmen dōu', '我们都'], ['Hěn wǒmen', '很我们'], ['Wǒmen hěn', '我们很'], ['Wǒmen yǒu', '我们有']], 0, 'dōu (tutti) è un avverbio: va DOPO il soggetto e prima del verbo (Wǒmen dōu).', 'dōu (all) is an adverb and must follow the subject (Wǒmen dōu).'],
+  ['st_e08', 'Zuótiān wǒ', 'bù', '不', 'kàn diànyǐng.', '昨天我没看电影。', 'Zuótiān wǒ méi kàn diànyǐng.', 'Ieri non ho visto un film.', 'Yesterday I did not watch a movie.', [['méi', '没'], ['hěn', '很'], ['shì', '是'], ['le', '了']], 0, 'Per negare un’azione nel passato (zuótiān) si usa méi (没), non bù.', 'Use méi (没), not bù, to negate past actions (zuótiān).'],
+  ['st_e09', 'Māo zài', 'xiàmian zhuōzi', '下面桌子', '.', '猫在桌子下面。', 'Māo zài zhuōzi xiàmian.', 'Il gatto è sotto il tavolo.', 'The cat is under the table.', [['zhuōzi xiàmian', '桌子下面'], ['zhuōzi lǐ', '桌子里'], ['zài zhuōzi', '在桌子'], ['shàngmian zhuōzi', '上面桌子']], 0, 'Le parole di posizione (xiàmian = sotto) vanno DOPO il nome (zhuōzi xiàmian).', 'Location words (xiàmian) ALWAYS come AFTER the noun.'],
+  ['st_e10', 'Nǐ jiào', 'shéi', '谁', 'míngzi?', '你叫什么名字？', 'Nǐ jiào shénme míngzi?', 'Come ti chiami?', 'What is your name?', [['shénme', '什么'], ['zěnme', '怎么'], ['nǎr', '哪儿'], ['jǐ', '几']], 0, 'Per chiedere il nome si usa shénme míngzi (che nome), non shéi (chi).', 'Ask a name with shénme míngzi, never shéi.'],
+  ['st_e11', 'Wǒ yǒu', 'sān shū', '三书', '.', '我有三本书。', 'Wǒ yǒu sān běn shū.', 'Ho tre libri.', 'I have three books.', [['sān běn shū', '三本书'], ['sān bēi shū', '三杯书'], ['sān zhī shū', '三只书'], ['shū sān gè', '书三个']], 0, 'Tra numero e nome serve sempre il classificatore: per i libri è běn (本)!', 'A classifier is required between number and noun: books use běn (本).'],
+  ['st_e12', 'Wǒ mèimei', 'shì', '是', 'bā suì.', '我妹妹今年八岁。', 'Wǒ mèimei jīnnián bā suì.', 'Mia sorella quest’anno ha 8 anni.', 'My sister is 8 years old this year.', [['jīnnián', '今年'], ['yǒu', '有'], ['hěn', '很'], ['zài', '在']], 0, 'Per l’età NON si usa né shì (essere) né yǒu (avere): soggetto + (jīnnián) + numero + suì.', 'Age takes neither shì nor yǒu: Subject + (jīnnián) + Number + suì.'],
+  ['st_e13', 'Zhè shì wǒ', 'ma', '吗', 'Hànyǔ shū.', '这是我的汉语书。', 'Zhè shì wǒ de Hànyǔ shū.', 'Questo è il mio libro di cinese.', 'This is my Chinese book.', [['de', '的'], ['le', '了'], ['ne', '呢'], ['ba', '吧']], 0, 'Il possesso si lega con de (的): wǒ de Hànyǔ shū.', 'Possession is marked with de (的): wǒ de Hànyǔ shū.'],
+  ['st_e14', 'Nǐ', 'shénme', '什么', 'qù Běijīng? Zuò fēijī ma?', '你怎么去北京？坐飞机吗？', 'Nǐ zěnme qù Běijīng? Zuò fēijī ma?', 'Come vai a Pechino? In aereo?', 'How do you go to Beijing? By plane?', [['zěnme', '怎么'], ['shéi', '谁'], ['duōshao', '多少'], ['jǐ', '几']], 0, 'Per chiedere “come / con quale mezzo” si usa zěnme (怎么) + Verbo.', 'Ask “how / by what means” with zěnme (怎么) + Verb.'],
+  ['st_e15', 'Wǒmen qù chīfàn', 'ma', '吗', '!', '我们去吃饭吧！', 'Wǒmen qù chīfàn ba!', 'Dai, andiamo a mangiare!', 'Come on, let’s go eat!', [['ba', '吧'], ['de', '的'], ['ne', '呢'], ['le', '了']], 0, 'Per una proposta (“andiamo, dai!”) si usa ba (吧), non la particella interrogativa ma.', 'Use ba (吧) for friendly suggestions, not the yes/no particle ma.'],
+  ['st_e16', 'Nǐ jiā yǒu', 'duōshao', '多少', 'kǒu rén?', '你家有几口人？', 'Nǐ jiā yǒu jǐ kǒu rén?', 'Quante persone ci sono in famiglia?', 'How many people are in your family?', [['jǐ', '几'], ['shénme', '什么'], ['shéi', '谁'], ['zěnme', '怎么']], 0, 'Per piccoli numeri (<10) seguiti dal classificatore kǒu si usa jǐ (几).', 'For small counts (<10) with classifier kǒu, use jǐ (几).'],
+  ['st_e17', 'Tā huì shuō', 'Zhōngguó', '中国', '.', '他会说中文。', 'Tā huì shuō Zhōngwén.', 'Lui sa parlare cinese.', 'He can speak Chinese.', [['Zhōngwén', '中文'], ['Zhōngguó rén', '中国人'], ['Běijīng', '北京'], ['xuéxiào', '学校']], 0, 'Zhōngguó è il Paese (Cina); la lingua parlata è Zhōngwén (中文) o Hànyǔ (汉语).', 'Zhōngguó is the country (China); the language is Zhōngwén or Hànyǔ.'],
+  ['st_e18', 'Jīntiān tiānqì', 'hěn tài', '很太', 'rè le!', '今天天气太热了！', 'Jīntiān tiānqì tài rè le!', 'Oggi fa troppo caldo!', 'Today is too hot!', [['tài', '太'], ['shì', '是'], ['dōu', '都'], ['bù', '不']], 0, 'Non si combinano mai hěn e tài insieme: usa solo tài + aggettivo + le!', 'Never stack hěn and tài together: use tài + adjective + le.'],
+];
+
+export const SYNTAX_TRAIN_ERRORS: SyntaxErrorItem[] = SYNTAX_ERROR_SEEDS.map(
+  ([id, beforePy, wrongPy, wrongZh, afterPy, fullZh, fullPy, meaningIt, meaningEn, opts, correctIndex, ruleIt, ruleEn]) => ({
+    id,
+    kind: 'error',
+    beforePy,
+    wrongPy,
+    wrongZh,
+    afterPy,
+    fullZh,
+    fullPy,
+    meaningIt,
+    meaningEn,
+    options: opts.map(([py, zh]) => ({ py, zh })),
+    correctIndex,
+    ruleIt,
+    ruleEn,
+  })
+);
+
+export function shuffleSyntaxSlot(item: SyntaxSlotItem): SyntaxSlotItem {
+  const correctOpt = item.options[item.correctIndex];
+  const options = shuffleCopy(item.options);
+  return {
+    ...item,
+    options,
+    correctIndex: options.findIndex((o) => o.py === correctOpt.py && o.zh === correctOpt.zh),
+  };
+}
+
+export function shuffleSyntaxError(item: SyntaxErrorItem): SyntaxErrorItem {
+  const correctOpt = item.options[item.correctIndex];
+  const options = shuffleCopy(item.options);
+  return {
+    ...item,
+    options,
+    correctIndex: options.findIndex((o) => o.py === correctOpt.py && o.zh === correctOpt.zh),
+  };
+}
+
 // ============================================================================
 // GAME 5: CASSA & CLASSIFICATORI SPRINT — PROCEDURAL NUMBERS/CLOCKS/PRICES + 28 CLASSIFIERS
 // ============================================================================
@@ -597,6 +898,11 @@ export interface CashRegisterChallenge {
   promptZh: string;
   hintIt: string;
   hintEn: string;
+  /** Optional realistic market receipt item for price rounds */
+  itemIt?: string;
+  itemEn?: string;
+  itemPy?: string;
+  itemZh?: string;
   /** Expected string user enters on keypad, e.g. "47" or "18.5" */
   expectedInput: string;
   displayAnswer: string;
@@ -614,6 +920,18 @@ export interface ClockSprintChallenge {
   ruleEn: string;
 }
 
+export type ClassifierShapeCategory =
+  | 'book'
+  | 'cup'
+  | 'bowl'
+  | 'flat'
+  | 'clothing'
+  | 'animal'
+  | 'handle'
+  | 'person'
+  | 'money'
+  | 'age';
+
 export interface ClassifierSprintChallenge {
   id: string;
   qtyPy: string;
@@ -625,6 +943,22 @@ export interface ClassifierSprintChallenge {
   correctClassifier: { py: string; zh: string };
   options: { py: string; zh: string }[];
   correctIndex: number;
+  shapeCategory: ClassifierShapeCategory;
+  shapeCueIt: string;
+  shapeCueEn: string;
+  ruleIt: string;
+  ruleEn: string;
+}
+
+export interface ErLiangChallenge {
+  id: string;
+  beforePy: string;
+  afterPy: string;
+  fullPy: string;
+  fullZh: string;
+  meaningIt: string;
+  meaningEn: string;
+  correctWord: 'èr' | 'liǎng';
   ruleIt: string;
   ruleEn: string;
 }
@@ -654,6 +988,20 @@ export function generateCashRegisterChallenge(
   }
 
   // Price in kuài (and optional .5 máo for realistic shop prices)
+  const MARKET_RECEIPT_ITEMS: { itemIt: string; itemEn: string; itemPy: string; itemZh: string }[] = [
+    { itemIt: 'Mele fresche', itemEn: 'Fresh apples', itemPy: 'píngguǒ', itemZh: '苹果' },
+    { itemIt: 'Tè caldo', itemEn: 'Hot tea', itemPy: 'rè chá', itemZh: '热茶' },
+    { itemIt: 'Caffè americano', itemEn: 'Coffee', itemPy: 'kāfēi', itemZh: '咖啡' },
+    { itemIt: 'Noodles in brodo', itemEn: 'Noodles', itemPy: 'miàntiáo', itemZh: '面条' },
+    { itemIt: 'Libro di cinese', itemEn: 'Chinese book', itemPy: 'Hànyǔ shū', itemZh: '汉语书' },
+    { itemIt: 'Tazza in ceramica', itemEn: 'Ceramic cup', itemPy: 'bēizi', itemZh: '杯子' },
+    { itemIt: 'Frutta mista', itemEn: 'Fresh fruit', itemPy: 'shuǐguǒ', itemZh: '水果' },
+    { itemIt: 'Maglia di cotone', itemEn: 'Cotton shirt', itemPy: 'yīfu', itemZh: '衣服' },
+    { itemIt: 'Latte fresco', itemEn: 'Fresh milk', itemPy: 'niúnǎi', itemZh: '牛奶' },
+    { itemIt: 'Biglietto cinema', itemEn: 'Movie ticket', itemPy: 'diànyǐngpiào', itemZh: '电影票' },
+  ];
+  const receiptItem = MARKET_RECEIPT_ITEMS[Math.floor(Math.random() * MARKET_RECEIPT_ITEMS.length)];
+
   const useHalf = Math.random() < 0.4;
   let yuan = 2 + Math.floor(Math.random() * 87);
   if (String(yuan) === prevExpected || `${yuan}.5` === prevExpected) {
@@ -672,6 +1020,7 @@ export function generateCashRegisterChallenge(
       promptZh: `${yuanConv.zh}块五`,
       hintIt: 'Prezzo in RMB: kuài = intero, wǔ (máo) = .5',
       hintEn: 'RMB price: kuài = whole, wǔ (máo) = .5',
+      ...receiptItem,
       expectedInput: expected,
       displayAnswer: `¥${yuan}.5`,
     };
@@ -684,6 +1033,7 @@ export function generateCashRegisterChallenge(
     promptZh: `${yuanConv.zh}块钱`,
     hintIt: 'Prezzo in RMB (digita le cifre in kuài)',
     hintEn: 'RMB price (enter the kuài amount)',
+    ...receiptItem,
     expectedInput: String(yuan),
     displayAnswer: `¥${yuan}`,
   };
@@ -836,6 +1186,39 @@ const CLASSIFIER_SEEDS: [
   ['cl_28', 'sān', '三', 'kèběn', '课本', 'tre libri di testo', 'three textbooks', ['běn', '本'], [['zhāng', '张'], ['bēi', '杯'], ['zhī', '只']], 'kèběn contiene già běn: il classificatore è běn (本).', 'Textbooks take běn (本).'],
 ];
 
+function inferClassifierShape(clPy: string): {
+  shapeCategory: ClassifierShapeCategory;
+  shapeCueIt: string;
+  shapeCueEn: string;
+} {
+  switch (clPy) {
+    case 'běn':
+      return { shapeCategory: 'book', shapeCueIt: 'Oggetto rilegato', shapeCueEn: 'Bound pages' };
+    case 'bēi':
+      return { shapeCategory: 'cup', shapeCueIt: 'Bevanda in tazza / bicchiere', shapeCueEn: 'Cup or glass drink' };
+    case 'wǎn':
+      return { shapeCategory: 'bowl', shapeCueIt: 'Pasto in ciotola', shapeCueEn: 'Food in a bowl' };
+    case 'zhāng':
+      return { shapeCategory: 'flat', shapeCueIt: 'Superficie piatta / foglio', shapeCueEn: 'Flat surface / sheet' };
+    case 'jiàn':
+      return { shapeCategory: 'clothing', shapeCueIt: 'Capo di vestiario', shapeCueEn: 'Garment / top' };
+    case 'zhī':
+      return { shapeCategory: 'animal', shapeCueIt: 'Piccolo animale', shapeCueEn: 'Small animal' };
+    case 'bǎ':
+      return { shapeCategory: 'handle', shapeCueIt: 'Oggetto con manico / schienale', shapeCueEn: 'Item with handle' };
+    case 'kuài':
+      return { shapeCategory: 'money', shapeCueIt: 'Valuta RMB (yuan)', shapeCueEn: 'RMB currency' };
+    case 'suì':
+      return { shapeCategory: 'age', shapeCueIt: 'Età anagrafica', shapeCueEn: 'Years of age' };
+    case 'kǒu':
+      return { shapeCategory: 'person', shapeCueIt: 'Membri della famiglia', shapeCueEn: 'Family members' };
+    case 'wèi':
+      return { shapeCategory: 'person', shapeCueIt: 'Persona (forma cortese)', shapeCueEn: 'Person (polite form)' };
+    default:
+      return { shapeCategory: 'person', shapeCueIt: 'Oggetto o persona comune', shapeCueEn: 'General item / person' };
+  }
+}
+
 export const CLASSIFIER_SPRINT_BANK: ClassifierSprintChallenge[] = CLASSIFIER_SEEDS.map(
   ([id, qtyPy, qtyZh, nounPy, nounZh, meaningIt, meaningEn, correctPair, distPairs, ruleIt, ruleEn]) => {
     const correctClassifier = { py: correctPair[0], zh: correctPair[1] };
@@ -843,6 +1226,7 @@ export const CLASSIFIER_SPRINT_BANK: ClassifierSprintChallenge[] = CLASSIFIER_SE
       correctClassifier,
       ...distPairs.map(([py, zh]) => ({ py, zh })),
     ]);
+    const shapeMeta = inferClassifierShape(correctClassifier.py);
     return {
       id,
       qtyPy,
@@ -854,8 +1238,68 @@ export const CLASSIFIER_SPRINT_BANK: ClassifierSprintChallenge[] = CLASSIFIER_SE
       correctClassifier,
       options,
       correctIndex: options.findIndex((o) => o.py === correctClassifier.py),
+      ...shapeMeta,
       ruleIt,
       ruleEn,
     };
   }
+);
+
+/** Always reshuffles the 4 classifier options fresh on every deal. */
+export function shuffleClassifierChallenge(
+  item: ClassifierSprintChallenge
+): ClassifierSprintChallenge {
+  const options = shuffleCopy(item.options);
+  return {
+    ...item,
+    options,
+    correctIndex: options.findIndex((o) => o.py === item.correctClassifier.py),
+  };
+}
+
+const ER_LIANG_SEEDS: [
+  string,
+  string, // beforePy
+  string, // afterPy
+  string, // fullPy
+  string, // fullZh
+  string, // meaningIt
+  string, // meaningEn
+  'èr' | 'liǎng',
+  string, // ruleIt
+  string // ruleEn
+][] = [
+  ['el_01', '', 'kuài qián', 'liǎng kuài qián', '两块钱', 'due yuan (¥2)', 'two yuan (¥2)', 'liǎng', 'Davanti al classificatore di valuta kuài si usa sempre liǎng (两)!', 'Before currency classifier kuài, always use liǎng (两)!'],
+  ['el_02', '', 'běn shū', 'liǎng běn shū', '两本书', 'due libri', 'two books', 'liǎng', 'Quantità 2 + classificatore běn → sempre liǎng (两).', 'Quantity 2 + classifier běn → always liǎng (两).'],
+  ['el_03', 'Xiànzài', 'diǎn bàn', 'Xiànzài liǎng diǎn bàn', '现在两点半', 'Adesso sono le 2:30', 'It is 2:30 now', 'liǎng', 'Per le ore 2:00 si dice sempre liǎng diǎn (两点), mai èr diǎn.', '2 o’clock is always liǎng diǎn (两点), never èr diǎn.'],
+  ['el_04', '', 'gè píngguǒ', 'liǎng gè píngguǒ', '两个苹果', 'due mele', 'two apples', 'liǎng', 'Con il classificatore gè si usa sempre liǎng (两).', 'Before classifier gè, always use liǎng (两).'],
+  ['el_05', '', 'bēi rè chá', 'liǎng bēi rè chá', '两杯热茶', 'due tazze di tè caldo', 'two cups of hot tea', 'liǎng', 'Con il classificatore bēi (tazza) il 2 è sempre liǎng (两).', 'Before classifier bēi (cup), 2 is always liǎng (两).'],
+  ['el_06', '', 'zhī xiǎo māo', 'liǎng zhī xiǎo māo', '两只小猫', 'due gattini', 'two kittens', 'liǎng', 'Davanti al classificatore zhī (animali) si usa liǎng (两).', 'Before classifier zhī (animals), use liǎng (两).'],
+  ['el_07', 'Wǒ dìdi', 'suì le', 'Wǒ dìdi liǎng suì le', '我弟弟两岁了', 'Mio fratellino ha 2 anni', 'My little brother is 2 years old', 'liǎng', 'Per 2 anni di età si usa liǎng suì (两岁).', 'For 2 years of age, use liǎng suì (两岁).'],
+  ['el_08', '', 'wǎn mǐfàn', 'liǎng wǎn mǐfàn', '两碗米饭', 'due ciotole di riso', 'two bowls of rice', 'liǎng', 'Davanti al classificatore wǎn (ciotola) usa liǎng (两).', 'Before classifier wǎn (bowl), use liǎng (两).'],
+  ['el_09', '', 'wèi lǎoshī', 'liǎng wèi lǎoshī', '两位老师', 'due insegnanti (cortese)', 'two teachers (polite)', 'liǎng', 'Con il classificatore cortese wèi si usa sempre liǎng (两).', 'Before polite classifier wèi, always use liǎng (两).'],
+  ['el_10', 'shí', 'kuài qián', 'shí’èr kuài qián', '十二块钱', 'dodici yuan (¥12)', 'twelve yuan (¥12)', 'èr', 'Nei numeri composti (12 = shí’èr, 22, 32...) si usa SEMPRE èr (二), mai liǎng!', 'In compound numbers (12, 22, 32...), ALWAYS use èr (二), never liǎng!'],
+  ['el_11', 'èrshí', 'gè rén', 'èrshí’èr gè rén', '二十二个人', 'ventidue persone', 'twenty-two people', 'èr', 'La cifra finale di 22 (èrshí’èr) è sempre èr (二), anche prima di gè!', 'The final 2 in 22 (èrshí’èr) is ALWAYS èr (二), even before gè!'],
+  ['el_12', 'dì-', 'gè', 'dì-èr gè', '第二个', 'il secondo (ordinale)', 'the second (ordinal)', 'èr', 'Con gli ordinali (dì-èr = secondo) si usa SEMPRE èr (二).', 'Ordinal numbers (dì-èr = second) ALWAYS use èr (二).'],
+  ['el_13', 'Jīntiān shì', 'yuè', 'Jīntiān shì èryuè', '今天是二月', 'Oggi è febbraio (2° mese)', 'It is February (2nd month)', 'èr', 'I mesi sono ordinali: febbraio è SEMPRE èryuè (二月), mai liǎngyuè!', 'Months are ordinal: February is ALWAYS èryuè (二月)!'],
+  ['el_14', 'xīngqī', '', 'xīngqī’èr', '星期二', 'martedì (2° giorno)', 'Tuesday (2nd day)', 'èr', 'I giorni della settimana usano sempre èr: martedì = xīngqī’èr (星期二).', 'Weekdays always use èr: Tuesday = xīngqī’èr (星期二).'],
+  ['el_15', 'Wǔ yuè', 'hào', 'Wǔ yuè èr hào', '五月二号', 'il 2 maggio (data)', 'May 2nd (date)', 'èr', 'Nelle date del calendario si usa sempre èr hào (二号).', 'Calendar dates always use èr hào (二号).'],
+  ['el_16', 'sānshí', 'suì', 'sānshí’èr suì', '三十二岁', 'trentadue anni (32)', 'thirty-two years old (32)', 'èr', 'Nei numeri a due cifre che finiscono in 2 (32) si usa sempre èr (二).', 'Multi-digit numbers ending in 2 (32) always use èr (二).'],
+  ['el_17', 'yī,', ', sān, sì', 'yī, èr, sān, sì', '一、二、三、四', 'uno, due, tre, quattro (contare)', 'one, two, three, four (counting)', 'èr', 'Quando si conta in sequenza (1, 2, 3...) si usa sempre èr (二).', 'When counting in sequence (1, 2, 3...), always use èr (二).'],
+  ['el_18', '', 'shí wǔ kuài', 'èrshí wǔ kuài', '二十五块', 'venticinque yuan (¥25)', 'twenty-five yuan (¥25)', 'èr', 'Per le decine (20 = èrshí, 25 = èrshí wǔ) si usa sempre èr (二).', 'For the tens place (20 = èrshí), always use èr (二).'],
+];
+
+export const ER_LIANG_BANK: ErLiangChallenge[] = ER_LIANG_SEEDS.map(
+  ([id, beforePy, afterPy, fullPy, fullZh, meaningIt, meaningEn, correctWord, ruleIt, ruleEn]) => ({
+    id,
+    beforePy,
+    afterPy,
+    fullPy,
+    fullZh,
+    meaningIt,
+    meaningEn,
+    correctWord,
+    ruleIt,
+    ruleEn,
+  })
 );
